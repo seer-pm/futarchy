@@ -169,6 +169,75 @@ async function fetchIndexedPools(events, fetchImpl) {
   };
 }
 
+// A categorical market has no YES/NO pools: one conditional pool per answer,
+// those of the proposals chained to its answers (registry metadata
+// chainedProposals) included. The proposals and proposal ids it reads.
+const familyIds = (event) => [
+  normalizeAddress(event.proposalAddress || event.eventId),
+  ...(Array.isArray(event.metadata?.chainedProposals) ? event.metadata.chainedProposals : []).map(normalizeAddress),
+].filter(Boolean);
+const lacksYesNoPools = (event) => !event.poolAddresses?.yes && !event.poolAddresses?.no;
+
+/**
+ * The answers' conditional pools of the events with no YES/NO pools, read in
+ * their own query so that a failure here leaves YES/NO markets untouched.
+ * Proposal.outcomes (set for categorical proposals only) tells them apart.
+ */
+async function fetchCategoricalPools(events, fetchImpl) {
+  const idsByChain = new Map();
+  for (const event of events.filter(lacksYesNoPools)) {
+    const chainId = Number(event.chainId || event.metadata?.chain || 100);
+    const [root, ...chained] = familyIds(event);
+    if (!root) continue;
+    if (!idsByChain.has(chainId)) idsByChain.set(chainId, { roots: [], ids: [] });
+    idsByChain.get(chainId).roots.push(root);
+    idsByChain.get(chainId).ids.push(root, ...chained);
+  }
+
+  const query = `
+    query CategoricalMarketLiquidity($roots: [String!]!, $ids: [String!]!) {
+      proposals(where: { id_in: $roots }, first: 1000) { id outcomes }
+      pools(where: { proposal_in: $ids, type: "CONDITIONAL" }, first: 1000) {
+        id proposal { id } type token0 { id } token1 { id } tick
+      }
+      whitelistedTokens(where: { proposal_in: $ids }, first: 1000) {
+        id proposal { id } decimals role symbol
+      }
+    }
+  `;
+
+  const results = await Promise.all([...idsByChain.entries()].map(async ([chainId, { roots, ids }]) => {
+    const endpoint = getSubgraphEndpoint(chainId);
+    if (!endpoint) return { pools: [], tokens: [], categorical: [] };
+    try {
+      const response = await fetchImpl(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query, variables: { roots: [...new Set(roots)], ids: [...new Set(ids)] } }),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const result = await response.json();
+      if (result.errors?.length) throw new Error(result.errors[0]?.message || 'GraphQL query failed');
+      return {
+        pools: (result.data?.pools || []).map((pool) => ({ ...pool, chainId })),
+        tokens: (result.data?.whitelistedTokens || []).map((token) => ({ ...token, chainId })),
+        categorical: (result.data?.proposals || [])
+          .filter((proposal) => Array.isArray(proposal.outcomes))
+          .map((proposal) => chainAddressKey(chainId, proposal.id)),
+      };
+    } catch (error) {
+      console.warn(`[Active Milestones] Chain ${chainId} categorical liquidity index failed: ${error.message}`);
+      return { pools: [], tokens: [], categorical: [] };
+    }
+  }));
+
+  return {
+    pools: results.flatMap((result) => result.pools),
+    tokens: results.flatMap((result) => result.tokens),
+    categorical: new Set(results.flatMap((result) => result.categorical)),
+  };
+}
+
 async function fetchReserveBalances(pools, fetchImpl, rpcUrls) {
   const callsByChain = new Map();
   let nextId = 1;
@@ -224,6 +293,8 @@ async function fetchReserveBalances(pools, fetchImpl, rpcUrls) {
 /**
  * Fail closed: a market appears in Active Milestones only when both
  * conditional pools are indexed and their real reserves prove the floor.
+ * For a categorical market, the conditional pools of all its answers (chained
+ * proposals included) count together, and every one of them must be valued.
  */
 export async function filterEventsByMinimumLiquidity(
   events,
@@ -236,17 +307,36 @@ export async function filterEventsByMinimumLiquidity(
   if (!events?.length) return [];
 
   try {
-    const { pools, tokens } = await fetchIndexedPools(events, fetchImpl);
+    const [indexed, answers] = await Promise.all([
+      fetchIndexedPools(events, fetchImpl),
+      fetchCategoricalPools(events, fetchImpl),
+    ]);
+    const pools = [...indexed.pools, ...answers.pools];
+    const tokens = [...indexed.tokens, ...answers.tokens];
     const poolByAddress = new Map(
       pools.map((pool) => [chainAddressKey(pool.chainId, pool.id), pool])
     );
     const tokensByAddress = new Map(
       tokens.map((token) => [chainAddressKey(token.chainId, token.id), token])
     );
-    const balances = await fetchReserveBalances(pools, fetchImpl, rpcUrls);
+    const balances = await fetchReserveBalances(
+      [...new Map(pools.map((pool) => [chainAddressKey(pool.chainId, pool.id), pool])).values()],
+      fetchImpl,
+      rpcUrls
+    );
 
     return events.filter((event) => {
       const chainId = Number(event.chainId || event.metadata?.chain || 100);
+      const [root] = familyIds(event);
+      if (lacksYesNoPools(event) && answers.categorical.has(chainAddressKey(chainId, root))) {
+        const family = new Set(familyIds(event));
+        const values = answers.pools
+          .filter((pool) => pool.chainId === chainId && family.has(normalizeAddress(pool.proposal?.id)))
+          .map((pool) => calculatePoolLiquidityUsd(pool, tokensByAddress, balances));
+        if (values.length === 0 || values.includes(null)) return false;
+        event.liquidityUsd = values.reduce((sum, value) => sum + value, 0);
+        return event.liquidityUsd >= minimumUsd;
+      }
       const yesPool = poolByAddress.get(chainAddressKey(chainId, event.poolAddresses?.yes));
       const noPool = poolByAddress.get(chainAddressKey(chainId, event.poolAddresses?.no));
       const yesUsd = calculatePoolLiquidityUsd(yesPool, tokensByAddress, balances);

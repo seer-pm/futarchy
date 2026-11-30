@@ -234,3 +234,90 @@ test('active filter fails closed when either pool or RPC evidence is unavailable
     rpcUrls: { 100: 'https://rpc.example' },
   }), []);
 });
+
+test('a categorical market counts every answer\'s conditional pool, chained proposals included', async () => {
+  const ROOT = '0x0000000000000000000000000000000000000091';
+  const CHILD = '0x0000000000000000000000000000000000000092';
+  const STRANGER = '0x0000000000000000000000000000000000000093';
+  const pool = (n) => `0x00000000000000000000000000000000000000a${n}`;
+  const company = (n) => `0x00000000000000000000000000000000000000b${n}`;
+  const currency = (n) => `0x00000000000000000000000000000000000000c${n}`;
+  // Answers A, B of the root, D of the child listed in chainedProposals, M of an unlisted child.
+  const answers = [[ROOT, 1], [ROOT, 2], [CHILD, 3], [STRANGER, 4]];
+  const binary = {
+    chainId: 100,
+    proposalAddress: PROPOSAL,
+    poolAddresses: { yes: YES_POOL, no: NO_POOL },
+  };
+  const event = (chained) => ({
+    chainId: 100,
+    proposalAddress: ROOT,
+    poolAddresses: { yes: null, no: null },
+    metadata: { chainedProposals: chained },
+  });
+
+  const makeFetch = ({ categoricalFails = false, missingBalance = null } = {}) => async (url, options) => {
+    if (String(url).includes('graphql')) {
+      const { query, variables } = JSON.parse(options.body);
+      if (query.includes('CategoricalMarketLiquidity')) {
+        if (categoricalFails) return { ok: true, json: async () => ({ errors: [{ message: 'no field outcomes' }] }) };
+        const ids = new Set(variables.ids);
+        const shown = answers.filter(([proposal]) => ids.has(proposal));
+        return {
+          ok: true,
+          json: async () => ({
+            data: {
+              proposals: [{ id: ROOT, outcomes: ['A', 'B', 'Other'] }],
+              pools: shown.map(([proposal, n]) => ({
+                id: pool(n), proposal: { id: proposal }, type: 'CONDITIONAL',
+                // Both orientations, as the indexer stores them.
+                token0: { id: n % 2 ? company(n) : currency(n) }, token1: { id: n % 2 ? currency(n) : company(n) }, tick: 0,
+              })),
+              whitelistedTokens: shown.flatMap(([, n]) => [
+                { id: company(n), decimals: 18, role: 'ANSWER_COMPANY' },
+                { id: currency(n), decimals: 18, role: 'ANSWER_CURRENCY' },
+              ]),
+            },
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          data: {
+            pools: [
+              { id: YES_POOL, proposal: { id: PROPOSAL }, type: 'CONDITIONAL', token0: { id: COMPANY }, token1: { id: CURRENCY }, tick: 0 },
+              { id: NO_POOL, proposal: { id: PROPOSAL }, type: 'CONDITIONAL', token0: { id: COMPANY }, token1: { id: CURRENCY }, tick: 0 },
+            ],
+            whitelistedTokens: [...tokens.values()],
+          },
+        }),
+      };
+    }
+    const requests = JSON.parse(options.body);
+    return {
+      ok: true,
+      json: async () => requests.map((request) => {
+        const [{ to }] = request.params;
+        if (to === missingBalance) return { jsonrpc: '2.0', id: request.id, error: { message: 'reverted' } };
+        // Every answer pool: 200 company + 200 currency at tick 0, $400. YES/NO: $500 each.
+        const amount = [COMPANY, CURRENCY].includes(to) ? 250 : 200;
+        return { jsonrpc: '2.0', id: request.id, result: `0x${wei(amount).toString(16)}` };
+      }),
+    };
+  };
+  const run = (events, options) => filterEventsByMinimumLiquidity(events, { fetchImpl: makeFetch(options), rpcUrls: { 100: 'https://rpc.example' } });
+
+  // The root's two answers alone hold $800: below the floor.
+  assert.deepEqual(await run([event([])]), []);
+  // With the listed child's answer, $1,200; the unlisted one is not counted.
+  const active = await run([event([CHILD])]);
+  assert.equal(active.length, 1);
+  assert.equal(active[0].liquidityUsd, 1_200);
+  // A pool whose reserves cannot be read hides the market rather than undercounting it.
+  assert.deepEqual(await run([event([CHILD])], { missingBalance: currency(3) }), []);
+  // A failing categorical query leaves YES/NO markets as they were.
+  const both = await run([{ ...binary }, event([CHILD])], { categoricalFails: true });
+  assert.deepEqual(both.map((e) => e.proposalAddress), [PROPOSAL]);
+  assert.equal(both[0].liquidityUsd, 1_000);
+});
