@@ -9,8 +9,9 @@
  * with `output: 'export'`, so a private endpoint has to be present in the
  * environment that runs the build — setting it at deploy time is too late.
  *
- * The list used to be duplicated across providers.jsx, getBestRpc.js and
- * activeMarketLiquidity.js, which drifted apart.
+ * Every reader goes through utils/rpcClient.js (viem `fallback` over this
+ * list) except activeMarketLiquidity.js, which batches raw eth_calls to the
+ * primary endpoint.
  */
 
 export const RPC_ENDPOINTS = {

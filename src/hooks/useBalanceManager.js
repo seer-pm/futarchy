@@ -106,7 +106,7 @@ const useBalanceManager = (config, address, isConnected) => {
     setIsLoading(true);
 
     try {
-      // Use the unified fetcher with getBestRpc system
+      // Use the unified fetcher through the shared RPC provider
       const { failedReads, totalReads, ...formattedBalances } = await fetchAllBalancesAndPositions(
         stableConfig,
         address,

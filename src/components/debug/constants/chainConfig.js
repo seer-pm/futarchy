@@ -1,5 +1,5 @@
 import { buildRealityQuestionUrl } from '../../../utils/marketPageUtils.mjs';
-import { getRpcProvider } from '../../../utils/getBestRpc';
+import { getRpcProvider } from '../../../utils/rpcClient';
 
 // Multi-chain configuration for Create Proposal and Pool features
 // Supports Ethereum (1) and Gnosis (100)
@@ -8,7 +8,6 @@ export const CHAIN_CONFIG = {
     1: {
         id: 1,
         name: 'Ethereum',
-        rpcUrl: 'https://eth-mainnet.public.blastapi.io',
         factoryAddress: '0xf9369c0F7a84CAC3b7Ef78c837cF7313309D3678',
         // FutarchyCategoricalFactory (N answers + Invalid).
         categoricalFactoryAddress: process.env.NEXT_PUBLIC_MAINNET_FUTARCHY_CATEGORICAL_FACTORY || '0x2342B838f9fAFb14789B91D6702123a481496041',
@@ -33,7 +32,6 @@ export const CHAIN_CONFIG = {
     100: {
         id: 100,
         name: 'Gnosis',
-        rpcUrl: 'https://rpc.gnosischain.com',
         factoryAddress: '0xa6cB18FCDC17a2B44E5cAd2d80a6D5942d30a345',
         // FutarchyCategoricalFactory (N answers + Invalid), seer-pm/demo
         // contracts/deployments/gnosis. The variable overrides it for a build.

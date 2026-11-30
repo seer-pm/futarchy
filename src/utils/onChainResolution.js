@@ -7,13 +7,13 @@
  * authoritative signal is ConditionalTokens: payoutDenominator > 0 means the
  * condition has been reported and positions can be redeemed.
  *
- * Reads go through the shared per-chain provider (utils/getBestRpc.js), which
+ * Reads go through the shared per-chain provider (utils/rpcClient.js), which
  * batches calls issued in the same tick into one POST. Checking a whole list
  * therefore costs two POSTs per chain, however many proposals it holds: one
  * for every conditionId(), one for every payout read.
  */
 
-import { getRpcProvider } from './getBestRpc';
+import { getRpcProvider } from './rpcClient';
 
 // Gnosis ConditionalTokens on each chain — same addresses as
 // adapters/subgraphConfigAdapter.js CHAIN_CONFIG.

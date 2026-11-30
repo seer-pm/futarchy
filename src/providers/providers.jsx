@@ -9,7 +9,6 @@ import {
 } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider, createConfig } from "wagmi";
-import { http, fallback } from 'viem';
 import { mainnet, gnosis } from "wagmi/chains";
 import {
   metaMaskWallet,
@@ -20,7 +19,7 @@ import {
 } from '@rainbow-me/rainbowkit/wallets';
 import SafeAutoConnector from '../components/futarchyFi/SafeAutoConnector';
 import RecentWalletReconnector from '../components/futarchyFi/RecentWalletReconnector';
-import { RPC_ENDPOINTS } from '../config/rpcEndpoints';
+import { rpcTransport } from '../utils/rpcClient';
 import { SubgraphRefreshProvider } from '../contexts/SubgraphRefreshContext';
 
 const chains = [mainnet, gnosis];
@@ -87,24 +86,11 @@ const queryClient = new QueryClient({
   },
 });
 
-// Endpoints come from config/rpcEndpoints.js: the configured endpoint first,
-// a public one behind it, so a paid endpoint hitting its limit degrades
-// instead of taking the app down.
-//
-// `batch: true` is the part that matters for traffic. viem leaves JSON-RPC
-// batching off by default, so every wagmi read used to cost its own POST;
-// batched, the reads issued in the same tick share one.
-const buildTransport = (chainId) => fallback(
-  RPC_ENDPOINTS[chainId].map(rpc => http(rpc, { batch: true })),
-  {
-    rank: false, // Use RPCs in order (don't rank by speed)
-    retryCount: 3, // Increased retry count
-    retryDelay: 1500, // Slightly longer delay
-  }
-);
-
-const ethereumTransport = buildTransport(mainnet.id);
-const gnosisTransport = buildTransport(gnosis.id);
+// The configured endpoint first, public ones behind it, with JSON-RPC
+// batching; reverts never move a request to another endpoint. See
+// utils/rpcClient.js.
+const ethereumTransport = rpcTransport(mainnet.id);
+const gnosisTransport = rpcTransport(gnosis.id);
 
 // Create a new WagmiConfig instance
 const wagmiConfig = createConfig({

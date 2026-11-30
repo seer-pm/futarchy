@@ -11,9 +11,9 @@
  * The SDK is loaded on demand: only the trade panel and dialog need it.
  */
 
-import { createPublicClient, encodeFunctionData, erc20Abi, fallback, formatUnits, http } from 'viem';
+import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits } from 'viem';
 import { gnosis, mainnet } from 'viem/chains';
-import { RPC_ENDPOINTS } from '../config/rpcEndpoints';
+import { rpcTransport } from './rpcClient';
 import { approvalAmountFor } from './approvalAmount';
 import { isSafeWallet } from './ethersAdapters';
 import { SAFE_TRANSACTION_SENT, assertReceiptSucceeded } from './txErrors';
@@ -46,7 +46,7 @@ export const getSeerPublicClient = (chainId) => {
         if (!chain) throw new Error(`Seer swaps are not available on chain ${chainId}`);
         clients.set(id, createPublicClient({
             chain,
-            transport: fallback(RPC_ENDPOINTS[id].map((url) => http(url))),
+            transport: rpcTransport(id),
             batch: { multicall: true },
         }));
     }

@@ -16,7 +16,7 @@
 import { ethers } from 'ethers';
 import { fetchBalancerHopCandles } from './balancerHopClient';
 import { fetchSpotFromBalancer } from '../lib/clients/balancerClient';
-import { RPC_ENDPOINTS } from '../config/rpcEndpoints';
+import { getRpcProvider } from '../utils/rpcClient';
 import { pickSearchPool } from './searchPoolMatch.mjs';
 
 
@@ -26,14 +26,15 @@ import { pickSearchPool } from './searchPoolMatch.mjs';
 
 const GECKO_API = 'https://api.geckoterminal.com/api/v2';
 
-// rpcs: endpoints tried in order for rate-provider reads. Gnosis and
-// mainnet share the app-wide list in config/rpcEndpoints.js.
+// rpc: endpoint for rate-provider reads on chains the app has no RPC list
+// for. Gnosis and mainnet read through the shared provider
+// (utils/rpcClient.js).
 const NETWORK_MAP = {
-    xdai: { gecko: 'xdai', chainId: 100, rpcs: RPC_ENDPOINTS[100] },
-    gnosis: { gecko: 'xdai', chainId: 100, rpcs: RPC_ENDPOINTS[100] },
-    eth: { gecko: 'eth', chainId: 1, rpcs: RPC_ENDPOINTS[1] },
-    ethereum: { gecko: 'eth', chainId: 1, rpcs: RPC_ENDPOINTS[1] },
-    base: { gecko: 'base', chainId: 8453, rpcs: ['https://mainnet.base.org'] },
+    xdai: { gecko: 'xdai', chainId: 100 },
+    gnosis: { gecko: 'xdai', chainId: 100 },
+    eth: { gecko: 'eth', chainId: 1 },
+    ethereum: { gecko: 'eth', chainId: 1 },
+    base: { gecko: 'base', chainId: 8453, rpc: 'https://mainnet.base.org' },
 };
 
 const KNOWN_RATE_PROVIDERS = {
@@ -192,18 +193,17 @@ async function getRate(rateProvider, chainId) {
     const networkInfo = Object.values(NETWORK_MAP).find(n => n.chainId === chainId);
     if (!networkInfo) return null;
 
-    for (const url of networkInfo.rpcs) {
-        try {
-            const provider = new ethers.providers.StaticJsonRpcProvider(url, chainId);
-            const contract = new ethers.Contract(rateProvider, RATE_ABI, provider);
-            const rate = await contract.getRate();
-            return parseFloat(ethers.utils.formatEther(rate));
-        } catch (e) {
-            console.warn(`[spotClient] Rate fetch failed on ${url}:`, e.message);
-        }
+    try {
+        const provider = networkInfo.rpc
+            ? new ethers.providers.StaticJsonRpcProvider(networkInfo.rpc, chainId)
+            : getRpcProvider(chainId);
+        const contract = new ethers.Contract(rateProvider, RATE_ABI, provider);
+        const rate = await contract.getRate();
+        return parseFloat(ethers.utils.formatEther(rate));
+    } catch (e) {
+        console.error('[spotClient] Rate fetch failed for', rateProvider, e.message);
+        return null;
     }
-    console.error('[spotClient] Rate fetch failed on every endpoint for', rateProvider);
-    return null;
 }
 
 /**

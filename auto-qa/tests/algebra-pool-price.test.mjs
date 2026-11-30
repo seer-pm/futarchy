@@ -16,10 +16,9 @@
  *      This file targets the newer Algebra Integral shape. A regression
  *      that flips them silently mis-decodes globalState in production.
  *
- *   2. GNOSIS_RPCS — since f2b0de2 this file no longer carries its own
- *      4-entry list; it reads chain 100 from config/rpcEndpoints.js, whose
- *      contents rpc-config.test.mjs pins. Pinned here that it stays that
- *      way, so the duplication cannot creep back in.
+ *   2. Provider — reads go through the shared provider in
+ *      utils/rpcClient.js, whose transport does the endpoint fallback.
+ *      Pinned here that no list or rotation of its own creeps back in.
  *
  *   3. Constants — CACHE_DURATION = 30s, BASE_RETRY_DELAY = 30s,
  *      RANDOM_RETRY_RANGE = 10s, MOCK_MODE = false.
@@ -35,9 +34,8 @@
  *      Pinned for cross-file consistency.
  *
  *   6. Module-level mutable state pattern — pinned via shape (count
- *      of Maps + the `let currentRpcIndex` declaration). A refactor
- *      to functional / class-based would surface here so cooldown
- *      semantics get re-evaluated.
+ *      of Maps). A refactor to functional / class-based would surface
+ *      here so cooldown semantics get re-evaluated.
  */
 
 import { test } from 'node:test';
@@ -121,24 +119,17 @@ test('cross-file divergence — algebraQuoter.js POOL_ABI uses the OLDER V3 7-fi
 });
 
 // ---------------------------------------------------------------------------
-// GNOSIS_RPCS — read from the shared config, not an inline list
+// Provider — the shared rpcClient one, no endpoint rotation of its own
 // ---------------------------------------------------------------------------
-// The old tests here pinned an inline 4-entry list. f2b0de2 moved every RPC
-// list into config/rpcEndpoints.js on purpose (the copies had drifted apart);
-// HTTPS-only / dedup / non-empty are now pinned once, in rpc-config.test.mjs.
 
-test('GNOSIS_RPCS — sourced from config/rpcEndpoints RPC_ENDPOINTS[100]', () => {
-    assert.match(SRC, /import\s*\{[^}]*\bRPC_ENDPOINTS\b[^}]*\}\s*from\s*["']\.\.\/config\/rpcEndpoints["']/);
-    assert.match(SRC, /const GNOSIS_RPCS\s*=\s*RPC_ENDPOINTS\[100\];/);
+test('provider — reads through getRpcProvider(100) from utils/rpcClient', () => {
+    assert.match(SRC, /import\s*\{\s*getRpcProvider\s*\}\s*from\s*['"]\.\/rpcClient['"]/);
+    assert.match(SRC, /new ethers\.Contract\(address, POOL_ABI, getRpcProvider\(100\)\)/);
 });
 
-test('GNOSIS_RPCS — no inline URL list creeps back in', () => {
-    assert.doesNotMatch(SRC, /GNOSIS_RPCS\s*=\s*\[/,
-        'getAlgebraPoolPrice.js declares its own RPC list again — use RPC_ENDPOINTS');
-});
-
-test('GNOSIS_RPCS — rotation still wraps around the shared list', () => {
-    assert.match(SRC, /currentRpcIndex\s*=\s*\(currentRpcIndex \+ 1\) % GNOSIS_RPCS\.length/);
+test('provider — no RPC list or endpoint rotation creeps back in', () => {
+    assert.doesNotMatch(SRC, /RPC_ENDPOINTS|GNOSIS_RPCS|currentRpcIndex|rotateRpc|getNextRpc/,
+        'endpoint fallback belongs to utils/rpcClient.js');
 });
 
 // ---------------------------------------------------------------------------
@@ -264,42 +255,12 @@ test('source — price formula uses ** operator (Number coercion path)', () => {
 // Cooldown / dedup machinery — source-text shape pins
 // ---------------------------------------------------------------------------
 
-test('source — module-level state: 5 distinct Maps for caches + a single mutable index', () => {
-    // Pinned: providers, poolContracts, loadingStates, retryStates,
+test('source — module-level state: 4 distinct Maps for caches', () => {
+    // Pinned: poolContracts, loadingStates, retryStates,
     // rateLimitCooldowns. A refactor that consolidates these silently
     // changes cache scoping.
     const mapDecls = [...SRC.matchAll(/const\s+(\w+)\s*=\s*new Map\(\)/g)].map(m => m[1]);
-    assert.equal(mapDecls.length, 5,
-        `expected 5 module-level Map() declarations; got ${mapDecls.length}: ${mapDecls.join(', ')}`);
-    for (const name of ['providers', 'poolContracts', 'loadingStates', 'retryStates', 'rateLimitCooldowns']) {
-        assert.ok(mapDecls.includes(name),
-            `expected Map "${name}" not declared`);
-    }
-});
-
-test('source — currentRpcIndex is `let` (mutable round-robin counter)', () => {
-    // Pinned: `let` not `const` — getNextRpc / rotateRpc reassign it.
-    // A refactor to const would either stop rotating (always RPC 0)
-    // or throw on assignment.
-    assert.match(SRC,
-        /let\s+currentRpcIndex\s*=\s*0/,
-        `currentRpcIndex must be \`let\` initialized to 0 (mutable round-robin counter)`);
-});
-
-test('source — getNextRpc rotates round-robin via modulo (currentRpcIndex + 1) % len', () => {
-    // Pinned the rotation primitive. A regression to `currentRpcIndex++`
-    // (no modulo) would walk off the end into undefined.
-    const matches = [...SRC.matchAll(/currentRpcIndex\s*=\s*\(currentRpcIndex\s*\+\s*1\)\s*%\s*GNOSIS_RPCS\.length/g)];
-    assert.ok(matches.length >= 2,
-        `expected >=2 round-robin rotation expressions; got ${matches.length}`);
-});
-
-test('source — callWithRpcFallback default maxRetries = 3', () => {
-    // Pinned: a regression that lowers to 1 means a single transient
-    // RPC error fails the entire call — UX cascade.
-    assert.match(SRC,
-        /callWithRpcFallback\(address,\s*maxRetries\s*=\s*3\)/,
-        `callWithRpcFallback default maxRetries drifted from 3`);
+    assert.deepEqual(mapDecls.sort(), ['loadingStates', 'poolContracts', 'rateLimitCooldowns', 'retryStates']);
 });
 
 test('source — getAlgebraPoolPrice IMMEDIATE deduplication checks loadingStates BEFORE Date.now()', () => {

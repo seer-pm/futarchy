@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getRpcProvider } from '../../../../utils/getBestRpc';
+import { getRpcProvider } from '../../../../utils/rpcClient';
 import { fetchOnChainResolutions, resolutionKey } from '../../../../utils/onChainResolution';
 import { categoricalTotals } from '../../../../utils/proposalOutcomes';
 import { familyNodes, familyResolution, fetchFamilyBalances, fetchFamilyPools, fetchProposalFamily } from '../../../../utils/proposalFamily';

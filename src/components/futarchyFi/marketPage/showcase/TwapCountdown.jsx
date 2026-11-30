@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { ethers } from 'ethers';
 import { computeImpactPercent, formatImpactPercent } from '../../../../utils/marketPageUtils.mjs';
-import { getRpcProvider } from '../../../../utils/getBestRpc';
+import { getRpcProvider } from '../../../../utils/rpcClient';
 
 const ALGEBRA_TWAP_ABI = [
   "function getTimepoints(uint32[] secondsAgos) external view returns (int56[] tickCumulatives, uint160[] secondsPerLiquidityCumulatives, uint112[] volatilityCumulatives, uint256[] volumePerAvgLiquiditys)",
@@ -75,7 +75,7 @@ const TwapCountdown = ({
 
   const ensureProvider = useCallback(() => {
     if (!providerRef.current) {
-      // Shared across the app — see utils/getBestRpc.js.
+      // Shared across the app — see utils/rpcClient.js.
       providerRef.current = getRpcProvider(100);
     }
     return providerRef.current;

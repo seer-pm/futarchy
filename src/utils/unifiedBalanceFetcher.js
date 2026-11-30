@@ -1,11 +1,8 @@
 /**
  * Unified Balance and Position Fetcher
  *
- * Uses the getBestRpc system for optimal performance:
- * - Parallel RPC testing to find fastest endpoint
- * - 5-minute caching of best RPC
- * - 5-second timeouts on slow RPCs
- * - Batch balance fetching for efficiency
+ * Reads go through the shared provider (utils/rpcClient.js), which batches
+ * calls issued in the same tick and falls back to the public endpoints.
  *
  * Fetches all balance and position data in one optimized call:
  * - Base tokens (ERC20): currency, company, native
@@ -15,14 +12,14 @@
 
 import { ethers } from 'ethers';
 import { fetchPositionIds } from './positionIds';
-import { getBestRpcProvider } from './getBestRpc';
+import { getRpcProvider } from './rpcClient';
 import { readOrNull } from './balanceReadState';
 
 /**
  * TESTING FLAGS - Enable to simulate various failure scenarios
  *
  * SIMULATE_RPC_FAILURE: When true, simulates complete RPC failure
- * - Fails at the provider level (getBestRpc will fail)
+ * - Fails at the provider level (the provider will fail)
  * - All balance fetches fail (reported as null + an error, never as 0)
  * - Useful for testing error handling and fallback UI states
  *
@@ -161,7 +158,7 @@ export async function fetchAllBalancesAndPositions(config, address, chainId = 10
     throw new Error(errorMessage);
   }
 
-  const provider = await getBestRpcProvider(chainId);
+  const provider = getRpcProvider(chainId);
   console.log('[UNIFIED-BALANCE] ✅ Provider ready');
 
   // Create contract instances
@@ -331,7 +328,7 @@ export async function fetchAllowances(config, ownerAddress, spenderAddress, chai
   }
 
   // Get the best RPC provider
-  const provider = await getBestRpcProvider(chainId);
+  const provider = getRpcProvider(chainId);
 
   // Create contract instances
   const currencyContract = new ethers.Contract(

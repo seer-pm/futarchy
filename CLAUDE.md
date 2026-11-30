@@ -67,7 +67,7 @@ src/
 ├── services/          # Shared GraphQL fetchers + request dedup (requestCache.js)
 ├── config/            # markets.js (static market pages), rpcEndpoints.js, subgraphEndpoints.js
 ├── contexts/          # React contexts
-├── utils/             # Utility functions (seerSwap.js, approvalAmount.js, getBestRpc.js, ...)
+├── utils/             # Utility functions (seerSwap.js, approvalAmount.js, rpcClient.js, ...)
 ├── providers/         # Wagmi / RainbowKit providers
 └── ops/               # Components and actions for the /ops page
 
@@ -109,7 +109,8 @@ docs/                  # Notes and integration write-ups; docs/archive/ holds ol
 4. **Web3 Integration**:
    - `src/providers/providers.jsx` - Wagmi configuration
    - `src/config/rpcEndpoints.js` - the one RPC list per chain (configured endpoint first, public fallback)
-   - `src/utils/getBestRpc.js` - one shared ethers provider per chain with failover
+   - `src/utils/rpcClient.js` - viem `fallback` transport per chain (`rpcTransport`), plus the
+     shared viem client and ethers v5 provider built on it (`getRpcClient`, `getRpcProvider`)
 
 5. **Pool Automation**: `swapr/algebra-cli.js`
    - CLI tool for proposal and pool creation, interactive or config-based
@@ -137,8 +138,12 @@ docs/                  # Notes and integration write-ups; docs/archive/ holds ol
      smart-account upgrade), the same helpers send one transaction per step
 
 4. **RPC Resilience**
-   - Endpoint list in `config/rpcEndpoints.js`, shared by `providers.jsx`, `getBestRpc.js` and `seerSwap.js`
-   - RPC rotation in `utils/getAlgebraPoolPrice.js`
+   - Endpoint list in `config/rpcEndpoints.js`; endpoint choice is viem's `fallback`
+     transport from `utils/rpcClient.js`, used by wagmi, the viem clients and the ethers
+     provider. Nothing rotates endpoints by hand (`activeMarketLiquidity.js` posts
+     batched eth_calls to the primary only)
+   - Each request starts at the configured endpoint; a transient failure moves only that
+     request on. Contract errors (reverts) are answers and never switch endpoints
    - `utils/retryWithBackoff.js` exists but nothing in `src/` imports it
 
 5. **GraphQL data**

@@ -1,14 +1,5 @@
 import { ethers } from "ethers";
-import { RPC_ENDPOINTS, RPC_NETWORKS } from "../config/rpcEndpoints";
-import { createStaticBatchProvider } from './staticBatchProvider';
-
-// Endpoints come from config/rpcEndpoints.js. This module keeps its own
-// rotation because it tracks endpoints that have failed.
-const GNOSIS_RPCS = RPC_ENDPOINTS[100];
-
-// Track current RPC index and failed RPCs
-let currentRpcIndex = 0;
-const failedRpcs = new Set();
+import { getRpcProvider } from './rpcClient';
 
 // Mock mode for testing - set to true to avoid RPC calls
 const MOCK_MODE = false;
@@ -30,10 +21,7 @@ const POOL_ABI = [
   },
 ];
 
-// Provider instances for each RPC
-const providers = new Map();
-
-// Map to store pool contract instances by RPC + address
+// Pool contract instances by address
 const poolContracts = new Map();
 
 // Track loading states to prevent duplicate requests
@@ -48,56 +36,6 @@ const rateLimitCooldowns = new Map();
 const CACHE_DURATION = 30 * 1000; // 30 seconds in milliseconds
 const BASE_RETRY_DELAY = 30 * 1000; // 30 seconds base delay
 const RANDOM_RETRY_RANGE = 10 * 1000; // 1-10 seconds additional random delay
-
-// Get or create provider for given RPC URL
-function getProvider(rpcUrl) {
-  if (!providers.has(rpcUrl)) {
-    console.log("[PROVIDER] Creating new provider for:", rpcUrl);
-    // Static + batching — see utils/staticBatchProvider.js.
-    providers.set(rpcUrl, createStaticBatchProvider(rpcUrl, RPC_NETWORKS[100]));
-  }
-  return providers.get(rpcUrl);
-}
-
-// Get next available RPC (skip failed ones temporarily)
-function getNextRpc() {
-  const startIndex = currentRpcIndex;
-  
-  do {
-    const rpc = GNOSIS_RPCS[currentRpcIndex];
-    const rpcKey = `${rpc}`;
-    
-    // Check if this RPC is in cooldown
-    const cooldownUntil = rateLimitCooldowns.get(rpcKey);
-    if (!cooldownUntil || Date.now() >= cooldownUntil) {
-      console.log("[RPC SELECT] Using RPC:", rpc, "Index:", currentRpcIndex);
-      return { url: rpc, index: currentRpcIndex };
-    }
-    
-    // Try next RPC
-    currentRpcIndex = (currentRpcIndex + 1) % GNOSIS_RPCS.length;
-  } while (currentRpcIndex !== startIndex);
-  
-  // All RPCs are in cooldown, use the original one anyway
-  console.log("[RPC FALLBACK] All RPCs in cooldown, using index:", currentRpcIndex);
-  return { url: GNOSIS_RPCS[currentRpcIndex], index: currentRpcIndex };
-}
-
-// Mark RPC as failed and rotate to next
-function rotateRpc(failedRpcUrl, error) {
-  console.log("[RPC ROTATE] RPC failed:", failedRpcUrl, "Error:", error.message);
-  
-  // Set cooldown for this specific RPC
-  const randomDelay = Math.floor(Math.random() * RANDOM_RETRY_RANGE) + 1000;
-  const totalDelay = BASE_RETRY_DELAY + randomDelay;
-  const cooldownUntil = Date.now() + totalDelay;
-  
-  rateLimitCooldowns.set(failedRpcUrl, cooldownUntil);
-  console.log(`[RPC COOLDOWN] RPC ${failedRpcUrl} in cooldown for ${Math.ceil(totalDelay / 1000)}s`);
-  
-  // Move to next RPC
-  currentRpcIndex = (currentRpcIndex + 1) % GNOSIS_RPCS.length;
-}
 
 // Check if error is rate limit or CORS related
 function isRateLimitError(error) {
@@ -135,47 +73,16 @@ function setRateLimitCooldown(address) {
   console.log(`[RATE LIMIT] Setting cooldown for ${Math.ceil(totalDelay / 1000)}s on pool:`, address);
 }
 
-// Try to call with RPC fallback
-async function callWithRpcFallback(address, maxRetries = 3) {
-  let lastError;
-  
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    const { url: rpcUrl, index: rpcIndex } = getNextRpc();
-    const provider = getProvider(rpcUrl);
-    
-    // Get or create pool contract for this RPC
-    const contractKey = `${rpcUrl}:${address}`;
-    let pool = poolContracts.get(contractKey);
-    if (!pool) {
-      pool = new ethers.Contract(address, POOL_ABI, provider);
-      poolContracts.set(contractKey, pool);
-    }
-    
-    try {
-      console.log(`[RPC ATTEMPT ${attempt + 1}] Calling pool ${address} via RPC ${rpcIndex}:`, rpcUrl);
-      const globalState = await pool.globalState();
-      const sqrtPriceX96 = globalState.price;
-      const price = (Number(sqrtPriceX96) ** 2) / 2 ** 192;
-      
-      console.log(`[RPC SUCCESS] Got price ${price} from RPC ${rpcIndex}:`, rpcUrl);
-      return price;
-      
-    } catch (error) {
-      console.log(`[RPC ERROR] Attempt ${attempt + 1} failed for RPC ${rpcIndex}:`, error.message);
-      lastError = error;
-      
-      if (isRateLimitError(error)) {
-        rotateRpc(rpcUrl, error);
-        // Continue to next RPC
-      } else {
-        // For non-rate-limit errors, still try next RPC but don't set cooldown
-        currentRpcIndex = (currentRpcIndex + 1) % GNOSIS_RPCS.length;
-      }
-    }
+// Endpoint fallback happens in the shared transport (utils/rpcClient.js).
+async function readPoolPrice(address) {
+  let pool = poolContracts.get(address);
+  if (!pool) {
+    pool = new ethers.Contract(address, POOL_ABI, getRpcProvider(100));
+    poolContracts.set(address, pool);
   }
-  
-  // All RPCs failed
-  throw lastError;
+  const globalState = await pool.globalState();
+  const sqrtPriceX96 = globalState.price;
+  return (Number(sqrtPriceX96) ** 2) / 2 ** 192;
 }
 
 // Returns the price of token0 in terms of token1
@@ -275,8 +182,7 @@ export async function getAlgebraPoolPrice(poolConfig) {
   // Create promise for this request and store it IMMEDIATELY
   const loadingPromise = (async () => {
     try {
-      // Try multiple RPCs if needed
-      const price = await callWithRpcFallback(address);
+      const price = await readPoolPrice(address);
       
       // Cache the result in poolConfig
       poolConfig.price = price;
@@ -288,7 +194,7 @@ export async function getAlgebraPoolPrice(poolConfig) {
       console.log("[RPC SUCCESS] Got price:", price, "for pool:", address);
       return price;
     } catch (error) {
-      console.log("[RPC ERROR] All RPCs failed for pool:", address, error.message);
+      console.log("[RPC ERROR] Price read failed for pool:", address, error.message);
       
       // Check if it's a rate limit error
       if (isRateLimitError(error)) {

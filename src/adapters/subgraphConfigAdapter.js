@@ -5,9 +5,9 @@
  * to match the Supabase market_event format for seamless consumption.
  */
 
-import { createPublicClient, http, fallback } from 'viem';
+import { createPublicClient } from 'viem';
 import { fetchProposalMarketData } from '../services/proposalMarketData';
-import { RPC_ENDPOINTS } from '../config/rpcEndpoints';
+import { rpcTransport } from '../utils/rpcClient';
 import { gnosis, mainnet } from 'viem/chains';
 import { SUBGRAPH_ENDPOINTS } from '../config/subgraphEndpoints';
 
@@ -25,7 +25,6 @@ const CHAIN_CONFIG = {
         // Uniswap V3 factory (Ethereum) — for the on-chain pool-discovery fallback
         ammFactory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
         viemChain: mainnet,
-        rpcUrls: RPC_ENDPOINTS[1]
     },
     100: {
         factoryAddress: '0xa6cB18FCDC17a2B44E5cAd2d80a6D5942d30a345',
@@ -36,7 +35,6 @@ const CHAIN_CONFIG = {
         // Algebra (Swapr) factory on Gnosis — for the on-chain pool-discovery fallback
         ammFactory: '0xA0864cCA6E114013AB0e27cbd5B6f4c8947da766',
         viemChain: gnosis,
-        rpcUrls: RPC_ENDPOINTS[100]
     }
 };
 
@@ -71,7 +69,7 @@ function getPublicClient(chainId) {
     if (!cfg) return null;
     const client = createPublicClient({
         chain: cfg.viemChain,
-        transport: fallback((cfg.rpcUrls || []).map(u => http(u, { batch: true }))),
+        transport: rpcTransport(chainId),
     });
     _clients[chainId] = client;
     return client;

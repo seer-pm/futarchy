@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { ethers } from 'ethers';
 import { getSubgraphEndpoint, FUTARCHY_API_BASE } from '../config/subgraphEndpoints';
 import { ENABLE_SUBGRAPH_FOR_ALL_PROPOSALS } from '../config/featureFlags';
-import { getBestRpcProvider } from '../utils/getBestRpc';
+import { getRpcProvider } from '../utils/rpcClient';
 import { fetchProposalMarketData } from '../services/proposalMarketData';
 import { readGraphqlData } from '../utils/graphqlResponse';
 
@@ -232,7 +232,7 @@ const fetchBestPoolsForProposal = async (proposalId, chainId = 100) => {
 
     const [candlePrices, provider] = await Promise.all([
       fetchLatestCandlePrices([yesPool?.id, noPool?.id]),
-      getBestRpcProvider(chainId)
+      getRpcProvider(chainId)
     ]);
     const yesCandlePrice = yesPool ? (candlePrices[yesPool.id] ?? null) : null;
     const noCandlePrice = noPool ? (candlePrices[noPool.id] ?? null) : null;
@@ -290,7 +290,7 @@ const fetchSubgraphPoolData = async (poolId, chainId = 100) => {
 
   // token0/token1 come back as full entities, so the second round-trip
   // that used to resolve symbol/decimals/role is no longer needed.
-  const provider = await getBestRpcProvider(chainId);
+  const provider = getRpcProvider(chainId);
   return formatSubgraphPoolData(pool, null, provider);
 };
 

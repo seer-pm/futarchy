@@ -124,9 +124,7 @@ test('RPC_NETWORKS — chain ids are stated explicitly (no detection round trip)
 // ---------------------------------------------------------------------------
 
 const CONSUMERS = [
-    'src/providers/providers.jsx',
-    'src/utils/getBestRpc.js',
-    'src/utils/getAlgebraPoolPrice.js',
+    'src/utils/rpcClient.js',
     'src/utils/activeMarketLiquidity.js',
 ];
 
@@ -137,5 +135,21 @@ for (const path of CONSUMERS) {
             `${path} no longer reads config/rpcEndpoints.js`);
         assert.doesNotMatch(src, /\w+_RPCS\s*=\s*\[/,
             `${path} declares its own RPC list again — lists drift apart; use RPC_ENDPOINTS`);
+    });
+}
+
+// The wagmi config and the standalone viem clients take the shared transport,
+// so every read gets the same fallback rules (utils/rpcClient.js).
+const TRANSPORT_USERS = [
+    'src/providers/providers.jsx',
+    'src/utils/seerSwap.js',
+    'src/adapters/subgraphConfigAdapter.js',
+];
+
+for (const path of TRANSPORT_USERS) {
+    test(`rpc — ${path} uses rpcTransport, not a fallback of its own`, () => {
+        const src = read(path);
+        assert.match(src, /import\s*\{\s*rpcTransport\s*\}\s*from\s*['"][./]+(?:utils\/)?rpcClient['"]/);
+        assert.doesNotMatch(src, /\bfallback\(/, `${path} builds its own fallback transport`);
     });
 }

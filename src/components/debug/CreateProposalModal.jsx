@@ -16,7 +16,7 @@ import {
     estimateCategoricalGas,
     MAX_CATEGORICAL_OUTCOMES
 } from '../../utils/categoricalProposal.mjs';
-import { getRpcProvider } from '../../utils/getBestRpc';
+import { getRpcProvider } from '../../utils/rpcClient';
 import { fetchProposalOutcomes } from '../../utils/proposalOutcomes';
 
 // Gas above this needs a mostly empty block (Gnosis blocks hold 17M).

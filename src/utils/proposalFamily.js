@@ -120,7 +120,7 @@ export function buildFamily(root, chained, proposals, listed = null) {
  * The family of a proposal: its root, found by following parentMarket up, and
  * the proposals of `factory` chained below it.
  * @param {string} proposalAddress any proposal of the family
- * @param {{send: Function}} provider batching provider (utils/getBestRpc.js)
+ * @param {{send: Function}} provider batching provider (utils/rpcClient.js)
  * @param {{chainId?: number, conditionalTokens?: string, factory?: string|null,
  *   listChained?: (rootAddress: string) => Promise<string[]>, onCategorical?: () => void}} [options]
  *   listChained gives the chained proposals to follow (the root's registry

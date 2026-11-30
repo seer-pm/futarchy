@@ -2,7 +2,6 @@ import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { WalletIcon, OpenMenuIcon, DocumentationIcon, HomeIcon } from "../futarchyFi/proposalsList/cards/Resources";
 import { useSwitchChain } from 'wagmi';
-import RpcRefreshButton from './RpcRefreshButton';
 import { useTheme, THEMES } from '../../contexts/ThemeContext';
 
 const HeaderDropdown = ({ options, config, onWalletConnectClick, chain, mounted }) => {
@@ -104,18 +103,6 @@ const HeaderDropdown = ({ options, config, onWalletConnectClick, chain, mounted 
                   )}
                 </button>
               ))}
-
-              {/* RPC Refresh Button */}
-              <RpcRefreshButton
-                chain={chain}
-                isDarkMode={isDarkMode}
-                className={`w-full px-4 py-3 text-sm leading-5 font-normal text-left
-                  ${isCompaniesSection && !isDarkMode
-                    ? 'text-futarchyGray11 hover:text-futarchyGray11/70 hover:bg-futarchyGray4'
-                    : 'text-futarchyGray122 hover:text-futarchyGray122/70 hover:bg-futarchyDarkGray42'
-                  }
-                  ${isDarkMode ? 'dark:text-white dark:hover:text-white/70 dark:hover:bg-futarchyDarkGray42' : ''}`}
-              />
 
               <div className={`border-t ${isDarkMode ? 'border-futarchyDarkGray42' : 'border-futarchyGray122/20'}`}></div>
             </>

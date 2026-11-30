@@ -3,89 +3,12 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { ethers } from 'ethers';
-import { RPC_ENDPOINTS, RPC_NETWORKS } from '../../../config/rpcEndpoints';
-import { createStaticBatchProvider } from '../../../utils/staticBatchProvider';
+import { getRpcProvider } from '../../../utils/rpcClient';
 
 // Extend dayjs with plugins
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-
-// Endpoints come from config/rpcEndpoints.js. This module keeps its own
-// rotation because it also tracks per-endpoint rate-limit cooldowns.
-const GNOSIS_RPCS = RPC_ENDPOINTS[100];
-
-// RPC fallback system variables
-const providers = new Map();
-let currentRpcIndex = 0;
-const rateLimitCooldowns = new Map();
-const BASE_RETRY_DELAY = 30 * 1000; // 30 seconds
-const RANDOM_RETRY_RANGE = 10 * 1000; // 1-10 seconds
-
-// Get or create provider for given RPC URL
-function getProvider(rpcUrl) {
-  if (!providers.has(rpcUrl)) {
-    console.log("[HISTORY PROVIDER] Creating new provider for:", rpcUrl);
-    // Static + batching — see utils/staticBatchProvider.js.
-    providers.set(rpcUrl, createStaticBatchProvider(rpcUrl, RPC_NETWORKS[100]));
-  }
-  return providers.get(rpcUrl);
-}
-
-// Get next available RPC (skip failed ones temporarily)
-function getNextRpc() {
-  const startIndex = currentRpcIndex;
-
-  do {
-    const rpc = GNOSIS_RPCS[currentRpcIndex];
-
-    // Check if this RPC is in cooldown
-    const cooldownUntil = rateLimitCooldowns.get(rpc);
-    if (!cooldownUntil || Date.now() >= cooldownUntil) {
-      console.log("[HISTORY RPC SELECT] Using RPC:", rpc, "Index:", currentRpcIndex);
-      return { url: rpc, index: currentRpcIndex };
-    }
-
-    // Try next RPC
-    currentRpcIndex = (currentRpcIndex + 1) % GNOSIS_RPCS.length;
-  } while (currentRpcIndex !== startIndex);
-
-  // All RPCs are in cooldown, use the original one anyway
-  console.log("[HISTORY RPC FALLBACK] All RPCs in cooldown, using index:", currentRpcIndex);
-  return { url: GNOSIS_RPCS[currentRpcIndex], index: currentRpcIndex };
-}
-
-// Check if error is rate limit or CORS related
-function isRateLimitError(error) {
-  const errorMessage = error.message?.toLowerCase() || '';
-  const errorCode = error.code;
-
-  return (
-    errorCode === 429 ||
-    errorMessage.includes('429') ||
-    errorMessage.includes('rate limit') ||
-    errorMessage.includes('cors') ||
-    errorMessage.includes('too many requests') ||
-    errorMessage.includes('network error') ||
-    errorMessage.includes('fetch')
-  );
-}
-
-// Mark RPC as failed and rotate to next
-function rotateRpc(failedRpcUrl, error) {
-  console.log("[HISTORY RPC ROTATE] RPC failed:", failedRpcUrl, "Error:", error.message);
-
-  // Set cooldown for this specific RPC
-  const randomDelay = Math.floor(Math.random() * RANDOM_RETRY_RANGE) + 1000;
-  const totalDelay = BASE_RETRY_DELAY + randomDelay;
-  const cooldownUntil = Date.now() + totalDelay;
-
-  rateLimitCooldowns.set(failedRpcUrl, cooldownUntil);
-  console.log(`[HISTORY RPC COOLDOWN] RPC ${failedRpcUrl} in cooldown for ${Math.ceil(totalDelay / 1000)}s`);
-
-  // Move to next RPC
-  currentRpcIndex = (currentRpcIndex + 1) % GNOSIS_RPCS.length;
-}
 
 // Token symbol cache and fetching - now enhanced with contract config
 const tokenSymbolCache = new Map();
@@ -203,7 +126,6 @@ console.log(`[TRADE_HISTORY_DEBUG] 🚀 INIT: Pre-warmed token cache with ${Obje
 const BASE_COMPANY_SYMBOL = 'GNO';
 // Default fallback symbol
 const DEFAULT_CURRENCY_SYMBOL = 'sDAI';
-const GNOSIS_RPC_URL = process.env.NEXT_PUBLIC_GNOSIS_RPC_URL || 'https://rpc.gnosischain.com';
 
 // Default pools - will be overridden by dynamic config
 const DEFAULT_POOLS_TO_QUERY = [
@@ -318,39 +240,10 @@ function safeBigNumberFrom(value) {
   }
 }
 
-// Try to fetch token symbol with RPC fallback
-async function getTokenSymbolWithFallback(tokenAddress, maxRetries = 3) {
-  let lastError;
-
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    const { url: rpcUrl, index: rpcIndex } = getNextRpc();
-    const provider = getProvider(rpcUrl);
-
-    try {
-      console.log(`[HISTORY TOKEN ATTEMPT ${attempt + 1}] Fetching symbol for ${tokenAddress} via RPC ${rpcIndex}:`, rpcUrl);
-
-      const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, provider);
-      const symbol = await tokenContract.symbol();
-
-      console.log(`[HISTORY TOKEN SUCCESS] Got symbol ${symbol} for ${tokenAddress} from RPC ${rpcIndex}:`, rpcUrl);
-      return symbol;
-
-    } catch (error) {
-      console.log(`[HISTORY TOKEN ERROR] Attempt ${attempt + 1} failed for RPC ${rpcIndex}:`, error.message);
-      lastError = error;
-
-      if (isRateLimitError(error)) {
-        rotateRpc(rpcUrl, error);
-        // Continue to next RPC
-      } else {
-        // For non-rate-limit errors, still try next RPC but don't set cooldown
-        currentRpcIndex = (currentRpcIndex + 1) % GNOSIS_RPCS.length;
-      }
-    }
-  }
-
-  // All RPCs failed
-  throw lastError;
+// Endpoint fallback happens in the shared transport (utils/rpcClient.js).
+async function fetchTokenSymbol(tokenAddress) {
+  const tokenContract = new ethers.Contract(tokenAddress, ERC20_ABI, getRpcProvider(100));
+  return tokenContract.symbol();
 }
 
 // Function to get token symbol with caching and contract config priority
@@ -380,7 +273,7 @@ async function getTokenSymbol(tokenAddress, config = null) {
   try {
     console.log(`[TRADE_HISTORY_DEBUG] 🌐 RPC: ⚠️ FALLBACK - Fetching symbol for ${normalizedAddress} via RPC (config lookup failed)`);
     const rpcStartTime = performance.now();
-    const symbol = await getTokenSymbolWithFallback(normalizedAddress);
+    const symbol = await fetchTokenSymbol(normalizedAddress);
     const rpcEndTime = performance.now();
 
     tokenSymbolCache.set(normalizedAddress, symbol);

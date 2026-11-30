@@ -8,7 +8,6 @@ import ThemeToggle from "./ThemeToggle";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useCurrency } from "../../contexts/CurrencyContext";
 import { useAccount, useSwitchChain, useDisconnect } from 'wagmi';
-import RpcRefreshButton from './RpcRefreshButton';
 import BrandLogo from './BrandLogo';
 
 const Header = ({ config = 'landing' }) => {
@@ -186,18 +185,6 @@ const Header = ({ config = 'landing' }) => {
                     );
                   }}
                 </ConnectButton.Custom>
-              </div>
-            )}
-
-            {/* RPC Refresh Button - Desktop */}
-            {config !== 'landing' && chain && (
-              <div className="hidden md:block">
-                <RpcRefreshButton
-                  chain={chain}
-                  isDarkMode={isDarkMode}
-                  showLabel={false}
-                  className="p-2 text-futarchyGray122 hover:text-futarchyGray122/70 dark:text-white dark:hover:text-white/70 border border-futarchyGray122/20 rounded-lg dark:border-white/20"
-                />
               </div>
             )}
 

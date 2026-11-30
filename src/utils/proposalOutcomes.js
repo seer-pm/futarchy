@@ -15,7 +15,7 @@
  * collateral2 is wrappedOutcome(i + answers), so one layout covers both.
  *
  * Reads go through a provider with send('eth_call', ...), such as the shared
- * batching provider from utils/getBestRpc.js: calls issued in the same tick
+ * batching provider from utils/rpcClient.js: calls issued in the same tick
  * share one POST, so a proposal costs three POSTs whatever its N.
  */
 

@@ -273,8 +273,8 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
           : null;
 
         // Use best available RPC for the current chain
-        const { getBestRpcProvider, getBestRpc } = await import('../../../utils/getBestRpc');
-        const ethersProvider = await getBestRpcProvider(chainId);
+        const { getRpcProvider } = await import('../../../utils/rpcClient');
+        const ethersProvider = getRpcProvider(chainId);
 
         let quoteResult, currentPrice, executionPrice;
 
@@ -525,8 +525,8 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
           // try to show the current pool price so More Info still works
           let fallbackPrice = null;
           try {
-            const { getBestRpcProvider } = await import('../../../utils/getBestRpc');
-            const ethersProvider = await getBestRpcProvider(chainId);
+            const { getRpcProvider } = await import('../../../utils/rpcClient');
+            const ethersProvider = getRpcProvider(chainId);
             if (chainId === 1) {
               const poolData = await getPoolSqrtPrice(tokenIn, tokenOut, 500, ethersProvider, 1);
               fallbackPrice = sqrtPriceX96ToPrice(poolData.sqrtPriceX96);

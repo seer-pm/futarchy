@@ -330,16 +330,16 @@ test('source — balanceOfBatch passes Array(positionIds.length).fill(address) (
 // Provider abstraction
 // ---------------------------------------------------------------------------
 
-test('source — uses getBestRpcProvider (NOT direct ethers.JsonRpcProvider)', () => {
-    // Pinned: the file delegates RPC selection to getBestRpc.js's
-    // proven RPC-rotation logic. A regression that hardcodes a
-    // provider would lose the multi-RPC fallback.
+test('source — reads through the shared rpcClient provider (NOT a direct ethers.JsonRpcProvider)', () => {
+    // Pinned: endpoint fallback lives in utils/rpcClient.js. A provider
+    // built here from one URL would lose it.
     assert.match(SRC,
-        /import\s*\{\s*getBestRpcProvider\s*\}\s*from\s*['"]\.\/getBestRpc['"]/,
-        `must import getBestRpcProvider (NOT direct ethers.JsonRpcProvider)`);
+        /import\s*\{\s*getRpcProvider\s*\}\s*from\s*['"]\.\/rpcClient['"]/,
+        `must import getRpcProvider from ./rpcClient`);
     assert.match(SRC,
-        /provider\s*=\s*await\s+getBestRpcProvider\(chainId\)/,
-        `must call getBestRpcProvider(chainId) for the provider`);
+        /provider\s*=\s*getRpcProvider\(chainId\)/,
+        `must call getRpcProvider(chainId) for the provider`);
+    assert.doesNotMatch(SRC, /new\s+ethers\.providers\.\w*Provider\(/);
 });
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,5 @@
 import { ethers } from 'ethers';
+import { getRpcProvider } from './rpcClient';
 
 import flmConfig from '../config/flm.json';
 
@@ -94,7 +95,7 @@ export function getGnosisExplorerTxUrl(hash) {
 }
 
 export function getReadOnlyGnosisProvider() {
-    return new ethers.providers.JsonRpcProvider(GNOSIS_RPC_URL, GNOSIS_CHAIN_ID);
+    return getRpcProvider(GNOSIS_CHAIN_ID);
 }
 
 export async function getBrowserProvider() {

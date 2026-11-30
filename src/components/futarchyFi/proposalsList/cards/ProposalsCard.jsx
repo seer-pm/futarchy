@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { createSubgraphPoolFetcher } from "../../../../utils/SubgraphPoolFetcher";
 import { generateFallbackImage } from "../../../../utils/imageUtils";
 import { getMarketUrl } from "../../../../utils/urlUtils";
-import { getRpcProvider } from "../../../../utils/getBestRpc";
+import { getRpcProvider } from "../../../../utils/rpcClient";
 import { fetchFamilyPools, fetchProposalFamily } from "../../../../utils/proposalFamily";
 import { answerColor } from "../../marketPage/CategoricalHistoryChart";
 import { fetchChainedProposalsFromRegistry } from "../../../../adapters/registryAdapter";

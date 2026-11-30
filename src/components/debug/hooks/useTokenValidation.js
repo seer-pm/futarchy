@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ethers } from 'ethers';
 import { CHAIN_CONFIG } from '../constants/chainConfig';
+import { getRpcProvider } from '../../../utils/rpcClient';
 
 // ERC20 ABI for fetching symbol and decimals
 const ERC20_ABI = [
@@ -50,9 +51,7 @@ export const useTokenValidation = (chainId) => {
                 return;
             }
 
-            // Use ethers v5 JsonRpcProvider
-            const provider = new ethers.providers.JsonRpcProvider(chainConfig.rpcUrl);
-            const contract = new ethers.Contract(address, ERC20_ABI, provider);
+            const contract = new ethers.Contract(address, ERC20_ABI, getRpcProvider(chainId));
 
             // Fetch token info with timeout
             const timeoutPromise = new Promise((_, reject) =>

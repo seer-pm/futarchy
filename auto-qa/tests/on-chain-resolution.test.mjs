@@ -12,7 +12,7 @@ const source = await readFile(resolve(root, 'src/utils/onChainResolution.js'), '
 // Strip the provider import so Node can evaluate the module in isolation;
 // every test injects its own provider.
 const testableSource = source.replace(
-    "import { getRpcProvider } from './getBestRpc';",
+    "import { getRpcProvider } from './rpcClient';",
     'const getRpcProvider = () => { throw new Error("no provider in tests"); };'
 );
 const resolution = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(testableSource)}`);
