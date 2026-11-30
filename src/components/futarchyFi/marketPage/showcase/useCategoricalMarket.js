@@ -170,6 +170,14 @@ export function useCategoricalMarket(config, address) {
     isCategoricalPending: knownCategorical && !family,
     familyError: knownCategorical && !family ? familyError : null,
     retryFamily,
+    // Why the market may not be what the page shows, for a Yes/No proposal
+    // too. A read that failed has checked nothing: that is a warning as well
+    // until a retry succeeds.
+    warnings: family?.warnings ?? (familyError ? [{
+      code: 'verification-failed',
+      // The error itself (often a whole RPC request) is in the console.
+      message: 'Could not check that this market was created by an official futarchy factory. Retrying.',
+    }] : []),
     proposal,
     family,
     pools,

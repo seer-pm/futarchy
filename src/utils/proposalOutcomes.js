@@ -71,6 +71,17 @@ const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 // Reality.eth separator between question, outcomes, category and language.
 const REALITY_SEPARATOR = '\u241f';
 
+/**
+ * A catch handler for a method a contract may not have, such as parentMarket
+ * on an older FutarchyProposal: the call reverts or returns no data, and
+ * `fallback` stands in for it. Anything else, such as a timeout, is thrown:
+ * taking it for "no parent" would hide the proposal's parent.
+ */
+export const ifMissingMethod = (fallback) => (error) => {
+    if (error?.name === 'AbiDecodingZeroDataError' || error?.code === 3 || /revert/i.test(String(error?.message))) return fallback;
+    throw error;
+};
+
 async function read(provider, address, abi, functionName, args = []) {
     const data = await provider.send('eth_call', [
         { to: address, data: encodeFunctionData({ abi, functionName, args }) },
@@ -108,19 +119,60 @@ export function realityText(text) {
     }
 }
 
+// Reality.eth template 2 (single-select), which both factories ask with. Reality
+// pastes the encoded question's fields into the %s as plain text.
+const REALITY_SINGLE_SELECT_TEMPLATE = '{"title": "%s", "type": "single-select", "outcomes": [%s], "category": "%s", "lang": "%s"}';
+
+const parsesAsJson = (text) => {
+    try {
+        JSON.parse(text);
+        return true;
+    } catch (_) {
+        return false;
+    }
+};
+
 /**
- * Reasons a categorical proposal may not mean what its outcomes say. The
- * factory takes outcome and token names as given (like Seer's markets), so a
+ * Whether a field of an encoded question changes the JSON Reality builds from
+ * it, as Seer's hasInjectedParameters (seer-pm/demo packages/seer-pm-sdk
+ * reality.ts). The factories take the question, answers, category and
+ * language as given, so an unescaped quote can close its string and add keys:
+ * the last duplicate wins, and Reality and its arbitrator then show answers or
+ * a title other than the ones the proposal pays out on. A field that leaves
+ * the JSON unparseable misleads nobody: Reality shows it as a broken question.
+ * @param {string} encodedQuestion proposal.encodedQuestion()
+ */
+export function hasInjectedParameters(encodedQuestion) {
+    const fields = String(encodedQuestion ?? '').split(REALITY_SEPARATOR);
+    // A separator inside a field moves every later field into the wrong placeholder.
+    if (fields.length !== 4) return true;
+    const isOutcomesBody = (field) => {
+        try {
+            return JSON.parse(`[${field}]`).every((answer) => typeof answer === 'string');
+        } catch (_) {
+            return false;
+        }
+    };
+    if (fields.every((field, i) => (i === 1 ? isOutcomesBody(field) : parsesAsJson(`"${field}"`)))) return false;
+    let next = 0;
+    return parsesAsJson(REALITY_SINGLE_SELECT_TEMPLATE.replace(/%s/g, () => fields[next++]));
+}
+
+/**
+ * Reasons a proposal may not mean what its outcomes say. The factories take
+ * the question, outcome and token names as given (like Seer's markets), so a
  * creator can build a proposal whose Reality question lists other answers
- * than its slots, or whose tokens share a name. The UI shows a warning.
+ * than its slots, whose fields rewrite the question Reality shows, or whose
+ * tokens share a name. The market page shows a warning.
  *
  * @param {object} p
  * @param {string} p.encodedQuestion proposal.encodedQuestion()
- * @param {string[]} p.outcomes realityText(proposal.outcomes(i)) for each answer
+ * @param {string[]} p.outcomes realityText(proposal.outcomes(i)) for each
+ *   answer; Yes and No for a binary proposal
  * @param {string[]} p.tokenNames names of every wrapped token
- * @returns {Array<{code: 'question-mismatch'|'duplicate-token-names', message: string}>}
+ * @returns {Array<{code: 'question-mismatch'|'injected-question'|'duplicate-token-names', message: string}>}
  */
-export function categoricalWarnings({ encodedQuestion, outcomes, tokenNames }) {
+export function questionWarnings({ encodedQuestion, outcomes, tokenNames }) {
     const warnings = [];
 
     // Reality reads the second field as the JSON list of answers.
@@ -141,6 +193,12 @@ export function categoricalWarnings({ encodedQuestion, outcomes, tokenNames }) {
             code: 'question-mismatch',
             message: 'The answers of the Reality question do not match this market\'s outcomes. '
                 + 'The winning token may not be the one its name suggests.',
+        });
+    } else if (hasInjectedParameters(encodedQuestion)) {
+        warnings.push({
+            code: 'injected-question',
+            message: 'The Reality question contains text that changes what Reality shows, such as its title or answers. '
+                + 'It may resolve to an answer other than the one this market shows.',
         });
     }
 
@@ -189,8 +247,8 @@ export async function fetchProposalOutcomes(proposalAddress, provider, { chainId
         call('collateralToken1'),
         call('collateralToken2'),
         // Proposals of older FutarchyProposal templates may not have them.
-        call('parentMarket').catch(() => ZERO_ADDRESS),
-        call('parentOutcome').catch(() => 0n),
+        call('parentMarket').catch(ifMissingMethod(ZERO_ADDRESS)),
+        call('parentOutcome').catch(ifMissingMethod(0n)),
     ]);
     const slotCount = Number(await read(provider, ctf, CONDITIONAL_TOKENS_ABI, 'getOutcomeSlotCount', [conditionId]));
     const kind = slotCount === Number(numOutcomes) + 1 ? 'categorical' : 'binary';
@@ -206,7 +264,8 @@ export async function fetchProposalOutcomes(proposalAddress, provider, { chainId
         kind === 'categorical'
             ? Promise.all(Array.from({ length: answers }, (_, i) => call('outcomes', [BigInt(i)]).then(realityText)))
             : ['Yes', 'No'],
-        kind === 'categorical' ? call('encodedQuestion') : null,
+        // A contract without one has no Reality question to match: a warning, not a failed read.
+        call('encodedQuestion').catch(ifMissingMethod(null)),
     ]);
 
     const token = (index) => ({ address: wrapped[index][0], name: wrappedTokenName(wrapped[index][1]) });
@@ -225,13 +284,11 @@ export async function fetchProposalOutcomes(proposalAddress, provider, { chainId
         currencyToken,
         outcomes,
         invalid,
-        warnings: kind === 'categorical'
-            ? categoricalWarnings({
-                encodedQuestion,
-                outcomes: labels,
-                tokenNames: wrapped.map(([, data]) => wrappedTokenName(data)),
-            })
-            : [],
+        warnings: questionWarnings({
+            encodedQuestion,
+            outcomes: labels,
+            tokenNames: wrapped.map(([, data]) => wrappedTokenName(data)),
+        }),
     };
 }
 

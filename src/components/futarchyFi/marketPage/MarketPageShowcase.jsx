@@ -32,6 +32,7 @@ import { useLivePoolPrices } from './showcase/useLivePoolPrices';
 import { useLiquiditySummary } from './showcase/useLiquiditySummary';
 import { useMarketBalances } from './showcase/useMarketBalances';
 import { useCategoricalMarket } from './showcase/useCategoricalMarket';
+import MarketReliabilityBanner from './showcase/MarketReliabilityBanner';
 import { useCollateralFlow } from './showcase/useCollateralFlow';
 import { useMarketData } from './showcase/useMarketData';
 import { useConfirmSwapState } from './showcase/useConfirmSwapState';
@@ -293,6 +294,7 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
               {/* Content */}
               <div className="relative z-10">
                 <div className="container mx-auto pt-10 pb-20">
+                  <MarketReliabilityBanner warnings={categorical.warnings} />
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                     {/* Left side - Market iframe */}
                     <div className="md:col-span-2">

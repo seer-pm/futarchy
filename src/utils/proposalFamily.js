@@ -28,7 +28,8 @@
  */
 
 import { decodeFunctionResult, encodeFunctionData, parseAbi } from 'viem';
-import { fetchOutcomePools, fetchProposalOutcomes } from './proposalOutcomes.js';
+import { fetchOutcomePools, fetchProposalOutcomes, ifMissingMethod } from './proposalOutcomes.js';
+import { cachedOnce, invalidateCache } from '../services/requestCache.js';
 
 // FutarchyCategoricalFactory per chain, whose proposals are searched for the
 // ones chained to a family's answers.
@@ -37,9 +38,18 @@ export const CATEGORICAL_FACTORY_BY_CHAIN = {
     100: process.env.NEXT_PUBLIC_GNOSIS_FUTARCHY_CATEGORICAL_FACTORY || '0x4e79be3a63b09d22D4DAfcd66Feb00535A654295',
 };
 
+// FutarchyFactory per chain, which creates the Yes/No proposals. With
+// CATEGORICAL_FACTORY_BY_CHAIN these are the official factories: every
+// proposal the registry lists on these chains was created by one of them.
+export const BINARY_FACTORY_BY_CHAIN = {
+    1: '0xf9369c0F7a84CAC3b7Ef78c837cF7313309D3678',
+    100: '0xa6cB18FCDC17a2B44E5cAd2d80a6D5942d30a345',
+};
+
 const FACTORY_ABI = parseAbi([
     'function marketsCount() view returns (uint256)',
     'function proposals(uint256) view returns (address)',
+    'function allMarkets() view returns (address[])',
 ]);
 const PARENT_ABI = parseAbi(['function parentMarket() view returns (address)', 'function parentOutcome() view returns (uint256)']);
 const ERC20_ABI = parseAbi(['function balanceOf(address) view returns (uint256)']);
@@ -68,7 +78,7 @@ export async function fetchChainedProposals(factory, provider) {
     const parents = await Promise.all(addresses.map((address) => Promise.all([
         read(provider, address, PARENT_ABI, 'parentMarket'),
         read(provider, address, PARENT_ABI, 'parentOutcome'),
-    ]).catch(() => [ZERO_ADDRESS, 0n])));
+    ]).catch(ifMissingMethod([ZERO_ADDRESS, 0n]))));
     const byParent = new Map();
     addresses.forEach((address, i) => {
         const [parent, outcome] = parents[i];
@@ -84,6 +94,7 @@ export async function fetchChainedProposals(factory, provider) {
  * Builds a family from proposals already read (fetchProposalOutcomes) and the
  * chained proposals by parent. One proposal per answer: when several are
  * chained to the same answer the first created is used and a warning says so.
+ * A listed proposal the family does not show is a warning too.
  * @param {object} root fetchProposalOutcomes of the root
  * @param {Map<string, Array<{address: string, parentOutcome: number}>>} chained
  * @param {Map<string, object>} proposals fetchProposalOutcomes by lowercase address
@@ -93,15 +104,24 @@ export async function fetchChainedProposals(factory, provider) {
  */
 export function buildFamily(root, chained, proposals, listed = null) {
     const warnings = [];
+    const seen = new Set();
+    const notShown = (address, reason) => warnings.push({
+        code: 'chained-proposal-not-shown',
+        message: `${address} is listed as a follow-up question of this market but is not shown: ${reason}.`,
+    });
     const build = (proposal, parent, depth) => {
         const node = { proposal, parent, children: new Map(), depth };
         if (depth >= MAX_DEPTH) return node;
         for (const { address, parentOutcome } of chained.get(lower(proposal.address)) ?? []) {
             if (listed && !listed.has(lower(address))) continue;
+            seen.add(lower(address));
             const child = proposals.get(lower(address));
             if (!child || child.kind !== 'categorical' || parentOutcome >= proposal.outcomes.length
                 || lower(child.companyToken) !== lower(proposal.companyToken)
-                || lower(child.currencyToken) !== lower(proposal.currencyToken)) continue;
+                || lower(child.currencyToken) !== lower(proposal.currencyToken)) {
+                if (listed) notShown(address, 'it is not a categorical question on one of these answers with the same collaterals');
+                continue;
+            }
             if (node.children.has(parentOutcome)) {
                 warnings.push({
                     code: 'several-chained-proposals',
@@ -113,7 +133,114 @@ export function buildFamily(root, chained, proposals, listed = null) {
         }
         return node;
     };
-    return { root: build(root, null, 0), warnings };
+    const family = { root: build(root, null, 0), warnings };
+    for (const address of listed ?? []) {
+        if (seen.has(address)) continue;
+        notShown(address, root.kind === 'categorical'
+            ? 'the official categorical factory did not create it on one of this market\u2019s answers'
+            : 'a Yes/No market cannot have follow-up questions');
+    }
+    return family;
+}
+
+/**
+ * A list of what a factory created, shared by every market and card for the
+ * request cache's TTL. Lists only grow, so a caller that misses a proposal in
+ * one reads it again with `fresh` before taking the proposal as missing.
+ */
+function sharedList(key, producer, fresh) {
+    if (fresh) invalidateCache(key);
+    return cachedOnce(key, producer);
+}
+
+/**
+ * Every proposal the official factories created on a chain
+ * (BINARY_FACTORY_BY_CHAIN, CATEGORICAL_FACTORY_BY_CHAIN), shared (sharedList).
+ * @param {{fresh?: boolean}} [options] fresh: read again rather than share
+ * @returns {Promise<Set<string>>} lowercase addresses
+ */
+export function fetchOfficialProposals(chainId, provider, { fresh = false } = {}) {
+    const key = Number(chainId) === 1 ? 1 : 100;
+    return sharedList(`futarchy:official-proposals:${key}|`, async () => {
+        const factories = [BINARY_FACTORY_BY_CHAIN[key], CATEGORICAL_FACTORY_BY_CHAIN[key]].filter(Boolean);
+        const lists = await Promise.all(factories.map((factory) => read(provider, factory, FACTORY_ABI, 'allMarkets')));
+        return new Set(lists.flat().map(lower));
+    }, fresh);
+}
+
+/**
+ * Whether a market is what the page shows, as Seer's isMarketReliable and its
+ * official-factory warning: a creator can deploy a proposal elsewhere, or
+ * write a Reality question that pays out on something else, and
+ * FutarchyCategoricalFactory takes any parentMarket whose collaterals match
+ * (it calls it UNTRUSTED). Checked for every proposal on the way from the
+ * page's up to the root and every one the family shows:
+ *   - created by an official factory (and, when the walk up stopped, why);
+ *   - all categorical once proposals are chained: binary parents and
+ *     children are not supported;
+ *   - each one chained on an answer of its parent, with the same collaterals;
+ *   - each one's Reality question (proposal.warnings, proposalOutcomes.js);
+ *   - no two answers the market shows read the same.
+ * @param {{root: object, warnings: Array}} family buildFamily result
+ * @param {{path: object[], official: Set<string>, maxDepth?: number}} options path: the
+ *   proposals read from the page's up to the root, page's first; official:
+ *   fetchOfficialProposals
+ * @returns {Array<{code: string, message: string}>} family.warnings after these
+ */
+export function reliabilityWarnings(family, { path, official, maxDepth = MAX_DEPTH }) {
+    const root = family.root.proposal;
+    const proposals = [...path];
+    for (const node of familyNodes(family)) {
+        if (!proposals.some((p) => lower(p.address) === lower(node.proposal.address))) proposals.push(node.proposal);
+    }
+    const which = (p) => (lower(p.address) === lower(root.address)
+        ? 'This market'
+        : `The follow-up question \u201c${p.outcomes.map((outcome) => outcome.label).join(', ')}\u201d (${p.address})`);
+    const warnings = [];
+    const warn = (code, message) => warnings.push({ code, message });
+
+    for (const p of proposals) {
+        if (!official.has(lower(p.address))) {
+            warn('unofficial-factory', `${which(p)} was not created by an official futarchy factory. It could be malicious or have misleading information.`);
+        }
+    }
+    const top = path[path.length - 1];
+    if (top.parentMarket) {
+        if (!official.has(lower(top.parentMarket))) {
+            warn('unofficial-parent', `${which(top)} is conditional on an answer of ${top.parentMarket}, which was not created by an official futarchy factory. Its tokens may be worth nothing.`);
+        } else if (top.kind === 'categorical' && path.length > maxDepth) {
+            warn('chain-too-deep', `${which(top)} is conditional on more questions than this page reads. What it pays depends on questions not shown here.`);
+        }
+    }
+    if (proposals.length > 1 || top.parentMarket) {
+        for (const p of proposals) {
+            if (p.kind !== 'categorical') {
+                warn('binary-in-chain', `${which(p)} is a Yes/No question chained with others. Only categorical questions can be chained, so this market may not split, merge or redeem as shown.`);
+            }
+        }
+    }
+    for (let i = 0; i + 1 < path.length; i++) {
+        const [child, parent] = [path[i], path[i + 1]];
+        if (child.parentOutcome >= parent.outcomes.length
+            || lower(child.companyToken) !== lower(parent.companyToken)
+            || lower(child.currencyToken) !== lower(parent.currencyToken)) {
+            warn('parent-mismatch', `${which(child)} does not follow up an answer of ${parent.address} with the same collaterals.`);
+        }
+    }
+    for (const p of proposals) {
+        for (const warning of p.warnings ?? []) {
+            warn(warning.code, lower(p.address) === lower(root.address) ? warning.message : `${which(p)}: ${warning.message}`);
+        }
+    }
+    if (root.kind === 'categorical') {
+        // As people see them: NFKC folds look-alike forms, and HTML collapses whitespace.
+        const labels = familyLeaves(family).map((leaf) => leaf.label.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase());
+        const repeated = [...new Set(labels.filter((label, i) => labels.indexOf(label) !== i))];
+        if (repeated.length > 0) {
+            warn('duplicate-answers', `More than one answer of this market reads \u201c${repeated.join('\u201d, \u201c')}\u201d. Check which question each one belongs to.`);
+        }
+    }
+    return [...warnings, ...family.warnings];
 }
 
 /**
@@ -127,6 +254,8 @@ export function buildFamily(root, chained, proposals, listed = null) {
  *   metadata, adapters/registryAdapter.js); without it every one is followed.
  *   onCategorical is called as soon as the proposal is known to be categorical,
  *   before the rest of the family is read
+ * @returns {Promise<{root: object, warnings: Array<{code: string, message: string}>}>}
+ *   buildFamily, with reliabilityWarnings for a Yes/No proposal too
  */
 export async function fetchProposalFamily(proposalAddress, provider, { chainId = 100, conditionalTokens, factory, listChained, onCategorical } = {}) {
     const options = { chainId, conditionalTokens };
@@ -136,14 +265,47 @@ export async function fetchProposalFamily(proposalAddress, provider, { chainId =
         return proposals.get(lower(address));
     };
 
-    const start = await fetchOne(proposalAddress, { onCategorical });
-    // A Yes/No proposal has no answers to follow up.
-    if (start.kind !== 'categorical') return buildFamily(start, new Map(), proposals);
+    const [start, shared] = await Promise.all([
+        fetchOne(proposalAddress, { onCategorical }),
+        fetchOfficialProposals(chainId, provider),
+    ]);
+    // Created since the shared list was read, or not official: read it again to tell.
+    const missing = (address) => address && !shared.has(lower(address));
+    const officialList = missing(start.address) || missing(start.parentMarket)
+        ? await fetchOfficialProposals(chainId, provider, { fresh: true })
+        : shared;
     const factoryAddress = factory === undefined ? CATEGORICAL_FACTORY_BY_CHAIN[Number(chainId) === 1 ? 1 : 100] : factory;
-    const chained = factoryAddress ? await fetchChainedProposals(factoryAddress, provider) : new Map();
+    const readChained = (fresh) => (factoryAddress
+        ? sharedList(`futarchy:chained-proposals:${lower(factoryAddress)}|`, () => fetchChainedProposals(factoryAddress, provider), fresh)
+        : Promise.resolve(new Map()));
+    let chained = await readChained(false);
+    const chainedAddresses = () => [...chained.values()].flat().map(({ address }) => lower(address));
+    // The categorical factory's chained proposals are official too, if newer than officialList.
+    const official = new Set([...officialList, ...chainedAddresses()]);
+    const withWarnings = (family, path) => ({
+        ...family,
+        warnings: reliabilityWarnings(family, { path, official: new Set([...official, ...chainedAddresses()]) }),
+    });
+
+    if (start.kind !== 'categorical') {
+        // A Yes/No proposal has no answers to follow up. Anyone can chain a
+        // categorical one on it, so only one its registry entry lists is a
+        // warning (buildFamily); the registry is asked only when one is chained.
+        const listed = listChained && chained.has(lower(start.address))
+            ? new Set((await listChained(start.address)).map(lower))
+            : null;
+        return withWarnings(buildFamily(start, new Map(), proposals, listed), [start]);
+    }
+    // Up through official proposals only: one deployed elsewhere may answer
+    // anything, and the page warns about it instead (reliabilityWarnings).
+    const path = [start];
     let root = start;
-    for (let depth = 0; root.parentMarket && depth < MAX_DEPTH; depth++) root = await fetchOne(root.parentMarket);
+    for (let depth = 0; root.parentMarket && official.has(lower(root.parentMarket)) && depth < MAX_DEPTH; depth++) {
+        root = await fetchOne(root.parentMarket);
+        path.push(root);
+    }
     const listed = listChained ? new Set((await listChained(root.address)).map(lower)) : null;
+    if (listed && [...listed].some((address) => !chainedAddresses().includes(address))) chained = await readChained(true);
 
     // Read every proposal below the root, level by level.
     let level = [root];
@@ -155,7 +317,7 @@ export async function fetchProposalFamily(proposalAddress, provider, { chainId =
         level = await Promise.all(next.map((address) => (listed ? fetchOne(address) : fetchOne(address).catch(() => null))));
         level = level.filter((proposal) => proposal?.kind === 'categorical');
     }
-    return buildFamily(root, chained, proposals, listed);
+    return withWarnings(buildFamily(root, chained, proposals, listed), path);
 }
 
 /** Every proposal of a family, root first, parents before their chained proposals. */

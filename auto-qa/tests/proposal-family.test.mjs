@@ -11,8 +11,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     attachFamilyPools, buildFamily, familyLeaves, familyMergeable, familyMergePlan, familyNodes,
-    familyRedeemPlan, familyResolution, familySplitPlan, tradeSplitPlan,
+    familyRedeemPlan, familyResolution, familySplitPlan, reliabilityWarnings, tradeSplitPlan,
 } from '../../src/utils/proposalFamily.js';
+import { BINARY_FACTORY_BY_CHAIN, fetchOfficialProposals, fetchProposalFamily } from '../../src/utils/proposalFamily.js';
+import { invalidateCache } from '../../src/services/requestCache.js';
+import { decodeFunctionData, encodeFunctionResult, parseAbi, stringToHex } from 'viem';
 
 const PNK = '0xC1';
 const SDAI = '0xC2';
@@ -78,6 +81,68 @@ test('only the chained proposals the root lists are followed, ahead of earlier u
     assert.deepEqual(shown(new Set()), ['A', 'B', 'Other']);
     // Without a list, the first created wins, as before.
     assert.deepEqual(shown(null), ['A', 'B', 'Mallory', 'Other']);
+});
+
+// Seer's isMarketReliable and official-factory checks, over every proposal of the chain.
+const OFFICIAL = new Set([ROOT.address, CHILD.address].map((a) => a.toLowerCase()));
+const codes = (fam, path, official = OFFICIAL) => reliabilityWarnings(fam, { path, official }).map((w) => w.code);
+
+test('an official chain of categorical questions has no warnings, from the root\'s page or the follow-up\'s', () => {
+    assert.deepEqual(codes(family(), [ROOT]), []);
+    assert.deepEqual(codes(family(), [CHILD, ROOT]), []);
+    // A Yes/No market alone is fine too.
+    const yesNo = { ...proposal('0xB1N0', '0xd', ['Yes', 'No']), kind: 'binary', invalid: null };
+    assert.deepEqual(codes(buildFamily(yesNo, new Map(), byAddress(yesNo)), [yesNo], new Set(['0xb1n0'])), []);
+});
+
+test('every proposal of the chain must come from an official factory, the one the page shows and its parent too', () => {
+    // The root deployed elsewhere: the follow-up's page reaches it through parentMarket.
+    assert.deepEqual(codes(family(), [CHILD, ROOT], new Set([CHILD.address.toLowerCase()])), ['unofficial-factory']);
+    // A parent outside the factories is not read: the page shows the follow-up alone and says why.
+    const orphan = proposal('0xC41D', '0xc', ['D', 'Other'], { parentMarket: '0xFAKE', parentOutcome: 2 });
+    const alone = buildFamily(orphan, new Map(), byAddress(orphan));
+    assert.deepEqual(codes(alone, [orphan]), ['unofficial-parent']);
+    assert.match(reliabilityWarnings(alone, { path: [orphan], official: OFFICIAL })[0].message, /0xFAKE/);
+});
+
+test('a Yes/No parent, other collaterals or an answer the parent lacks make the chain unsupported', () => {
+    const yesNoRoot = { ...ROOT, kind: 'binary', outcomes: ROOT.outcomes.slice(0, 2), invalid: null };
+    const onAnswer = (child, parent) => buildFamily(parent, new Map([[parent.address.toLowerCase(), [{ address: child.address, parentOutcome: child.parentOutcome }]]]), byAddress(parent, child));
+    // The categorical factory takes a Yes/No parent; buildFamily does not follow it down, the page warns.
+    const onNo = { ...CHILD, parentOutcome: 1 };
+    assert.deepEqual(codes(onAnswer(onNo, yesNoRoot), [onNo, yesNoRoot]), ['binary-in-chain']);
+    const otherCollateral = { ...CHILD, currencyToken: '0xC3' };
+    assert.deepEqual(codes(onAnswer(otherCollateral, ROOT), [otherCollateral, ROOT]), ['parent-mismatch']);
+    const noSuchAnswer = { ...CHILD, parentOutcome: 3 };
+    assert.deepEqual(codes(onAnswer(noSuchAnswer, ROOT), [noSuchAnswer, ROOT]), ['parent-mismatch']);
+});
+
+test('a follow-up question\'s Reality warnings name it, and two answers the market shows cannot read the same', () => {
+    const mismatch = { code: 'question-mismatch', message: 'The answers of the Reality question do not match.' };
+    const child = { ...CHILD, warnings: [mismatch] };
+    const fam = buildFamily(ROOT, new Map([[ROOT.address.toLowerCase(), [{ address: CHILD.address, parentOutcome: 2 }]]]), byAddress(ROOT, child));
+    const [warning] = reliabilityWarnings(fam, { path: [ROOT], official: OFFICIAL });
+    assert.equal(warning.code, 'question-mismatch');
+    assert.match(warning.message, /^The follow-up question \u201cD, Other\u201d \(0xC41D\): The answers/);
+    // The follow-up repeats the root's "A" (in another case): the market would show two A's.
+    const repeats = proposal('0xC41D', '0xc', ['a ', 'Other'], { parentMarket: ROOT.address, parentOutcome: 2 });
+    const twice = buildFamily(ROOT, new Map([[ROOT.address.toLowerCase(), [{ address: repeats.address, parentOutcome: 2 }]]]), byAddress(ROOT, repeats));
+    assert.deepEqual(codes(twice, [ROOT]), ['duplicate-answers']);
+    // Spaces the page collapses do not tell two answers apart either.
+    const spaced = proposal('0xR00T', '0xa', ['Alice Smith', 'Alice \t\n Smith', 'Other']);
+    assert.deepEqual(codes(buildFamily(spaced, new Map(), byAddress(spaced)), [spaced], new Set(['0xr00t'])), ['duplicate-answers']);
+    // The root's Other and the follow-up's Other are not both shown: no warning for the usual chain.
+    assert.deepEqual(codes(family(), [ROOT]), []);
+});
+
+test('a follow-up question the registry lists but the family does not show is a warning', () => {
+    const otherCollateral = { ...proposal('0xBAD1', '0xf', ['F', 'Other']), currencyToken: '0xC3' };
+    const chained = new Map([[ROOT.address.toLowerCase(), [{ address: otherCollateral.address, parentOutcome: 2 }]]]);
+    const result = buildFamily(ROOT, chained, byAddress(ROOT, otherCollateral), new Set(['0xbad1', '0xnotchained']));
+    assert.deepEqual(result.warnings.map((w) => [w.code, w.message.split(' ')[0]]), [
+        ['chained-proposal-not-shown', '0xBAD1'],
+        ['chained-proposal-not-shown', '0xnotchained'],
+    ]);
 });
 
 test('every answer\'s chance is its own prediction price, and the Others without pools get what the rest leaves', () => {
@@ -198,3 +263,74 @@ test('a root answer, or an Invalid follow-up question, pays like any other slot'
     assert.equal(familyResolution(family(), () => ({ resolved: false })).pending, null);
 });
 
+
+// fetchProposalFamily against a chain served from memory: proposals by address, the
+// official factories' lists, and calls that fail.
+const ABI = parseAbi([
+    'function conditionId() view returns (bytes32)', 'function numOutcomes() view returns (uint256)',
+    'function outcomes(uint256) view returns (string)', 'function wrappedOutcome(uint256) view returns (address, bytes)',
+    'function collateralToken1() view returns (address)', 'function collateralToken2() view returns (address)',
+    'function encodedQuestion() view returns (string)', 'function parentMarket() view returns (address)',
+    'function parentOutcome() view returns (uint256)', 'function getOutcomeSlotCount(bytes32) view returns (uint256)',
+    'function allMarkets() view returns (address[])', 'function marketsCount() view returns (uint256)',
+    'function proposals(uint256) view returns (address)',
+]);
+const addr = (n) => `0x${n.toString(16).padStart(40, '0')}`;
+const ZERO = addr(0);
+const REVERT = Object.assign(new Error('execution reverted'), { code: 3 });
+const onChain = (address, kind, { parent = ZERO, official = true } = {}) => ({ address, kind, parent, official, labels: kind === 'binary' ? ['Yes', 'No'] : ['D', 'Other'] });
+function chain(proposals, fail = () => null) {
+    const byAddress = new Map(proposals.map((p) => [p.address.toLowerCase(), p]));
+    const listOf = (to) => proposals.filter((p) => p.official && p.kind === (to.toLowerCase() === BINARY_FACTORY_BY_CHAIN[100].toLowerCase() ? 'binary' : 'categorical')).map((p) => p.address);
+    return {
+        async send(method, [{ to, data }]) {
+            const { functionName: fn, args = [] } = decodeFunctionData({ abi: ABI, data });
+            const error = fail(to.toLowerCase(), fn);
+            if (error) throw error;
+            const p = byAddress.get(to.toLowerCase());
+            const result = {
+                allMarkets: () => listOf(to), marketsCount: () => BigInt(listOf(to).length), proposals: () => listOf(to)[Number(args[0])],
+                getOutcomeSlotCount: () => (proposals.find((q) => `0x${q.address.slice(2).padStart(64, '0')}` === args[0]).kind === 'binary' ? 2n : 3n),
+                conditionId: () => `0x${p.address.slice(2).padStart(64, '0')}`, numOutcomes: () => (p.kind === 'binary' ? 4n : 2n),
+                collateralToken1: () => addr(100), collateralToken2: () => addr(101), parentMarket: () => p.parent, parentOutcome: () => 1n,
+                outcomes: () => p.labels[Number(args[0])],
+                encodedQuestion: () => ['Will it pass?', p.labels.map((x) => JSON.stringify(x)).join(','), 'misc', 'en'].join('\u241f'),
+                wrappedOutcome: () => {
+                    const name = `${p.address.slice(-2)}T${args[0]}`;
+                    return [addr(200 + Number(args[0])), `${stringToHex(name, { size: 32 }).slice(0, 64)}${(name.length * 2).toString(16).padStart(2, '0')}`];
+                },
+            }[fn]();
+            return encodeFunctionResult({ abi: ABI, functionName: fn, result });
+        },
+    };
+}
+const fetched = async (address, provider, listed = []) => (await fetchProposalFamily(address, provider, { listChained: async () => listed })).warnings.map((w) => w.code);
+
+test('a contract outside the factories is flagged even when it lacks the question a proposal has', async () => {
+    invalidateCache();
+    const fake = chain([onChain(addr(3), 'binary', { official: false })], (to, fn) => (fn === 'encodedQuestion' ? REVERT : null));
+    assert.deepEqual(await fetched(addr(3), fake), ['unofficial-factory', 'question-mismatch']);
+});
+
+test('a parent that cannot be read fails the check instead of passing for no parent', async () => {
+    invalidateCache();
+    const child = onChain(addr(2), 'categorical', { parent: addr(3) });
+    const timeout = chain([child], (to, fn) => (to === addr(2) && fn === 'parentMarket' ? new Error('request timed out') : null));
+    await assert.rejects(fetchProposalFamily(addr(2), timeout, { listChained: async () => [] }), /timed out/);
+    invalidateCache();
+    assert.deepEqual(await fetched(addr(2), chain([child])), ['unofficial-parent']);
+});
+
+test('a follow-up question the registry lists on a Yes/No market is flagged from the Yes/No market\'s page too', async () => {
+    invalidateCache();
+    const provider = chain([onChain(addr(1), 'binary'), onChain(addr(2), 'categorical', { parent: addr(1) })]);
+    assert.deepEqual(await fetched(addr(1), provider, [addr(2)]), ['chained-proposal-not-shown']);
+    assert.deepEqual(await fetched(addr(2), provider, [addr(2)]), ['binary-in-chain']);
+});
+
+test('an official market created after the factory lists were read is not flagged', async () => {
+    invalidateCache();
+    await fetchOfficialProposals(100, chain([onChain(addr(1), 'binary')]));
+    const later = chain([onChain(addr(1), 'binary'), onChain(addr(4), 'binary')]);
+    assert.deepEqual(await fetched(addr(4), later), []);
+});

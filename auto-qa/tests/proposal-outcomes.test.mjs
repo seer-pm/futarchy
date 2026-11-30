@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stringToHex, concat, pad } from 'viem';
-import { answerByToken, categoricalPoolList, categoricalTotals, categoricalWarnings, outcomeRows, poolPrice, realityText, wrappedTokenName } from '../../src/utils/proposalOutcomes.js';
+import { answerByToken, categoricalPoolList, categoricalTotals, hasInjectedParameters, questionWarnings, outcomeRows, poolPrice, realityText, wrappedTokenName } from '../../src/utils/proposalOutcomes.js';
 import { buildCategoricalProposal, defaultTokenName, MAX_CATEGORICAL_OUTCOMES } from '../../src/utils/categoricalProposal.mjs';
 
 const SEP = '\u241f';
@@ -33,7 +33,7 @@ test('wrappedTokenName reads the name the factories wrap tokens with', () => {
 });
 
 test('a well-formed categorical proposal has no warnings', () => {
-    assert.deepEqual(categoricalWarnings({
+    assert.deepEqual(questionWarnings({
         encodedQuestion: question('"Candidate A","Candidate B","Candidate C"'),
         outcomes: ['Candidate A', 'Candidate B', 'Candidate C'],
         tokenNames: ['CAND_A_PNK', 'CAND_B_PNK', 'CAND_C_PNK', 'CAND_A_sDAI', 'CAND_B_sDAI', 'CAND_C_sDAI', 'INVALID_PNK', 'INVALID_sDAI'],
@@ -42,7 +42,7 @@ test('a well-formed categorical proposal has no warnings', () => {
 
 test('an outcome with quotes makes Reality list other answers than the slots', () => {
     // Two slots on-chain, three answers on Reality: answer 2 (Candidate C) would pay INVALID.
-    const warnings = categoricalWarnings({
+    const warnings = questionWarnings({
         encodedQuestion: question('"Candidate A","Candidate B","Candidate C"'),
         outcomes: ['Candidate A","Candidate B', 'Candidate C'],
         tokenNames: ['CAND_A_PNK', 'CAND_C_PNK', 'CAND_A_sDAI', 'CAND_C_sDAI', 'INVALID_PNK', 'INVALID_sDAI'],
@@ -60,15 +60,42 @@ test('a separator inside an outcome or answers in another order are a mismatch',
         [question('not json'), ['A', 'B']],
     ]) {
         assert.deepEqual(
-            categoricalWarnings({ encodedQuestion, outcomes, tokenNames: names }).map((w) => w.code),
+            questionWarnings({ encodedQuestion, outcomes, tokenNames: names }).map((w) => w.code),
             ['question-mismatch'],
             encodedQuestion,
         );
     }
 });
 
+test('a quote in the question, category or language that rewrites what Reality shows is flagged, as in Seer', () => {
+    // Reality pastes the fields into its template as text, and the last duplicate key wins:
+    // here Reality lists B before A, so Reality's answer 0 is the market's B.
+    const injected = (field) => questionWarnings({
+        encodedQuestion: [
+            field === 0 ? 'Who wins?","outcomes":["B","A"],"title":"Who wins?' : 'Who wins?',
+            '"A","B"',
+            field === 2 ? 'misc","outcomes":["B","A"],"category":"misc' : 'misc',
+            field === 3 ? 'en","outcomes":["B","A"],"lang":"en' : 'en',
+        ].join(SEP),
+        outcomes: ['A', 'B'],
+        tokenNames: ['A_PNK', 'B_PNK', 'A_sDAI', 'B_sDAI', 'INVALID_PNK', 'INVALID_sDAI'],
+    }).map((w) => w.code);
+    for (const field of [0, 2, 3]) assert.deepEqual(injected(field), ['injected-question'], `field ${field}`);
+    assert.deepEqual(injected(-1), []);
+    // A Yes/No proposal is checked the same way, and escaped quotes are fine.
+    const binary = (category) => questionWarnings({
+        encodedQuestion: ['Will "X" pass?'.replace(/"/g, '\\"'), '"Yes","No"', category, 'en'].join(SEP),
+        outcomes: ['Yes', 'No'],
+        tokenNames: ['YES_GNO', 'NO_GNO', 'YES_sDAI', 'NO_sDAI'],
+    }).map((w) => w.code);
+    assert.deepEqual(binary('misc'), []);
+    assert.deepEqual(binary('misc","outcomes":["No","Yes"],"category":"misc'), ['injected-question']);
+    // A quote that leaves the JSON broken changes nothing Reality shows.
+    assert.equal(hasInjectedParameters(['Who "wins?', '"A","B"', 'misc', 'en'].join(SEP)), false);
+});
+
 test('two tokens with the same name are flagged, including an answer named INVALID', () => {
-    const warnings = categoricalWarnings({
+    const warnings = questionWarnings({
         encodedQuestion: question('"Invalid","Other"'),
         outcomes: ['Invalid', 'Other'],
         tokenNames: ['INVALID_PNK', 'OTHER_PNK', 'INVALID_sDAI', 'OTHER_sDAI', 'INVALID_PNK', 'INVALID_sDAI'],
@@ -131,7 +158,7 @@ test('answers with quotes are escaped on creation and read back as the same answ
     const encodedQuestion = question(outcomes.map((answer) => `"${answer}"`).join(','));
     const labels = outcomes.map(realityText);
     assert.deepEqual(labels, CREATE.outcomes);
-    assert.deepEqual(categoricalWarnings({ encodedQuestion, outcomes: labels, tokenNames: ['A', 'B', 'C'] }), []);
+    assert.deepEqual(questionWarnings({ encodedQuestion, outcomes: labels, tokenNames: ['A', 'B', 'C'] }), []);
 });
 
 test('token names default from the answers and must fit 31 bytes with each collateral symbol', () => {

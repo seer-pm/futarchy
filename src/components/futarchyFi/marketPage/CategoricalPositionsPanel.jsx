@@ -170,12 +170,6 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
       </div>
 
       <div className="flex flex-col gap-4 p-4">
-        {[...family.warnings, ...rows.filter((row) => row.isInvalid).flatMap((row) => row.node.proposal.warnings)].map((warning, i) => (
-          <div key={`${warning.code}-${i}`} role="alert" className="px-3 py-2 rounded-lg text-xs border border-futarchyGold7 bg-futarchyGold3 text-futarchyGold11 dark:bg-futarchyGold11/20 dark:text-futarchyGold7">
-            <span className="font-semibold">Check this market. </span>{warning.message}
-          </div>
-        ))}
-
         {!address ? (
           <div className="flex flex-col items-center gap-3 py-4">
             <p className="text-sm text-futarchyGray11 dark:text-white/70">Connect a wallet to see your positions</p>
