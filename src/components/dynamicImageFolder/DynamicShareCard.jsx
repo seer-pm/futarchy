@@ -136,7 +136,7 @@ const DynamicShareCard = ({ isOpen, onClose }) => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-md flex justify-center items-center z-[100]" onClick={onClose}>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-md flex justify-center items-center z-100" onClick={onClose}>
             <div onClick={(e) => e.stopPropagation()} className="flex flex-col items-center gap-6 max-w-4xl w-full mx-4">
 
                 {/* Controls Panel */}
@@ -157,7 +157,7 @@ const DynamicShareCard = ({ isOpen, onClose }) => {
                             <select
                                 value={selectedCompany?.id || ''}
                                 onChange={(e) => setSelectedCompany(companies.find(c => c.id === parseInt(e.target.value)))}
-                                className="w-full bg-futarchyDarkGray3 border border-futarchyGray11/30 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9"
+                                className="w-full bg-futarchyDarkGray3 border border-futarchyGray11/30 rounded-lg px-3 py-2 text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9"
                                 disabled={companies.length === 0}
                             >
                                 {companies.map(company => (
@@ -173,7 +173,7 @@ const DynamicShareCard = ({ isOpen, onClose }) => {
                                 value={selectedMarket?.id || ''}
                                 onChange={(e) => setSelectedMarket(markets.find(m => m.id === e.target.value))}
                                 disabled={loading || markets.length === 0}
-                                className="w-full bg-futarchyDarkGray3 border border-futarchyGray11/30 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 disabled:opacity-50"
+                                className="w-full bg-futarchyDarkGray3 border border-futarchyGray11/30 rounded-lg px-3 py-2 text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 disabled:opacity-50"
                             >
                                 <option value="">
                                     {loading ? 'Loading...' : markets.length === 0 ? 'No markets available' : 'Select a market'}
@@ -192,7 +192,7 @@ const DynamicShareCard = ({ isOpen, onClose }) => {
                             <select
                                 value={selectedColorMotif}
                                 onChange={(e) => setSelectedColorMotif(e.target.value)}
-                                className="w-full bg-futarchyDarkGray3 border border-futarchyGray11/30 rounded-lg px-3 py-2 text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9"
+                                className="w-full bg-futarchyDarkGray3 border border-futarchyGray11/30 rounded-lg px-3 py-2 text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9"
                             >
                                 {Object.keys(colorMotifs).map(motif => (
                                     <option key={motif} value={motif}>

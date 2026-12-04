@@ -210,7 +210,7 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
                         >
                           {row.label}{row.chained && ' \u2192'}
                         </span>
-                        {won && <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-futarchyGreen9 text-white">Won</span>}
+                        {won && <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-futarchyGreen9 text-white">Won</span>}
                       </td>
                       <td className="py-2 text-right tabular-nums" title={row.company.name || undefined}>{format(balanceOf(row.company.address))}</td>
                       <td className="py-2 text-right tabular-nums" title={row.currency.name || undefined}>{format(balanceOf(row.currency.address))}</td>
@@ -280,7 +280,7 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
                     placeholder="0.0"
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
-                    className="flex-1 min-w-0 bg-transparent text-sm text-futarchyGray12 dark:text-white outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-sm text-futarchyGray12 dark:text-white outline-hidden"
                   />
                   <button
                     className="text-xs font-semibold text-futarchyGray11 dark:text-white/70 hover:text-futarchyGray12 dark:hover:text-white"

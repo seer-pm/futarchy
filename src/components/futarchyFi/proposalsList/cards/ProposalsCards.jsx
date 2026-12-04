@@ -166,7 +166,7 @@ export const ProposalsCard = ({
 }) => {
 
   return (
-    <a href={getMarketUrl(proposalID)} className="group relative block border-2 border-futarchyGray62 dark:border-futarchyGray11/70 rounded-3xl w-full md:w-[340px] shadow-sm hover:shadow-lg transition-all duration-300 overflow-hidden bg-futarchyGray3 dark:bg-futarchyDarkGray2">
+    <a href={getMarketUrl(proposalID)} className="group relative block border-2 border-futarchyGray62 dark:border-futarchyGray11/70 rounded-3xl w-full md:w-[340px] shadow-xs hover:shadow-lg transition-all duration-300 overflow-hidden bg-futarchyGray3 dark:bg-futarchyDarkGray2">
       <div className="relative w-full h-[430px]">
         {/* Top Section: Positioned behind and moves up on hover */}
         <div className="absolute top-0 left-0 right-0 z-0 transition-transform duration-300 ease-in-out group-hover:-translate-y-4">
@@ -184,7 +184,7 @@ export const ProposalsCard = ({
                 </div>
               )}
               {/* Shine Effect Layer */}
-              <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/60 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-700 ease-in-out z-20"></div>
+              <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-white/60 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-700 ease-in-out z-20"></div>
             </div>
           </div>
         </div>

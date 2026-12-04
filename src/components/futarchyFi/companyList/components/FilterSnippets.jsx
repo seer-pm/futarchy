@@ -57,7 +57,7 @@ const FilterSnippets = () => {
            return (
             <button
               key={index}
-              className="flex flex-col items-center text-center p-2 rounded-lg w-20 group transition-colors duration-200 hover:bg-futarchyGray3 dark:hover:bg-futarchyDarkGray4 focus:outline-none"
+              className="flex flex-col items-center text-center p-2 rounded-lg w-20 group transition-colors duration-200 hover:bg-futarchyGray3 dark:hover:bg-futarchyDarkGray4 focus:outline-hidden"
             >
               <div className="mb-1.5 mx-auto text-futarchyGray9 dark:text-futarchyGray10 group-hover:text-futarchyGray11 dark:group-hover:text-futarchyGray112 transition-colors">
                 <Icon className="w-6 h-6" />

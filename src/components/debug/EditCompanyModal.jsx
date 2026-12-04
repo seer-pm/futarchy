@@ -280,7 +280,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                 <h2 className="text-lg font-semibold text-futarchyGray12 dark:text-futarchyGray112">
                                     Edit Organization
                                 </h2>
-                                <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500 text-white">
+                                <span className="text-xs font-bold px-2 py-0.5 rounded-sm bg-emerald-500 text-white">
                                     {chainConfig?.name || 'Gnosis'} Registry
                                 </span>
                             </div>
@@ -301,11 +301,11 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                     Organization Contract
                                 </label>
                                 <div className="flex items-center gap-2">
-                                    <code className="flex-1 text-xs text-futarchyGray12 dark:text-futarchyGray112 bg-futarchyGray4 dark:bg-futarchyDarkGray4 p-2 rounded break-all font-mono">
+                                    <code className="flex-1 text-xs text-futarchyGray12 dark:text-futarchyGray112 bg-futarchyGray4 dark:bg-futarchyDarkGray4 p-2 rounded-sm break-all font-mono">
                                         {organizationAddress}
                                     </code>
                                     <button
-                                        className="text-xs px-2 py-1 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded hover:bg-futarchyGray4 dark:hover:bg-futarchyDarkGray5 text-futarchyGray12 dark:text-futarchyGray112 transition-colors"
+                                        className="text-xs px-2 py-1 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-sm hover:bg-futarchyGray4 dark:hover:bg-futarchyDarkGray5 text-futarchyGray12 dark:text-futarchyGray112 transition-colors"
                                         onClick={() => copyToClipboard(organizationAddress, 'addr')}
                                     >
                                         {copiedField === 'addr' ? '✓' : 'Copy'}
@@ -339,7 +339,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all"
                                             value={companyName}
                                             onChange={(e) => setCompanyName(e.target.value)}
                                             placeholder="Gnosis DAO"
@@ -352,7 +352,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                             Description
                                         </label>
                                         <textarea
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none"
                                             value={description}
                                             onChange={(e) => setDescription(e.target.value)}
                                             placeholder="Description of the organization..."
@@ -382,7 +382,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                         type="button"
                                         className={`w-full py-3 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2 ${!isConnected || isProcessing || !isOnCorrectChain
                                             ? 'bg-futarchyGray6 cursor-not-allowed'
-                                            : 'bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700'
+                                            : 'bg-linear-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700'
                                             }`}
                                         disabled={isProcessing || !isConnected || !isOnCorrectChain}
                                         onClick={handleUpdateCompanyInfo}
@@ -410,7 +410,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                                 type="button"
                                                 onClick={() => setMetadataMode('keyValue')}
                                                 className={`px-2 py-1 text-xs rounded-md transition-all ${metadataMode === 'keyValue'
-                                                        ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-sm'
+                                                        ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-xs'
                                                         : 'text-futarchyGray9 dark:text-futarchyGray112 hover:text-futarchyGray11'
                                                     }`}
                                             >
@@ -423,7 +423,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                                     validateJson(metadata);
                                                 }}
                                                 className={`px-2 py-1 text-xs rounded-md transition-all ${metadataMode === 'raw'
-                                                        ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-sm'
+                                                        ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-xs'
                                                         : 'text-futarchyGray9 dark:text-futarchyGray112 hover:text-futarchyGray11'
                                                     }`}
                                             >
@@ -441,7 +441,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                                         <div key={index} className="flex items-center gap-2">
                                                             <input
                                                                 type="text"
-                                                                className="flex-1 px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
+                                                                className="flex-1 px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
                                                                 placeholder="key"
                                                                 value={pair.key}
                                                                 onChange={(e) => handleKeyValueChange(index, 'key', e.target.value)}
@@ -449,7 +449,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                                             <span className="text-futarchyGray9 dark:text-futarchyGray112">:</span>
                                                             <input
                                                                 type="text"
-                                                                className="flex-[2] px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
+                                                                className="flex-2 px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
                                                                 placeholder="value"
                                                                 value={pair.value}
                                                                 onChange={(e) => handleKeyValueChange(index, 'value', e.target.value)}
@@ -476,7 +476,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                         ) : (
                                             <>
                                                 <textarea
-                                                    className={`w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none font-mono text-sm ${jsonError
+                                                    className={`w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none font-mono text-sm ${jsonError
                                                             ? 'border-red-500 dark:border-red-400'
                                                             : 'border-futarchyGray6 dark:border-futarchyDarkGray7'
                                                         }`}
@@ -503,7 +503,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all font-mono text-sm"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all font-mono text-sm"
                                             value={metadataURI}
                                             onChange={(e) => setMetadataURI(e.target.value)}
                                             placeholder="ipfs://Qm... or https://..."
@@ -515,7 +515,7 @@ const EditCompanyModal = ({ isOpen, onClose, organizationAddress, initialData = 
                                         type="button"
                                         className={`w-full py-3 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2 ${!isConnected || isProcessing || !isOnCorrectChain || jsonError
                                             ? 'bg-futarchyGray6 cursor-not-allowed'
-                                            : 'bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700'
+                                            : 'bg-linear-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700'
                                             }`}
                                         disabled={isProcessing || !isConnected || !isOnCorrectChain || !!jsonError}
                                         onClick={handleUpdateExtended}

@@ -160,7 +160,7 @@ const WrongNetworkModal = ({ requiredChainId, isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center px-4 py-6">
+    <div className="fixed inset-0 z-9999 flex items-center justify-center px-4 py-6">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
       <div className="relative w-full max-w-[393px] md:max-w-[480px]">

@@ -187,7 +187,7 @@ const TransactionParamsCollapse = ({ params, isWinningOutcomeYes }) => {
                   )}
                 </button>
               </div>
-              <pre className="text-xs text-futarchyGray12 dark:text-futarchyGray3 overflow-x-auto whitespace-pre-wrap break-all font-mono p-2 bg-futarchyGray3 dark:bg-futarchyDarkGray3 rounded">
+              <pre className="text-xs text-futarchyGray12 dark:text-futarchyGray3 overflow-x-auto whitespace-pre-wrap break-all font-mono p-2 bg-futarchyGray3 dark:bg-futarchyDarkGray3 rounded-sm">
                 {JSON.stringify(params, null, 2)}
               </pre>
             </div>
@@ -788,7 +788,7 @@ const RedemptionModal = ({
                     type="checkbox"
                     checked={useUnlimitedApproval}
                     onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
-                    className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
+                    className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded-sm focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
                   />
                   <div className="flex-1">
                     <span className="text-sm font-medium text-futarchyGray12 dark:text-futarchyGray3 group-hover:text-futarchyBlue11 dark:group-hover:text-futarchyBlue9 transition-colors">

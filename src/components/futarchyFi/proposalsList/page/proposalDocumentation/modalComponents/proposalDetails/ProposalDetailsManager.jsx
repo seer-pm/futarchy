@@ -184,14 +184,14 @@ const ProposalDetailsManager = ({ initialData, onCompletionChange, stepId }) => 
           onChange={handleTitleChange}
           onBlur={handleTitleBlur}
           placeholder="Enter the proposal title"
-          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-sm transition-colors duration-300 ease-in-out 
+          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-xs transition-colors duration-300 ease-in-out 
                      text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray9 dark:placeholder-futarchyGray8
-                     focus:outline-none
+                     focus:outline-hidden
                      ${titleError === TITLE_REQUIRED_ERROR ? 'border-futarchyCrimson9 dark:border-futarchyCrimson9' : 
                        titleError === SUCCESS_MARK ? 'border-futarchyTeal9 dark:border-futarchyTeal9' : 
                        'border-transparent'}`}
         />
-        <div className="min-h-[1.25rem]"> 
+        <div className="min-h-5"> 
           {titleError === TITLE_REQUIRED_ERROR && (
             <p className="mt-1 text-xs text-futarchyCrimson9 dark:text-futarchyCrimson9 transition-opacity duration-300 ease-in-out opacity-100">
               {titleError}
@@ -220,14 +220,14 @@ const ProposalDetailsManager = ({ initialData, onCompletionChange, stepId }) => 
           onBlur={handleDescriptionBlur}
           rows="4"
           placeholder="Describe the proposal in detail"
-          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-sm resize-none transition-colors duration-300 ease-in-out 
+          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-xs resize-none transition-colors duration-300 ease-in-out 
                      text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray9 dark:placeholder-futarchyGray8
-                     focus:outline-none
+                     focus:outline-hidden
                      ${descriptionError === DESCRIPTION_REQUIRED_ERROR ? 'border-futarchyCrimson9 dark:border-futarchyCrimson9' : 
                        descriptionError === SUCCESS_MARK ? 'border-futarchyTeal9 dark:border-futarchyTeal9' : 
                        'border-transparent'}`}
         />
-        <div className="min-h-[1.25rem]"> 
+        <div className="min-h-5"> 
           {descriptionError === DESCRIPTION_REQUIRED_ERROR && (
             <p className="mt-1 text-xs text-futarchyCrimson9 dark:text-futarchyCrimson9 transition-opacity duration-300 ease-in-out opacity-100">
               {descriptionError}
@@ -247,7 +247,7 @@ const ProposalDetailsManager = ({ initialData, onCompletionChange, stepId }) => 
           type="button"
           onClick={handleSubmit}
           disabled={determinedIsButtonDisabled}
-          className="px-6 py-2 text-sm font-medium rounded-md text-white bg-futarchyViolet11 hover:bg-futarchyViolet11/80 dark:bg-futarchyViolet9 dark:hover:bg-futarchyViolet9/80 focus:outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="px-6 py-2 text-sm font-medium rounded-md text-white bg-futarchyViolet11 hover:bg-futarchyViolet11/80 dark:bg-futarchyViolet9 dark:hover:bg-futarchyViolet9/80 focus:outline-hidden focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {determinedButtonText}
         </button>

@@ -140,7 +140,7 @@ const PoolDataDisplay = ({ config }) => {
       {SHOW_DATA_DEBUG && data.source && data.source !== 'loading' && (
         <div className="flex justify-end w-full mt-2">
           <div
-            className={`text-[10px] uppercase font-bold tracking-wider ${sourceColor} border border-white/10 px-2 py-0.5 rounded cursor-help`}
+            className={`text-[10px] uppercase font-bold tracking-wider ${sourceColor} border border-white/10 px-2 py-0.5 rounded-sm cursor-help`}
             title={data.source === 'subgraph' ? 'Data fetched from Decentralized Subgraph' : 'Data fetched from centralized API'}
           >
             Source: {sourceLabel}

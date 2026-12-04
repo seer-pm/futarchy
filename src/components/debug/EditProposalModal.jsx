@@ -314,7 +314,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                 <h2 className="text-lg font-semibold text-futarchyGray12 dark:text-futarchyGray112">
                                     Edit Proposal Metadata
                                 </h2>
-                                <span className="text-xs font-bold px-2 py-0.5 rounded bg-emerald-500 text-white">
+                                <span className="text-xs font-bold px-2 py-0.5 rounded-sm bg-emerald-500 text-white">
                                     {chainConfig?.name || 'Gnosis'} Registry
                                 </span>
                             </div>
@@ -335,11 +335,11 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                     Proposal Metadata Contract
                                 </label>
                                 <div className="flex items-center gap-2">
-                                    <code className="flex-1 text-xs text-futarchyGray12 dark:text-futarchyGray112 bg-futarchyGray4 dark:bg-futarchyDarkGray4 p-2 rounded break-all font-mono">
+                                    <code className="flex-1 text-xs text-futarchyGray12 dark:text-futarchyGray112 bg-futarchyGray4 dark:bg-futarchyDarkGray4 p-2 rounded-sm break-all font-mono">
                                         {proposalMetadataAddress}
                                     </code>
                                     <button
-                                        className="text-xs px-2 py-1 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded hover:bg-futarchyGray4 dark:hover:bg-futarchyDarkGray5 text-futarchyGray12 dark:text-futarchyGray112 transition-colors"
+                                        className="text-xs px-2 py-1 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-sm hover:bg-futarchyGray4 dark:hover:bg-futarchyDarkGray5 text-futarchyGray12 dark:text-futarchyGray112 transition-colors"
                                         onClick={() => copyToClipboard(proposalMetadataAddress, 'addr')}
                                     >
                                         {copiedField === 'addr' ? '✓' : 'Copy'}
@@ -374,7 +374,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all"
                                             value={displayNameQuestion}
                                             onChange={(e) => setDisplayNameQuestion(e.target.value)}
                                             placeholder="What will the impact on GNO price be"
@@ -389,7 +389,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all"
                                             value={displayNameEvent}
                                             onChange={(e) => setDisplayNameEvent(e.target.value)}
                                             placeholder="if GIP-145 is approved?"
@@ -411,7 +411,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                             Description
                                         </label>
                                         <textarea
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none"
                                             value={description}
                                             onChange={(e) => setDescription(e.target.value)}
                                             placeholder="Detailed description of this proposal..."
@@ -448,7 +448,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                         type="button"
                                         className={`w-full py-3 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2 ${!isConnected || isProcessing || !isOnCorrectChain
                                             ? 'bg-futarchyGray6 cursor-not-allowed'
-                                            : 'bg-gradient-to-r from-yellow-500 to-amber-600 hover:from-yellow-600 hover:to-amber-700'
+                                            : 'bg-linear-to-r from-yellow-500 to-amber-600 hover:from-yellow-600 hover:to-amber-700'
                                             }`}
                                         disabled={isProcessing || !isConnected || !isOnCorrectChain}
                                         onClick={handleUpdateBasic}
@@ -477,7 +477,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                                 type="button"
                                                 onClick={() => setMetadataMode('keyValue')}
                                                 className={`px-2 py-1 text-xs rounded-md transition-all ${metadataMode === 'keyValue'
-                                                    ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-sm'
+                                                    ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-xs'
                                                     : 'text-futarchyGray9 dark:text-futarchyGray112 hover:text-futarchyGray11'
                                                     }`}
                                             >
@@ -490,7 +490,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                                     validateJson(metadata);
                                                 }}
                                                 className={`px-2 py-1 text-xs rounded-md transition-all ${metadataMode === 'raw'
-                                                    ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-sm'
+                                                    ? 'bg-white dark:bg-futarchyDarkGray6 text-futarchyGray12 dark:text-futarchyGray112 shadow-xs'
                                                     : 'text-futarchyGray9 dark:text-futarchyGray112 hover:text-futarchyGray11'
                                                     }`}
                                             >
@@ -509,7 +509,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                                         <div key={index} className="flex items-center gap-2">
                                                             <input
                                                                 type="text"
-                                                                className="flex-1 px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
+                                                                className="flex-1 px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
                                                                 placeholder="key"
                                                                 value={pair.key}
                                                                 onChange={(e) => handleKeyValueChange(index, 'key', e.target.value)}
@@ -517,7 +517,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                                             <span className="text-futarchyGray9 dark:text-futarchyGray112">:</span>
                                                             <input
                                                                 type="text"
-                                                                className="flex-[2] px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
+                                                                className="flex-2 px-3 py-2 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all text-sm font-mono"
                                                                 placeholder="value"
                                                                 value={pair.value}
                                                                 onChange={(e) => handleKeyValueChange(index, 'value', e.target.value)}
@@ -546,7 +546,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                             <>
                                                 {/* Raw JSON Textarea */}
                                                 <textarea
-                                                    className={`w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none font-mono text-sm ${jsonError
+                                                    className={`w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all resize-none font-mono text-sm ${jsonError
                                                         ? 'border-red-500 dark:border-red-400'
                                                         : 'border-futarchyGray6 dark:border-futarchyDarkGray7'
                                                         }`}
@@ -574,7 +574,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                         </label>
                                         <input
                                             type="text"
-                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all font-mono text-sm"
+                                            className="w-full px-4 py-3 bg-futarchyGray4 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyDarkGray7 rounded-lg text-futarchyGray12 dark:text-futarchyGray112 focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all font-mono text-sm"
                                             value={metadataURI}
                                             onChange={(e) => setMetadataURI(e.target.value)}
                                             placeholder="ipfs://Qm... or https://..."
@@ -586,7 +586,7 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
                                         type="button"
                                         className={`w-full py-3 rounded-xl font-semibold text-white transition-all flex items-center justify-center gap-2 ${!isConnected || isProcessing || !isOnCorrectChain || jsonError
                                             ? 'bg-futarchyGray6 cursor-not-allowed'
-                                            : 'bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700'
+                                            : 'bg-linear-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700'
                                             }`}
                                         disabled={isProcessing || !isConnected || !isOnCorrectChain || !!jsonError}
                                         onClick={handleUpdateExtended}

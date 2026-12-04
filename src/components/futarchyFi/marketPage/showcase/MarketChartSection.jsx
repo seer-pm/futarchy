@@ -85,7 +85,7 @@ const MarketChartSection = ({
           </div>
 
           {/* Chart Area */}
-          <div className="bg-futarchyGray3 dark:bg-futarchyDarkGray3 flex-grow overflow-hidden">
+          <div className="bg-futarchyGray3 dark:bg-futarchyDarkGray3 grow overflow-hidden">
             <div className="w-full h-full flex flex-col">
               <TripleChart
                 propYesData={latestPrices.yesData}

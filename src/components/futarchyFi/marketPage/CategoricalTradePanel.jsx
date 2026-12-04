@@ -178,7 +178,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                 placeholder="0.0"
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
-                className="flex-1 min-w-0 bg-transparent text-sm text-futarchyGray12 dark:text-white outline-none"
+                className="flex-1 min-w-0 bg-transparent text-sm text-futarchyGray12 dark:text-white outline-hidden"
               />
               <span className="text-xs text-futarchyGray11 dark:text-white/70">{tokenIn.name}</span>
               {address && (

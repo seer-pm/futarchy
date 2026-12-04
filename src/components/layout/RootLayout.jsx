@@ -72,7 +72,7 @@ const RootLayout = ({
                 darkMode={isDarkMode}
                 toggleDarkMode={toggleDarkMode}
               />
-              <div className="flex-grow overflow-y-auto">
+              <div className="grow overflow-y-auto">
                 {heroContent}
               </div>
             </section>
@@ -80,7 +80,7 @@ const RootLayout = ({
             {/* Section 2: Main Content */}
             <section className="snap-start h-screen flex flex-col relative">
               {secondaryHeader}
-              <main className="flex-grow overflow-y-auto pt-20 flex flex-col">
+              <main className="grow overflow-y-auto pt-20 flex flex-col">
                 {children}
               </main>
             </section>
@@ -88,7 +88,7 @@ const RootLayout = ({
             {/* Section 3: Footer */}
             <section className="snap-start h-screen flex flex-col relative pt-20">
               {secondaryHeader}
-              <Footer className="flex-grow" />
+              <Footer className="grow" />
             </section>
           </>
         </div>
@@ -105,7 +105,7 @@ const RootLayout = ({
             <div className="sticky top-20 z-30">
               {heroContent}
             </div>
-            <main className="flex-grow">
+            <main className="grow">
               {children}
             </main>
             <Footer />
@@ -133,7 +133,7 @@ const RootLayout = ({
             {heroContent}
           </div>
         )}
-        <main className="flex-grow">
+        <main className="grow">
           {children}
         </main>
         <Footer />

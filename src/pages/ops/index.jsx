@@ -32,7 +32,7 @@ export default function OpsPage() {
                   accept arbitrary calldata or mutable action definitions.
                 </p>
               </div>
-              <div className="rounded-lg border border-futarchyGray5 bg-white p-3 shadow-sm">
+              <div className="rounded-lg border border-futarchyGray5 bg-white p-3 shadow-xs">
                 <ConnectButton />
               </div>
             </div>

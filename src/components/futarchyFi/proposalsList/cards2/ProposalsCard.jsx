@@ -317,7 +317,7 @@ export const ProposalsCard = ({
   const currentStyle = statusStyles[approvalStatus] || statusStyles.ongoing;
 
   return (
-    <div className="w-[392px] h-[334px] rounded-xl overflow-hidden border border-futarchyGray62 dark:border-futarchyDarkGray42 bg-white dark:bg-futarchyDarkGray3 shadow-sm">
+    <div className="w-[392px] h-[334px] rounded-xl overflow-hidden border border-futarchyGray62 dark:border-futarchyDarkGray42 bg-white dark:bg-futarchyDarkGray3 shadow-xs">
       <div className="p-5">
         <div className="flex justify-between items-start mb-4">
           <div className="flex flex-col">
@@ -418,7 +418,7 @@ export const MobileProposalsCard = ({
   const currentGradient = gradientStyles[approvalStatus] || gradientStyles.ongoing;
 
   return (
-    <div className="w-[304px] h-[316px] rounded-xl overflow-hidden border border-futarchyGray62 dark:border-futarchyDarkGray42 bg-white dark:bg-futarchyDarkGray3 shadow-sm">
+    <div className="w-[304px] h-[316px] rounded-xl overflow-hidden border border-futarchyGray62 dark:border-futarchyDarkGray42 bg-white dark:bg-futarchyDarkGray3 shadow-xs">
       <div className="p-4">
         <div className="flex justify-between items-start mb-4">
           <div className="flex flex-col">

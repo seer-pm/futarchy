@@ -147,7 +147,7 @@ const CompaniesPage = ({ useStorybookUrl = false }) => {
           {/* Debug Mode: Create Proposal Button */}
           <button
             onClick={() => setIsCreateProposalOpen(true)}
-            className="fixed right-4 bottom-4 z-50 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-200 flex items-center gap-2"
+            className="fixed right-4 bottom-4 z-50 bg-linear-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-200 flex items-center gap-2"
           >
             <span className="text-xl">🏛️</span>
             <span>Create Proposal</span>
@@ -166,7 +166,7 @@ const CompaniesPage = ({ useStorybookUrl = false }) => {
           {/* Debug Mode: Create Organization Button */}
           <button
             onClick={() => setIsOrgModalOpen(true)}
-            className="fixed right-4 bottom-20 z-50 bg-gradient-to-r from-purple-500 to-violet-500 hover:from-purple-600 hover:to-violet-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-200 flex items-center gap-2"
+            className="fixed right-4 bottom-20 z-50 bg-linear-to-r from-purple-500 to-violet-500 hover:from-purple-600 hover:to-violet-600 text-white font-bold py-3 px-5 rounded-full shadow-lg transition-all duration-200 flex items-center gap-2"
           >
             <span>Manage Aggregator</span>
           </button>

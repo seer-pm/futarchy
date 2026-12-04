@@ -118,7 +118,7 @@ const OrganizationsTable = ({
                         placeholder="Filter by name..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        className="w-full px-4 py-2 pl-10 rounded-xl border-2 border-futarchyGray4 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2 text-futarchyGray12 dark:text-white placeholder:text-futarchyGray11 focus:border-futarchyViolet7 focus:outline-none transition-colors"
+                        className="w-full px-4 py-2 pl-10 rounded-xl border-2 border-futarchyGray4 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2 text-futarchyGray12 dark:text-white placeholder:text-futarchyGray11 focus:border-futarchyViolet7 focus:outline-hidden transition-colors"
                     />
                     <svg
                         className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-futarchyGray11"

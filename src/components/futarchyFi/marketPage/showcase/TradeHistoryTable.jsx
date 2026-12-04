@@ -593,7 +593,7 @@ const TradeHistoryTable = React.memo(({ tokenImages = { company: null, currency:
                             e.stopPropagation();
                             openTransactionInExplorer(trade.txHash, config);
                           }}
-                          className="w-6 h-6 flex items-center justify-center rounded hover:bg-futarchyGray4 dark:hover:bg-futarchyGray3/45 transition-colors"
+                          className="w-6 h-6 flex items-center justify-center rounded-sm hover:bg-futarchyGray4 dark:hover:bg-futarchyGray3/45 transition-colors"
                           title="View on Block Explorer"
                         >
                           <ExternalLinkIcon />

@@ -74,7 +74,7 @@ const MarketHero = ({
   return (
     <div ref={attachHeroRef} className={`relative bg-futarchyDarkGray2/90 dark:bg-futarchyDarkGray2/70  dark:border-futarchyGray112/40 backdrop-blur-sm font-oxanium flex flex-col border-b-2 border-futarchyDarkGray42 transition-all duration-300 ease-in-out ${isScrolled ? 'lg:h-20' : ''
       }`}>
-      <div className="container mx-auto px-5 flex-grow flex flex-col justify-center">
+      <div className="container mx-auto px-5 grow flex flex-col justify-center">
         <div className={`grid grid-cols-1 lg:grid-cols-3 transition-all duration-300 ease-in-out ${isScrolled ? 'py-8 lg:py-3' : 'py-4 lg:py-6'
           }`}>
           <div className={`lg:col-span-2 min-w-0 space-y-2 py-2 lg:space-y-3 border-b-2 border-futarchyDarkGray42 lg:border-b-0 lg:border-r lg:pr-6 transition-all duration-300 ease-in-out ${isScrolled ? 'lg:py-0' : 'lg:py-3'
@@ -85,10 +85,10 @@ const MarketHero = ({
               title={isScrolled && !marketData.isLoading && !marketData.error
                 ? [marketData.display_title_0, marketData.display_title_1].filter(Boolean).join(' ')
                 : undefined}
-              className={`font-semibold text-white leading-tight min-h-[1.5rem] transition-all duration-300 ease-in-out ${isScrolled ? 'text-sm lg:text-base lg:line-clamp-2' : 'text-sm lg:text-xl'
+              className={`font-semibold text-white leading-tight min-h-6 transition-all duration-300 ease-in-out ${isScrolled ? 'text-sm lg:text-base lg:line-clamp-2' : 'text-sm lg:text-xl'
               }`}>
               {marketData.isLoading && (
-                <span className="block h-5 lg:h-6 w-3/4 max-w-xl rounded bg-white/10 animate-pulse" aria-label="Loading market title" />
+                <span className="block h-5 lg:h-6 w-3/4 max-w-xl rounded-sm bg-white/10 animate-pulse" aria-label="Loading market title" />
               )}
               {!marketData.isLoading && !marketData.error && (
                 <>
@@ -359,13 +359,13 @@ const MarketHero = ({
               }`}>
               {marketData.isLoading && (
                 <div className="space-y-2" aria-label="Loading description">
-                  <span className="block h-3 w-full rounded bg-white/10 animate-pulse" />
-                  <span className="block h-3 w-5/6 rounded bg-white/10 animate-pulse" />
-                  <span className="block h-3 w-2/3 rounded bg-white/10 animate-pulse" />
+                  <span className="block h-3 w-full rounded-sm bg-white/10 animate-pulse" />
+                  <span className="block h-3 w-5/6 rounded-sm bg-white/10 animate-pulse" />
+                  <span className="block h-3 w-2/3 rounded-sm bg-white/10 animate-pulse" />
                 </div>
               )}
               {!marketData.isLoading && !marketData.error && marketData.description && (
-                <p className="text-xs lg:text-sm text-white/70 leading-relaxed break-words [overflow-wrap:anywhere]">{marketData.description}</p>
+                <p className="text-xs lg:text-sm text-white/70 leading-relaxed wrap-break-word wrap-anywhere">{marketData.description}</p>
               )}
               {!marketData.isLoading && marketData.error && (
                 <p className="text-xs lg:text-sm text-red-400/80">Description unavailable</p>

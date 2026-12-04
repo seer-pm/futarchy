@@ -225,7 +225,7 @@ const TransactionSteps = ({
         <div className={`relative ${className}`}>
             {/* Show gradient overlay only if there's more than one step, implying potential scroll */}
             {stepsConfig.length > 1 && (
-                <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
+                <div className="absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
             )}
             <div style={{ maxHeight }} className="overflow-y-auto pr-2 -mr-2"> {/* pr-2 -mr-2 for scrollbar */}
                 <AnimatePresence>

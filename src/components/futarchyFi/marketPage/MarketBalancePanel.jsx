@@ -183,7 +183,7 @@ const ActionButton = ({ onClick, icon, text }) => (
   >
     {icon}
     <span className="relative z-10">{text}</span>
-    <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
+    <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
   </button>
 );
 
@@ -195,7 +195,7 @@ const LinkButton = ({ href, text }) => (
     className="group relative overflow-hidden w-full py-3 px-4 rounded-xl font-semibold transition-colors cursor-pointer xl:text-sm text-xs bg-futarchyGray2 dark:bg-futarchyDarkGray2 border-2 border-futarchyGray62 dark:border-futarchyGray112/40 text-black dark:text-white flex items-center justify-center gap-2 text-center"
   >
     <span className="relative z-10">{text}</span>
-    <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
+    <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
   </a>
 );
 

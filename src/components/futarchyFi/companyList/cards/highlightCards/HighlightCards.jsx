@@ -374,14 +374,14 @@ const HighlightCard = ({
     <a href={generateMarketUrl(marketId)} className="group flex flex-col h-full border-2 border-futarchyGray62 dark:border-futarchyGray11/70 rounded-3xl relative cursor-pointer md:w-[340px] w-full shadow-lg hover:shadow-2xl dark:shadow-md dark:hover:shadow-lg dark:hover:shadow-futarchyBlue9/20 transition-all duration-300 overflow-hidden">
 
       {/* Shine Effect Layer */}
-      <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/80 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-700 ease-in-out z-20 pointer-events-none"></div>
+      <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-white/80 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-700 ease-in-out z-20 pointer-events-none"></div>
 
       {/* Top Section */}
       <div className="p-5 bg-futarchyGray2 dark:bg-transparent flex flex-col min-h-[280px]">
-        <div className="flex flex-col gap-4 flex-grow">
+        <div className="flex flex-col gap-4 grow">
           {/* Logo and Chain Badge Row */}
           <div className="flex flex-row items-center justify-between">
-            <div className="w-[72px] h-[72px] flex-shrink-0 relative">
+            <div className="w-[72px] h-[72px] shrink-0 relative">
               <CircularProgressBar
                 currentProgress={progress}
                 totalProgress={100}
@@ -465,7 +465,7 @@ const HighlightCard = ({
       <div className="border-t-2 border-futarchyGray62 dark:border-futarchyGray11/70"></div>
 
       {/* Bottom Section - grows to fill space */}
-      <div className="p-4 bg-futarchyGray3 dark:bg-futarchyDarkGray3 flex-grow flex items-end">
+      <div className="p-4 bg-futarchyGray3 dark:bg-futarchyDarkGray3 grow flex items-end">
         <div className={`grid ${isComplete ? 'grid-cols-2' : 'grid-cols-3'} md:gap-1 gap-3 w-full`}>
           {statItems.map((item) => (
             <div

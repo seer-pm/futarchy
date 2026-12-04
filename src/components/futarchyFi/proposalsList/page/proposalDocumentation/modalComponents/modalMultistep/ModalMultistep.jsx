@@ -319,8 +319,8 @@ const ModalMultistep = ({
                 ${!isButtonClickable ? 'opacity-50 cursor-not-allowed' : ''}
               `}
             >
-              {/* Added flex-shrink-0 to icon div */}
-              <div className={`flex items-center justify-center w-10 h-10 rounded-full mr-3 flex-shrink-0
+              {/* Added shrink-0 to icon div */}
+              <div className={`flex items-center justify-center w-10 h-10 rounded-full mr-3 shrink-0
                 ${isActive
                   ? 'bg-futarchyViolet11 text-white dark:bg-futarchyViolet9 dark:text-futarchyDarkGray1'
                   : (isButtonClickable ? 'bg-futarchyGray4 dark:bg-futarchyDarkGray5 text-futarchyGray10 dark:text-futarchyGray112' : 'bg-futarchyGray3 dark:bg-futarchyDarkGray4 text-futarchyGray9 dark:text-futarchyGray10')
@@ -344,7 +344,7 @@ const ModalMultistep = ({
 
       {/* Right Content Area */}
       <div className="w-full md:w-3/5 lg:w-2/3 p-6 flex flex-col"> {/* Adjusted width to complement sidebar */}
-        <div className="flex-grow mb-6 scrollbar-always">
+        <div className="grow mb-6 scrollbar-always">
           <h2 className="text-2xl font-semibold text-futarchyGray12 dark:text-futarchyGray3 mb-1">
             {currentActiveStepForRender.title}
           </h2>

@@ -337,7 +337,7 @@ export default function CreatePoolModal({ isOpen, onClose, config, categorical, 
                             <select
                                 value={selectedPoolType || ''}
                                 onChange={(e) => setSelectedPoolType(e.target.value)}
-                                className="w-full bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 rounded-lg px-4 py-3 text-futarchyGray12 dark:text-futarchyGray3 focus:border-futarchyBlue focus:ring-1 focus:ring-futarchyBlue outline-none"
+                                className="w-full bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 rounded-lg px-4 py-3 text-futarchyGray12 dark:text-futarchyGray3 focus:border-futarchyBlue focus:ring-1 focus:ring-futarchyBlue outline-hidden"
                             >
                                 <option value="">Select a pool...</option>
                                 {isCategorical
@@ -386,7 +386,7 @@ export default function CreatePoolModal({ isOpen, onClose, config, categorical, 
                                 value={initialPrice}
                                 onChange={(e) => setInitialPrice(e.target.value)}
                                 placeholder={selectedTokens?.kind === 'prediction' ? 'e.g., 0.25' : 'e.g., 120'}
-                                className="w-full bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 rounded-lg px-4 py-3 text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray11 dark:placeholder-futarchyGray112 focus:border-futarchyBlue9 focus:ring-1 focus:ring-futarchyBlue9 outline-none"
+                                className="w-full bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 rounded-lg px-4 py-3 text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray11 dark:placeholder-futarchyGray112 focus:border-futarchyBlue9 focus:ring-1 focus:ring-futarchyBlue9 outline-hidden"
                                 disabled={isCreating}
                             />
                             <div className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-1">

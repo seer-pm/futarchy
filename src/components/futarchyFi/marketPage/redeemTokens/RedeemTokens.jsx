@@ -9,7 +9,7 @@ import { useRequiredChain } from '../../../../hooks/useChainValidation';
 import { useSafeConnection } from '../../../../hooks/useSafeConnection';
 
 const RedeemButton = ({ onClick, disabled = false, isConnected = false, isWinningOutcomeYes = true }) => {
-  const baseClasses = "font-semibold py-2 px-4 rounded text-sm border-2 transition-colors";
+  const baseClasses = "font-semibold py-2 px-4 rounded-sm text-sm border-2 transition-colors";
   const colorClasses = !isConnected
     ? "bg-futarchyGray4 text-futarchyGray8 border-futarchyGray6 cursor-not-allowed"
     : disabled

@@ -1266,12 +1266,12 @@ const CollateralModal = ({
                     value={amount}
                     onChange={handleAmountChange}
                     placeholder="0.0"
-                    className="w-full px-3 py-2 md:px-4 md:py-3 bg-white border dark:bg-futarchyDarkGray4 border-futarchyGray6 rounded-lg text-sm md:text-base text-futarchyGray12 dark:text-futarchyGray3 font-medium focus:outline-none focus:ring-2 focus:ring-futarchyGray7"
+                    className="w-full px-3 py-2 md:px-4 md:py-3 bg-white border dark:bg-futarchyDarkGray4 border-futarchyGray6 rounded-lg text-sm md:text-base text-futarchyGray12 dark:text-futarchyGray3 font-medium focus:outline-hidden focus:ring-2 focus:ring-futarchyGray7"
                   />
                   <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
                     <button
                       onClick={handleMaxClick}
-                      className="px-2 py-1 bg-futarchyGray4 dark:bg-transparent text-futarchyGray11 rounded text-xs md:text-sm font-medium hover:bg-futarchyGray5 transition-colors"
+                      className="px-2 py-1 bg-futarchyGray4 dark:bg-transparent text-futarchyGray11 rounded-sm text-xs md:text-sm font-medium hover:bg-futarchyGray5 transition-colors"
                     >
                       Max
                     </button>
@@ -1283,7 +1283,7 @@ const CollateralModal = ({
                   <div className="flex flex-col gap-[2px]">
                     <div className="text-futarchyGray11 text-xs md:text-sm font-normal">
                       {configLoading ? (
-                        <div className="w-12 h-4 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded"></div>
+                        <div className="w-12 h-4 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded-sm"></div>
                       ) : (
                         <>
                           {selectedTokenType === "currency"
@@ -1295,7 +1295,7 @@ const CollateralModal = ({
                     </div>
                     <div className="text-futarchyGray12 dark:text-futarchyGray3 text-sm md:text-base font-medium">
                       {configLoading ? (
-                        <div className="w-20 h-5 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded"></div>
+                        <div className="w-20 h-5 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded-sm"></div>
                       ) : (
                         formatBalance(
                           getAvailableBalance().toString(),
@@ -1362,7 +1362,7 @@ const CollateralModal = ({
                   type="checkbox"
                   checked={useUnlimitedApproval}
                   onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
-                  className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
+                  className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded-sm focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
                 />
                 <div className="flex-1">
                   <span className="text-sm font-medium text-futarchyGray12 dark:text-futarchyGray3 group-hover:text-futarchyBlue11 dark:group-hover:text-futarchyBlue9 transition-colors">
@@ -1417,7 +1417,7 @@ const CollateralModal = ({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
           >
-            <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
+            <div className="absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
             <div className="max-h-[240px] overflow-hidden pr-2 -mr-2">
               <AnimatePresence>
                 {Object.entries(getUpdatedSteps() || {})
@@ -1479,7 +1479,7 @@ const CollateralModal = ({
         <div
           ref={errorRef}
           role="alert"
-          className="p-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm break-words max-h-32 overflow-y-auto"
+          className="p-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm wrap-break-word max-h-32 overflow-y-auto"
         >
           {error || localError}
         </div>

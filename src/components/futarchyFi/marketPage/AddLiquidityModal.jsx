@@ -225,7 +225,7 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
                                     href={pos.link}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="min-w-[260px] snap-center flex-shrink-0 p-3 bg-futarchyBlue/10 hover:bg-futarchyBlue/20 rounded-lg border border-futarchyBlue/30 transition-colors"
+                                    className="min-w-[260px] snap-center shrink-0 p-3 bg-futarchyBlue/10 hover:bg-futarchyBlue/20 rounded-lg border border-futarchyBlue/30 transition-colors"
                                 >
                                     <div className="flex items-center justify-between">
                                         <div className="flex flex-col">

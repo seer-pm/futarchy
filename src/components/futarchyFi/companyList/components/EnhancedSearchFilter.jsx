@@ -24,7 +24,7 @@ const EnhancedSearchFilter = ({
     <div className="w-full bg-white dark:bg-futarchyDarkGray3 rounded-full shadow-lg hover:shadow-xl border border-futarchyGray3 dark:border-futarchyDarkGray4 flex items-center divide-x divide-futarchyGray3 dark:divide-futarchyDarkGray5 transition-shadow duration-200">
 
       {/* Segment 1: Search Companies */}
-      <button className="flex-1 px-6 py-3 text-left hover:bg-futarchyGray1 dark:hover:bg-futarchyDarkGray4 rounded-l-full focus:outline-none">
+      <button className="flex-1 px-6 py-3 text-left hover:bg-futarchyGray1 dark:hover:bg-futarchyDarkGray4 rounded-l-full focus:outline-hidden">
         <div className="text-xs font-bold text-futarchyGray12 dark:text-white uppercase tracking-wider">Search</div>
         <div className="text-sm text-futarchyGray9 truncate">
           {searchQuery || 'Company name...'}
@@ -32,7 +32,7 @@ const EnhancedSearchFilter = ({
       </button>
 
       {/* Segment 2: Filter Category */}
-      <button className="flex-shrink-0 px-6 py-3 text-left hover:bg-futarchyGray1 dark:hover:bg-futarchyDarkGray4 focus:outline-none">
+      <button className="shrink-0 px-6 py-3 text-left hover:bg-futarchyGray1 dark:hover:bg-futarchyDarkGray4 focus:outline-hidden">
         <div className="text-xs font-bold text-futarchyGray12 dark:text-white uppercase tracking-wider">Filter</div>
         <div className="text-sm text-futarchyGray9 truncate">
           {activeFilterLabel === 'All Companies' ? 'Category' : activeFilterLabel}
@@ -43,7 +43,7 @@ const EnhancedSearchFilter = ({
       <div className="px-3 py-2"> {/* Padding to center the button */} 
         <button 
           // onClick={onSearchSubmit} 
-          className="bg-futarchyPurple8 hover:bg-futarchyPurple7 text-white rounded-full p-2 md:p-3 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-futarchyPurple5 transition-colors"
+          className="bg-futarchyPurple8 hover:bg-futarchyPurple7 text-white rounded-full p-2 md:p-3 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-futarchyPurple5 transition-colors"
         >
           <SearchIconSVG className="h-4 w-4 md:h-5 md:w-5" />
         </button>

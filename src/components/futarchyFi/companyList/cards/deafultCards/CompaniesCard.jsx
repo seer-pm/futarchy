@@ -79,7 +79,7 @@ export const CompaniesCard = ({
 
   return (
     <>
-      <a href={href} className="group relative block border-2 border-futarchyGray62 dark:border-futarchyGray11/70 rounded-3xl w-full md:w-[340px] shadow-sm hover:shadow-lg transition-colors duration-300 overflow-hidden bg-futarchyGray3 dark:bg-futarchyDarkGray2">
+      <a href={href} className="group relative block border-2 border-futarchyGray62 dark:border-futarchyGray11/70 rounded-3xl w-full md:w-[340px] shadow-xs hover:shadow-lg transition-colors duration-300 overflow-hidden bg-futarchyGray3 dark:bg-futarchyDarkGray2">
         {/* Badges Container */}
         {((SHOW_DATA_DEBUG && fromSubgraph) || isOwner) && (
           <div className="absolute top-2 right-2 z-30 flex flex-col gap-1">
@@ -127,7 +127,7 @@ export const CompaniesCard = ({
                   />
                 </div>
                 {/* Animation Layer (Desktop only) */}
-                <div className="relative z-[5] hidden md:block">
+                <div className="relative z-5 hidden md:block">
                   <FutarchyTileAnimation seed={animationSeed} />
                 </div>
                 {/* Centered Futarchy Logo Layer (Desktop only) */}
@@ -143,7 +143,7 @@ export const CompaniesCard = ({
                   </div>
                 </div>
                 {/* Shine Effect Layer */}
-                <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-700 ease-in-out z-20"></div>
+                <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-700 ease-in-out z-20"></div>
               </div>
             </div>
           </div>

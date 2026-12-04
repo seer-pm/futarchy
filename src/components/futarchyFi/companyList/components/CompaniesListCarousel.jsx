@@ -15,7 +15,7 @@ import { DEFAULT_AGGREGATOR } from '../../../../config/subgraphEndpoints';
 const NavigationButton = ({ direction, onClick, className }) => (
   <button
     onClick={onClick}
-    className={`absolute top-1/2 -translate-y-1/2 z-10 md:w-[48px] md:h-[48px] flex items-center justify-center md:rounded-xl rounded-lg bg-[#FCFCFC] border border-[#D9D9D9] shadow-sm dark:bg-[#191919] dark:border-futarchyGray112/40 hover:bg-futarchyGray2 dark:hover:bg-futarchyGray11/70 transition-colors text-[#1F1F1F] dark:text-white ${className}`}
+    className={`absolute top-1/2 -translate-y-1/2 z-10 md:w-[48px] md:h-[48px] flex items-center justify-center md:rounded-xl rounded-lg bg-[#FCFCFC] border border-[#D9D9D9] shadow-xs dark:bg-[#191919] dark:border-futarchyGray112/40 hover:bg-futarchyGray2 dark:hover:bg-futarchyGray11/70 transition-colors text-[#1F1F1F] dark:text-white ${className}`}
   >
     <svg
       width="24"
@@ -92,7 +92,7 @@ const CompaniesListCarousel = ({ useStorybookUrl = false }) => {
   }
 
   return (
-    <div className="relative md:px-[60px] md:-mx-[60px]">
+    <div className="relative md:px-[60px] md:mx-[-60px]">
       {showPrev && (
         <NavigationButton
           direction="prev"
@@ -112,11 +112,11 @@ const CompaniesListCarousel = ({ useStorybookUrl = false }) => {
         onSwiper={setSwiper}
         watchOverflow={true}
         navigation={false}
-        className="!overflow-hidden"
-        wrapperClass="!items-stretch"
+        className="overflow-hidden!"
+        wrapperClass="items-stretch!"
       >
         {companies.map((company) => (
-          <SwiperSlide key={company.companyID} className="md:!w-auto">
+          <SwiperSlide key={company.companyID} className="md:w-auto!">
             <CompaniesCard
               name={company.title}
               stats={{ proposals: company.proposals }}

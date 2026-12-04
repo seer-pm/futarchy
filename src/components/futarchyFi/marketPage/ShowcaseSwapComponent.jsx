@@ -984,7 +984,7 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
                 />
               </svg>
               <span>If Yes</span>
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedOutcome === 'approved' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
+              <div className={`absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent ${selectedOutcome === 'approved' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
             </button>
 
             <button
@@ -1006,7 +1006,7 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
                 />
               </svg>
               <span>If No</span>
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedOutcome === 'reproved' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
+              <div className={`absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent ${selectedOutcome === 'reproved' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
             </button>
           </div>
         </div>
@@ -1022,7 +1022,7 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
                 }`}
             >
               Buy
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedAction === 'Buy' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
+              <div className={`absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent ${selectedAction === 'Buy' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
             </button>
             <button
               onClick={() => handleActionSelect('Sell')}
@@ -1032,7 +1032,7 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
                 }`}
             >
               Sell
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedAction === 'Sell' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
+              <div className={`absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent ${selectedAction === 'Sell' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
             </button>
           </div>
 
@@ -1047,13 +1047,13 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
                   type="text"
                   value={amount}
                   onChange={handleAmountChange}
-                  className="flex-1 h-full px-4 bg-transparent text-futarchyGray12 dark:text-futarchyGray3 focus:outline-none rounded-xl"
+                  className="flex-1 h-full px-4 bg-transparent text-futarchyGray12 dark:text-futarchyGray3 focus:outline-hidden rounded-xl"
                   placeholder="0.00"
                 />
                 <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center">
                   <button
                     onClick={account ? handleMaxClick : undefined}
-                    className={`px-2 py-1 bg-futarchyGray4 dark:bg-transparent text-futarchyGray11 rounded text-xs font-medium hover:bg-futarchyGray5 transition-colors ${!account ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                    className={`px-2 py-1 bg-futarchyGray4 dark:bg-transparent text-futarchyGray11 rounded-sm text-xs font-medium hover:bg-futarchyGray5 transition-colors ${!account ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
                   >
                     Max
                   </button>
@@ -1410,7 +1410,7 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
             >
               <span className="relative z-10">{insufficientBalance ? 'Insufficient balance' : quoterPreview.isLoading ? 'Calculating...' : quoterPreview.insufficientLiquidity || quoteUnavailable ? 'Quote Unavailable' : priceImpactTooHigh && !tradeAnywayAcknowledged ? 'Acknowledge High Impact' : 'Confirm Swap'}</span>
               {(amount && parseFloat(amount) > 0 && !marketHasClosed) && (
-                <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
+                <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
               )}
             </button>
           ) : (
@@ -1419,7 +1419,7 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
               className="group relative overflow-hidden w-full py-3 px-4 rounded-xl font-semibold transition-colors text-sm bg-futarchyGray2 dark:bg-futarchyDarkGray2 border-2 border-futarchyGray62 dark:border-futarchyGray112/40 text-black dark:text-white"
             >
               <span className="relative z-10">Connect Wallet</span>
-              <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
+              <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
             </button>
           )}
         </div>

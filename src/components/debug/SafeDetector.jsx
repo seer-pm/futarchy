@@ -48,7 +48,7 @@ const SafeDetector = () => {
     }, [walletClient]);
 
     return (
-        <div className="fixed bottom-4 right-4 p-4 bg-black/90 text-green-400 font-mono text-xs rounded-lg border border-green-500 shadow-xl z-[9999] max-w-sm overflow-hidden">
+        <div className="fixed bottom-4 right-4 p-4 bg-black/90 text-green-400 font-mono text-xs rounded-lg border border-green-500 shadow-xl z-9999 max-w-sm overflow-hidden">
             <h3 className="font-bold border-b border-green-500 mb-2 pb-1">Safe Environment Detector</h3>
             <div className="space-y-1">
                 <div><span className="text-gray-400">Referrer:</span> <span className="break-all">{debugInfo.referrer}</span></div>

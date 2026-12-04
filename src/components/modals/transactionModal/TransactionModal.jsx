@@ -67,7 +67,7 @@ const TransactionModal = ({
     headerClassName = "flex justify-between items-center p-4 border-b-2 border-futarchyGray62 dark:border-futarchyGray11/70 bg-futarchyGray2 dark:bg-futarchyDarkGray2",
     titleClassName = "text-lg font-semibold text-futarchyGray12 dark:text-white",
     closeButtonClassName = "text-futarchyGray11 hover:text-futarchyGray12 dark:text-futarchyGray112 dark:hover:text-white p-1 rounded-full hover:bg-futarchyGray4 dark:hover:bg-futarchyDarkGray4 transition-colors",
-    contentContainerClassName = "flex-grow overflow-y-auto p-4",
+    contentContainerClassName = "grow overflow-y-auto p-4",
     footerClassName = "p-4 border-t-2 border-futarchyGray62 dark:border-futarchyGray11/70",
     // Allow passing custom content into the modal's body
     children, 

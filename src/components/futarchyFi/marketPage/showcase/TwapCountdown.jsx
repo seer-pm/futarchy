@@ -380,7 +380,7 @@ const TwapCountdown = ({
         onClick={() => setIsExpanded(!isExpanded)}
         className="w-full p-2 lg:p-3 flex items-center gap-2 cursor-pointer text-left"
       >
-        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${theme.pulse}`} />
+        <div className={`w-2 h-2 rounded-full shrink-0 ${theme.pulse}`} />
         <div className="flex-1 flex items-center justify-between min-w-0">
           <div className="flex items-center gap-2">
             <span className={`text-xs font-medium ${theme.text}`}>

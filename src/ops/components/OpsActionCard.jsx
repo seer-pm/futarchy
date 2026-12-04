@@ -26,7 +26,7 @@ function StatusPill({ tone = 'neutral', children }) {
 
 function DetailRow({ label, value, href }) {
   const content = (
-    <code className="block max-w-full break-all rounded bg-futarchyGray2 px-2 py-1 font-mono text-xs text-futarchyGray12">
+    <code className="block max-w-full break-all rounded-sm bg-futarchyGray2 px-2 py-1 font-mono text-xs text-futarchyGray12">
       {value}
     </code>
   );
@@ -55,7 +55,7 @@ function CheckRow({ label, state, detail }) {
     <div className="flex min-w-0 flex-col gap-2 rounded-md border border-futarchyGray4 bg-white p-3 md:flex-row md:items-start md:justify-between">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-futarchyGray12">{label}</div>
-        {detail && <div className="mt-1 break-words text-xs text-futarchyGray11">{detail}</div>}
+        {detail && <div className="mt-1 wrap-break-word text-xs text-futarchyGray11">{detail}</div>}
       </div>
       <StatusPill tone={tone}>{text}</StatusPill>
     </div>
@@ -234,7 +234,7 @@ export default function OpsActionCard({ action }) {
   };
 
   return (
-    <section data-ops-action-card className="min-w-0 rounded-lg border border-futarchyGray5 bg-futarchyGray1 shadow-sm">
+    <section data-ops-action-card className="min-w-0 rounded-lg border border-futarchyGray5 bg-futarchyGray1 shadow-xs">
       <div className="border-b border-futarchyGray4 p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
@@ -336,13 +336,13 @@ export default function OpsActionCard({ action }) {
             <div className="mt-3 space-y-3 text-sm text-futarchyGray11">
               <div>
                 <div className="font-semibold text-futarchyGray12">Connected wallet</div>
-                <code className="mt-1 block break-all rounded bg-futarchyGray2 px-2 py-1 font-mono text-xs">
+                <code className="mt-1 block break-all rounded-sm bg-futarchyGray2 px-2 py-1 font-mono text-xs">
                   {address || 'Not connected'}
                 </code>
               </div>
               <div>
                 <div className="font-semibold text-futarchyGray12">Required wallet</div>
-                <code className="mt-1 block break-all rounded bg-futarchyGray2 px-2 py-1 font-mono text-xs">
+                <code className="mt-1 block break-all rounded-sm bg-futarchyGray2 px-2 py-1 font-mono text-xs">
                   {action.requiredSigner}
                 </code>
               </div>

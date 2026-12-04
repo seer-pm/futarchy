@@ -1552,7 +1552,7 @@ const ConfirmSwapModal = memo(({
     const modalContent = (
         <>
             <motion.div // This is the backdrop
-                className="fixed inset-0 bg-black/50 z-[99999]"
+                className="fixed inset-0 bg-black/50 z-99999"
                 onClick={onClose}
                 variants={backdropVariants}
                 initial="hidden"
@@ -1646,7 +1646,7 @@ const ConfirmSwapModal = memo(({
                                                 step="0.1"
                                                 min="0"
                                                 max="50"
-                                                className="w-full px-3 py-1.5 pr-8 bg-futarchyGray4 dark:bg-futarchyDarkGray4 text-futarchyGray12 dark:text-futarchyGray3 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-futarchyBlue11 dark:focus:ring-futarchyBlue9 border border-transparent dark:border-futarchyDarkGray6"
+                                                className="w-full px-3 py-1.5 pr-8 bg-futarchyGray4 dark:bg-futarchyDarkGray4 text-futarchyGray12 dark:text-futarchyGray3 rounded-lg text-sm focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue11 dark:focus:ring-futarchyBlue9 border border-transparent dark:border-futarchyDarkGray6"
                                             />
                                             <span className="absolute right-2 top-1/2 -translate-y-1/2 text-futarchyGray11 dark:text-futarchyGray112 text-sm">
                                                 %
@@ -2110,7 +2110,7 @@ const ConfirmSwapModal = memo(({
                                         type="checkbox"
                                         checked={useUnlimitedApproval}
                                         onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
-                                        className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
+                                        className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded-sm focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
                                     />
                                     <div className="flex-1">
                                         <span className="text-sm font-medium text-futarchyGray12 dark:text-futarchyGray3 group-hover:text-futarchyBlue11 dark:group-hover:text-futarchyBlue9 transition-colors">
@@ -2154,7 +2154,7 @@ const ConfirmSwapModal = memo(({
 
                         {/* Error Display */}
                         {error && (
-                            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 rounded-lg text-red-700 dark:text-red-300 text-sm break-words max-h-32 overflow-y-auto">
+                            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 rounded-lg text-red-700 dark:text-red-300 text-sm wrap-break-word max-h-32 overflow-y-auto">
                                 {error}
                             </div>
                         )}
@@ -2163,7 +2163,7 @@ const ConfirmSwapModal = memo(({
                         {processingStep && (
                             <div className="mb-6 relative">
                                 {/* ... step display logic ... */}
-                                <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
+                                <div className="absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
                                 <div className="max-h-[240px] overflow-y-auto pr-2 -mr-2">
                                     {console.log("[ConfirmSwapCow Debug - Render] Rendering steps with stepsData:", stepsData)}
                                     {Object.entries(stepsData)

@@ -9,7 +9,7 @@ const PageHeader = ({
   watermark = true,
 }) => {
   return (
-    <div className="relative bg-gradient-to-r from-futarchyDarkGray2 via-futarchyDarkGray2 to-futarchyDarkGray2/90 pt-20 font-oxanium">
+    <div className="relative bg-linear-to-r from-futarchyDarkGray2 via-futarchyDarkGray2 to-futarchyDarkGray2/90 pt-20 font-oxanium">
       <div className="container mx-auto px-5">
         {watermark && (
           <div className="absolute top-1/2 right-[100px] -translate-y-1/2 pointer-events-none hidden lg:block">

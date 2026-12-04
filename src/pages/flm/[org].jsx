@@ -81,7 +81,7 @@ function FormInput({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         inputMode={inputMode}
-        className="h-11 w-full rounded-lg border border-futarchyGray5 bg-white px-3 text-sm text-futarchyGray12 outline-none transition-colors placeholder:text-futarchyGray10 focus:border-futarchyViolet7"
+        className="h-11 w-full rounded-lg border border-futarchyGray5 bg-white px-3 text-sm text-futarchyGray12 outline-hidden transition-colors placeholder:text-futarchyGray10 focus:border-futarchyViolet7"
       />
     </label>
   );
@@ -89,7 +89,7 @@ function FormInput({
 
 function Section({ title, action, children }) {
   return (
-    <section className="rounded-lg border border-futarchyGray5 bg-white p-4 shadow-sm">
+    <section className="rounded-lg border border-futarchyGray5 bg-white p-4 shadow-xs">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-semibold text-futarchyGray12">{title}</h2>
         {action}
@@ -104,7 +104,7 @@ function Metric({ label, value, tone = 'default' }) {
   return (
     <div className="border-b border-futarchyGray4 pb-3">
       <div className="text-xs font-semibold uppercase tracking-wide text-futarchyGray11">{label}</div>
-      <div className={`mt-1 break-words text-base font-semibold ${toneClass}`}>{value}</div>
+      <div className={`mt-1 wrap-break-word text-base font-semibold ${toneClass}`}>{value}</div>
     </div>
   );
 }
@@ -546,7 +546,7 @@ export default function FlmPage({ config }) {
                 )}
               </div>
             </div>
-            <div className="rounded-lg border border-futarchyGray5 bg-white p-3 shadow-sm">
+            <div className="rounded-lg border border-futarchyGray5 bg-white p-3 shadow-xs">
               <ConnectButton />
             </div>
           </section>

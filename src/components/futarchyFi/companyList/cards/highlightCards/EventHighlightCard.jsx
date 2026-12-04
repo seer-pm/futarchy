@@ -289,12 +289,12 @@ const EventHighlightCard = ({
     : `/markets/${eventId}`;
 
   return (
-    <div className="flex flex-col h-full bg-futarchyGray2 dark:bg-transparent border-2 border-futarchyGray3 dark:border-futarchyGray11/70 rounded-3xl group relative cursor-pointer md:w-[380px] w-full shadow-sm hover:shadow-xl transition-all duration-300">
+    <div className="flex flex-col h-full bg-futarchyGray2 dark:bg-transparent border-2 border-futarchyGray3 dark:border-futarchyGray11/70 rounded-3xl group relative cursor-pointer md:w-[380px] w-full shadow-xs hover:shadow-xl transition-all duration-300">
       <a href={marketUrl} className="p-5 bg-futarchyGray2 dark:bg-transparent relative z-20 rounded-3xl flex flex-col h-full">
         <div className="flex flex-col gap-4 min-h-[240px]">
           {/* Logo and Chain Badge Row */}
           <div className="flex flex-row items-center justify-between">
-            <div className="w-20 h-20 relative flex-shrink-0">
+            <div className="w-20 h-20 relative shrink-0">
               <div className="absolute inset-0">
                 <CircularProgressBar
                   currentProgress={timeProgress}
@@ -374,7 +374,7 @@ const EventHighlightCard = ({
         </div>
 
         {/* Spacer to push stats to bottom */}
-        <div className="flex-grow"></div>
+        <div className="grow"></div>
 
         {/* Stats Section */}
         <div className="flex flex-col gap-2 mt-4">

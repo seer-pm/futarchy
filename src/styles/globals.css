@@ -1,138 +1,44 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-@import "~@marcreichel/apple-tv-card/dist/main.css";
+@import 'tailwindcss';
+@import '@marcreichel/apple-tv-card/dist/main.css' layer(utilities);
 
-/* Gradient Theme - Blue to Gold background (dark mode variant) */
-html.gradient body,
-html[data-theme="gradient"] body {
-  background: linear-gradient(
-    180deg,
-    rgb(13, 17, 23) 0%,
-    rgba(38, 77, 140, 0.8) 50%,
-    rgba(184, 134, 11, 0.8) 100%
-  ) !important;
-  background-attachment: fixed !important;
-  min-height: 100vh;
+@config '../../tailwind.config.js';
+
+/* tailwind.config.js sets `gray` to one colour, which in v3 removed the
+   gray-50…950 scale. Clear it here too so those classes stay no-ops. */
+@theme {
+  --color-gray-*: initial;
 }
 
-/* Ensure main content area inherits gradient bg */
-html.gradient main,
-html[data-theme="gradient"] main {
-  background: transparent !important;
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
 }
 
-/* Override dark bg classes when gradient is active */
-html.gradient .bg-futarchyDarkGrayBG,
-html[data-theme="gradient"] .bg-futarchyDarkGrayBG {
-  background: transparent !important;
+@utility text-balance {
+  text-wrap: balance;
+  text-wrap: balance;
 }
 
-/* Hide scrollbar */
-.no-scrollbar,
-.overflow-y-scroll {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar,
-.overflow-y-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-/* RainbowKit overrides */
-.iekbcc0.ju367v75 {
-  border-radius: 0.5rem !important;
-}
-.iekbcc0.ju367v8b.ju367v6k.ju367v77.ju367v7q.ju367v9.ju367v6 {
-  display: none !important;
-}
-
-/* Custom Scrollbar Styling */
-.custom-scrollbar-container {
+@utility rank-badge {
   position: relative;
-}
+  padding: 1px; /* 1 pixel wide border */
+  border-radius: 0.5rem; /* Match the border radius */
 
-.custom-scrollbar {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 8px;
-  background-color: transparent;
-}
-
-.custom-scrollbar-thumb {
-  position: absolute;
-  right: 0;
-  width: 8px;
-  background-color: #31403C;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.text-hover-alternate {
-  --color-primary: #45ffc5; /* Your primary color */
-  --color-secondary: #0b3f42; /* Your secondary color */
-  animation: alternate 1s ease-in-out infinite;
-}
-
-/* Star Styling */
-.star {
-  background: linear-gradient(
-    45deg,
-    rgba(var(--star-color), var(--star-opacity)),
-    transparent
-  );
-  filter: drop-shadow(0 0 6px rgba(var(--star-color), var(--star-opacity)));
-}
-
-.stars {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 120%;
-  transform: rotate(-45deg);
-}
-
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
-  --color-primary: #45ffc5;
-  --color-secondary: #31403c;
-  --star-opacity: 0.8;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-  }
-}
-
-
-
-#__next {
-  width: 100%;
-  height: 100%;
-}
-
-
-
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  .rank-badge {
-    position: relative;
-    padding: 1px; /* 1 pixel wide border */
-    border-radius: 0.5rem; /* Match the border radius */
-  }
-
-  .rank-badge::before {
-    content: "";
+  &::before {
+    content: '';
     position: absolute;
     top: 0;
     left: 0;
@@ -142,10 +48,146 @@ html[data-theme="gradient"] .bg-futarchyDarkGrayBG {
     border-radius: 4px; /* Match the border radius */
     background: linear-gradient(to bottom right, #cd7f32, #a97142);
   }
+}
 
+@utility animate-pulsate-color {
   /* Pulses opacity rather than the stroke colour: animating stroke forced a
      style recalc every frame for each ring (~45ms/s of main thread on the
      homepage), while opacity stays off the style path. */
+  stroke: #7e38ca;
+  animation: pulsate-color 2s infinite ease-in-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility animate-pulse {
+  animation: pulse 2s infinite;
+}
+
+@utility animate-pulse-strong {
+  animation: pulse-strong 2s infinite;
+}
+
+@layer utilities {
+  /* Gradient Theme - Blue to Gold background (dark mode variant) */
+  html.gradient body,
+  html[data-theme='gradient'] body {
+    background: linear-gradient(
+      180deg,
+      rgb(13, 17, 23) 0%,
+      rgba(38, 77, 140, 0.8) 50%,
+      rgba(184, 134, 11, 0.8) 100%
+    ) !important;
+    background-attachment: fixed !important;
+    min-height: 100vh;
+  }
+
+  /* Ensure main content area inherits gradient bg */
+  html.gradient main,
+  html[data-theme='gradient'] main {
+    background: transparent !important;
+  }
+
+  /* Override dark bg classes when gradient is active */
+  html.gradient .bg-futarchyDarkGrayBG,
+  html[data-theme='gradient'] .bg-futarchyDarkGrayBG {
+    background: transparent !important;
+  }
+
+  /* Hide scrollbar */
+  .no-scrollbar,
+  .overflow-y-scroll {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar,
+  .overflow-y-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* RainbowKit overrides */
+  .iekbcc0.ju367v75 {
+    border-radius: 0.5rem !important;
+  }
+  .iekbcc0.ju367v8b.ju367v6k.ju367v77.ju367v7q.ju367v9.ju367v6 {
+    display: none !important;
+  }
+
+  /* Custom Scrollbar Styling */
+  .custom-scrollbar-container {
+    position: relative;
+  }
+
+  .custom-scrollbar {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 8px;
+    background-color: transparent;
+  }
+
+  .custom-scrollbar-thumb {
+    position: absolute;
+    right: 0;
+    width: 8px;
+    background-color: #31403c;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  .text-hover-alternate {
+    --color-primary: #45ffc5; /* Your primary color */
+    --color-secondary: #0b3f42; /* Your secondary color */
+    animation: alternate 1s ease-in-out infinite;
+  }
+
+  /* Star Styling */
+  .star {
+    background: linear-gradient(
+      45deg,
+      rgba(var(--star-color), var(--star-opacity)),
+      transparent
+    );
+    filter: drop-shadow(0 0 6px rgba(var(--star-color), var(--star-opacity)));
+  }
+
+  .stars {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 120%;
+    transform: rotate(-45deg);
+  }
+
+  :root {
+    --foreground-rgb: 0, 0, 0;
+    --background-start-rgb: 214, 219, 220;
+    --background-end-rgb: 255, 255, 255;
+    --color-primary: #45ffc5;
+    --color-secondary: #31403c;
+    --star-opacity: 0.8;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --foreground-rgb: 255, 255, 255;
+      --background-start-rgb: 0, 0, 0;
+      --background-end-rgb: 0, 0, 0;
+    }
+  }
+
+  #__next {
+    width: 100%;
+    height: 100%;
+  }
+}
+
+
+
+@layer utilities {
   @keyframes pulsate-color {
     0%, 100% {
       opacity: 1;
@@ -153,21 +195,6 @@ html[data-theme="gradient"] .bg-futarchyDarkGrayBG {
     50% {
       opacity: 0.55;
     }
-  }
-
-  .animate-pulsate-color {
-    stroke: #7E38CA;
-    animation: pulsate-color 2s infinite ease-in-out;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .animate-pulsate-color {
-      animation: none;
-    }
-  }
-
-  .text-balance {
-    text-wrap: balance;
   }
 }
 
@@ -181,14 +208,6 @@ html[data-theme="gradient"] .bg-futarchyDarkGrayBG {
 }
 
 @layer components {
-  .animate-pulse {
-    animation: pulse 2s infinite;
-  }
-
-  .animate-pulse-strong {
-    animation: pulse-strong 2s infinite;
-  }
-
   @keyframes pulse {
     0%, 100% {
       opacity: 1;
@@ -273,7 +292,7 @@ input[type="number"] {
 
 /* Glow Effects */
 .glow-effect {
-  box-shadow: 0 0 15px theme('colors.cyan.500'),
+  box-shadow: 0 0 15px var(--color-cyan-500),
               0 0 30px theme('colors.cyan.500/50'),
               inset 0 0 15px theme('colors.cyan.500/30');
 }
@@ -287,7 +306,7 @@ input[type="number"] {
 .nav-link {
   position: relative;
   padding: 0.5rem 1rem;
-  color: theme('colors.cyan.100');
+  color: var(--color-cyan-100);
   transition: all 0.3s ease;
 }
 
@@ -300,7 +319,7 @@ input[type="number"] {
   height: 1px;
   background: linear-gradient(90deg, 
     transparent, 
-    theme('colors.cyan.500'), 
+    var(--color-cyan-500), 
     transparent
   );
   transform: scaleX(0);
@@ -320,7 +339,7 @@ input[type="number"] {
     theme('colors.tertiary/80')
   );
   border: 1px solid theme('colors.primary/30');
-  color: theme('colors.primary');
+  color: var(--color-primary);
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 1px;

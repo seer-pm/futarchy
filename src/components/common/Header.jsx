@@ -34,7 +34,7 @@ const Header = ({ config = 'landing' }) => {
       button: (
         <Link
           href="/companies"
-          className="h-12 border-2 border-black hover:border-black bg-black px-4 py-3 rounded-xl text-base font-semibold text-white hover:bg-white hover:text-black transition-colors shadow-xs dark:border-white dark:bg-white dark:text-black dark:hover:bg-black dark:hover:text-white"
+          className="h-12 border-2 border-black hover:border-black bg-black px-4 py-3 rounded-xl text-base font-semibold text-white hover:bg-white hover:text-black transition-colors shadow-2xs dark:border-white dark:bg-white dark:text-black dark:hover:bg-black dark:hover:text-white"
         >
           Launch App
         </Link>

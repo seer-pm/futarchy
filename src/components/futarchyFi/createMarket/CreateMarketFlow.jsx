@@ -10,7 +10,7 @@ import RootLayout from '../../layout/RootLayout';
 import PageLayout from '../../layout/PageLayout';
 
 const panelClass = 'border border-futarchyGray6 dark:border-futarchyGray7 bg-white dark:bg-futarchyGray2 rounded-lg';
-const inputClass = 'w-full px-3 py-2 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-md text-sm text-futarchyGray12 dark:text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9';
+const inputClass = 'w-full px-3 py-2 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-md text-sm text-futarchyGray12 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9';
 const labelClass = 'text-xs font-semibold uppercase tracking-wide text-futarchyGray10 dark:text-futarchyGray11';
 
 // The permissionless Chiado stack is not deployed yet; only show its plan
@@ -73,12 +73,12 @@ function ActionList({ actions }) {
         <li key={action.id} className="grid gap-2 px-4 py-3 md:grid-cols-[48px_270px_1fr]">
           <div className="text-sm font-semibold text-futarchyBlue9">{String(action.order).padStart(2, '0')}</div>
           <div>
-            <div className="break-words font-mono text-xs font-semibold text-futarchyGray12 dark:text-white">
+            <div className="wrap-break-word font-mono text-xs font-semibold text-futarchyGray12 dark:text-white">
               {action.contract}.{action.method}
             </div>
             <div className="mt-1 text-xs uppercase text-futarchyGray9">Stage: {action.stageId}</div>
             {action.dependsOn?.length ? (
-              <div className="mt-1 break-words text-xs text-futarchyGray10">After: {action.dependsOn.join(', ')}</div>
+              <div className="mt-1 wrap-break-word text-xs text-futarchyGray10">After: {action.dependsOn.join(', ')}</div>
             ) : null}
           </div>
           <div>

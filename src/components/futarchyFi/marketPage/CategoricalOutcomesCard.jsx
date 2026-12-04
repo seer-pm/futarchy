@@ -75,7 +75,7 @@ const CategoricalOutcomesCard = ({ categorical, config, selectedKey, onSelect })
                   <span className="inline-block w-2.5 h-2.5 mr-2 rounded-full align-middle" style={{ backgroundColor: answerColor(i) }} />
                   {row.label}
                   {best === i && !resolution?.resolved && (
-                    <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-futarchyViolet9 text-white">Highest {company} price</span>
+                    <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-futarchyViolet9 text-white">Highest {company} price</span>
                   )}
                 </span>
                 <span className="text-sm tabular-nums text-futarchyGray12 dark:text-white">

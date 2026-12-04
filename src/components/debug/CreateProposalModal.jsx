@@ -22,7 +22,7 @@ import { fetchProposalOutcomes } from '../../utils/proposalOutcomes';
 // Gas above this needs a mostly empty block (Gnosis blocks hold 17M).
 const CATEGORICAL_GAS_WARNING = 10_000_000;
 
-const inputClass = "w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all";
+const inputClass = "w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all";
 
 const PROPOSAL_TYPES = [
     { value: 'binary', title: 'Yes / No', hint: 'Will the proposal pass?' },
@@ -55,7 +55,7 @@ const AnswersInput = ({ outcomes, tokenNames, onChange }) => {
                     <input
                         type="text"
                         aria-label={`Answer ${index + 1}`}
-                        className={`${inputClass} flex-[3] !py-2 text-sm`}
+                        className={`${inputClass} flex-3 py-2! text-sm`}
                         value={answer}
                         onChange={(e) => update(index, 'outcomes', e.target.value)}
                         placeholder={`Answer ${index + 1}`}
@@ -63,7 +63,7 @@ const AnswersInput = ({ outcomes, tokenNames, onChange }) => {
                     <input
                         type="text"
                         aria-label={`Token name ${index + 1}`}
-                        className={`${inputClass} flex-[2] !py-2 font-mono text-xs uppercase`}
+                        className={`${inputClass} flex-2 py-2! font-mono text-xs uppercase`}
                         value={tokenNames[index] || ''}
                         onChange={(e) => update(index, 'tokenNames', e.target.value.toUpperCase())}
                         placeholder={defaultTokenName(answer) || 'TOKEN'}
@@ -211,7 +211,7 @@ const TokenAddressInput = ({ label, value, onChange, chainId, placeholder }) => 
             </label>
             <input
                 type="text"
-                className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all font-mono text-sm"
+                className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9 focus:border-transparent transition-all font-mono text-sm"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder || '0x...'}
@@ -339,7 +339,7 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                 <h2 className="text-lg font-semibold text-futarchyGray12 dark:text-white">
                                     Create Proposal
                                 </h2>
-                                <span className="bg-amber-500 text-black text-xs font-bold px-2 py-0.5 rounded">
+                                <span className="bg-amber-500 text-black text-xs font-bold px-2 py-0.5 rounded-sm">
                                     DEBUG
                                 </span>
                             </div>
@@ -460,7 +460,7 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium text-futarchyGray11">Category</label>
                                     <select
-                                        className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9"
+                                        className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9"
                                         value={formData.category}
                                         onChange={(e) => updateField('category', e.target.value)}
                                     >
@@ -473,7 +473,7 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                 <div className="space-y-2">
                                     <label className="text-sm font-medium text-futarchyGray11">Language</label>
                                     <select
-                                        className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9"
+                                        className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9"
                                         value={formData.language}
                                         onChange={(e) => updateField('language', e.target.value)}
                                     >
@@ -513,7 +513,7 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                 </label>
                                 <input
                                     type="datetime-local"
-                                    className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-none focus:ring-2 focus:ring-futarchyBlue9"
+                                    className="w-full px-4 py-3 bg-futarchyGray2 dark:bg-futarchyGray3 border border-futarchyGray6 dark:border-futarchyGray7 rounded-lg text-futarchyGray12 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-futarchyBlue9"
                                     value={formData.openingTime}
                                     onChange={(e) => updateField('openingTime', e.target.value)}
                                 />
@@ -541,11 +541,11 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                     <div className="space-y-1">
                                         <span className="text-xs text-futarchyGray9 uppercase">Transaction Hash</span>
                                         <div className="flex items-center gap-2">
-                                            <code className="flex-1 text-xs text-futarchyGray12 dark:text-white bg-black/20 p-2 rounded break-all">
+                                            <code className="flex-1 text-xs text-futarchyGray12 dark:text-white bg-black/20 p-2 rounded-sm break-all">
                                                 {transactionHash}
                                             </code>
                                             <button
-                                                className="text-xs px-2 py-1 border border-futarchyGray6 rounded hover:bg-futarchyGray4 transition-colors"
+                                                className="text-xs px-2 py-1 border border-futarchyGray6 rounded-sm hover:bg-futarchyGray4 transition-colors"
                                                 onClick={() => copyToClipboard(transactionHash, 'tx')}
                                             >
                                                 {copiedField === 'tx' ? '✓' : 'Copy'}
@@ -565,11 +565,11 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                         <div className="space-y-1">
                                             <span className="text-xs text-futarchyGray9 uppercase">Proposal Address</span>
                                             <div className="flex items-center gap-2">
-                                                <code className="flex-1 text-xs text-futarchyGray12 dark:text-white bg-black/20 p-2 rounded break-all">
+                                                <code className="flex-1 text-xs text-futarchyGray12 dark:text-white bg-black/20 p-2 rounded-sm break-all">
                                                     {proposalAddress}
                                                 </code>
                                                 <button
-                                                    className="text-xs px-2 py-1 border border-futarchyGray6 rounded hover:bg-futarchyGray4 transition-colors"
+                                                    className="text-xs px-2 py-1 border border-futarchyGray6 rounded-sm hover:bg-futarchyGray4 transition-colors"
                                                     onClick={() => copyToClipboard(proposalAddress, 'addr')}
                                                 >
                                                     {copiedField === 'addr' ? '✓' : 'Copy'}
@@ -596,7 +596,7 @@ const CreateProposalModal = ({ isOpen, onClose }) => {
                                             ? 'bg-futarchyGray6 cursor-not-allowed'
                                             : isSubmitting
                                                 ? 'bg-futarchyBlue9 opacity-75 cursor-wait'
-                                                : 'bg-gradient-to-r from-futarchyBlue9 to-futarchyBlue11 hover:from-futarchyBlue10 hover:to-futarchyBlue12'
+                                                : 'bg-linear-to-r from-futarchyBlue9 to-futarchyBlue11 hover:from-futarchyBlue10 hover:to-futarchyBlue12'
                                         }`}
                                     disabled={isSubmitting || !isConnected}
                                     onClick={handleSubmit}

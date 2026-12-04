@@ -12,7 +12,7 @@ const FilterButton = ({ onClick, activeFilterCount = 0 }) => {
   return (
     <button
       onClick={onClick} // Placeholder: This would open a filter modal
-      className="flex items-center px-4 py-2 border border-futarchyGray4 dark:border-futarchyDarkGray5 rounded-lg bg-white dark:bg-futarchyDarkGray3 text-futarchyGray11 dark:text-futarchyGray112 hover:border-futarchyGray6 dark:hover:border-futarchyDarkGray6 hover:shadow-sm transition-all duration-200 focus:outline-none focus:ring-1 focus:ring-futarchyGray5"
+      className="flex items-center px-4 py-2 border border-futarchyGray4 dark:border-futarchyDarkGray5 rounded-lg bg-white dark:bg-futarchyDarkGray3 text-futarchyGray11 dark:text-futarchyGray112 hover:border-futarchyGray6 dark:hover:border-futarchyDarkGray6 hover:shadow-xs transition-all duration-200 focus:outline-hidden focus:ring-1 focus:ring-futarchyGray5"
     >
       <FilterIconSVG className="w-5 h-5 mr-2" />
       <span className="text-sm font-medium">Filters</span>

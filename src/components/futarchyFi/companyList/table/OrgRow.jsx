@@ -28,7 +28,7 @@ const OrgRow = ({
         >
             {/* Logo */}
             <td className="py-4 px-4">
-                <div className="w-10 h-10 relative rounded-full overflow-hidden bg-futarchyGray3 flex-shrink-0">
+                <div className="w-10 h-10 relative rounded-full overflow-hidden bg-futarchyGray3 shrink-0">
                     <Image
                         src={image || '/assets/fallback-company.png'}
                         alt={title}
