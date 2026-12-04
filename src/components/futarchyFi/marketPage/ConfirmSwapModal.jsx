@@ -6,13 +6,11 @@ import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { Button, DetailList, Icon, Notice, Sheet, cn } from '@seer-pm/ui-kit';
 import TxSteps from './TxSteps';
 import {
-    PRECISION_CONFIG as DEFAULT_PRECISION_CONFIG,
     DEFAULT_BASE_TOKENS_CONFIG,
     FUTARCHY_ROUTER_ADDRESS as DEFAULT_FUTARCHY_ROUTER_ADDRESS,
 } from './constants/contracts';
 import { useContractConfig } from '../../../hooks/useContractConfig';
 import { useRequiredChain } from '../../../hooks/useChainValidation';
-import DebugToast from './DebugToast';
 import { formatBalance } from '../../../utils/formatters';
 import { Decimal } from 'decimal.js';
 import { formatTokenAmount } from '../../../utils/precisionFormatter';
@@ -26,7 +24,6 @@ import { useSubgraphRefresh } from '../../../contexts/SubgraphRefreshContext';
 import { splitCalls, splitCollateral } from '../../../utils/collateralActions';
 import { sendBatch, shouldBatch } from '../../../utils/batchCalls';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
-
 
 // The one step of a trade sent as an atomic batch (utils/batchCalls.js)
 const getBatchStepsData = (summary) => ({
@@ -73,51 +70,12 @@ const ConfirmSwapModal = memo(({
     onTransactionComplete,
     proposalId: proposalIdFromProps, // <-- Add new prop
     onSafeTransaction, // Add prop
-    debugMode = false,
     checkSellCollateral = false,
-    useSushiV3 = true,  // Default to using SushiSwap V3
-    hideToggleSushiSwap = true, // New flag to hide SushiSwap toggle
     useBlockExplorer = false // Flag to force waiting for transaction confirmation
 }) => {
 
     // Get subgraph refresh triggers for post-swap updates
     const { refreshAll } = useSubgraphRefresh();
-
-    // Detailed prop logging at component mount
-    console.log('=== ConfirmSwapModal Raw Props ===', {
-        fullTransactionData: transactionData,
-        rawAmount: transactionData?.amount,
-        amountParts: transactionData?.amount?.split(' '),
-        rawAmountValue: transactionData?.amount?.split(' ')[0],
-        token: transactionData?.amount?.split(' ')[1],
-        stringLength: transactionData?.amount?.split(' ')[0]?.length,
-        action: transactionData?.action,
-        outcome: transactionData?.outcome
-    });
-
-    // Log any potential type coercion or formatting
-    useEffect(() => {
-        if (transactionData?.amount) {
-            const rawAmount = transactionData.amount.split(' ')[0];
-            console.log('=== Amount Processing Debug ===', {
-                originalAmount: transactionData.amount,
-                rawAmount,
-                numberValue: Number(rawAmount),
-                parseFloatValue: parseFloat(rawAmount),
-                toStringResult: rawAmount.toString(),
-                toFixedResult: parseFloat(rawAmount).toFixed(18)
-            });
-        }
-    }, [transactionData]);
-
-    console.log('=== ConfirmSwapModal Props Debug ===', {
-        transactionData,
-        existingBalance,
-        additionalCollateralNeeded,
-        checkSellCollateral,
-        useSushiV3
-    });
-
 
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState(null);
@@ -128,15 +86,10 @@ const ConfirmSwapModal = memo(({
         1: { completed: false, substeps: {} },
         2: { completed: false, substeps: {} }
     });
-    const [debugData, setDebugData] = useState(null);
     const [transactionResultHash, setTransactionResultHash] = useState(null);
     const [orderStatus, setOrderStatus] = useState(null);
     // What the batched transaction does, while one is being sent
     const [batchSummary, setBatchSummary] = useState(null);
-
-
-    // ---> ADD State for final executed amount <---
-    const [finalExecutedAmount, setFinalExecutedAmount] = useState(null);
 
     // Slippage configuration state
     const [slippageTolerance, setSlippageTolerance] = useState(3.0); // Default 3% (better for low liquidity pools)
@@ -165,38 +118,29 @@ const ConfirmSwapModal = memo(({
     // are already effectively unlimited, so the approval section is moot.
     const [hideApprovalSection, setHideApprovalSection] = useState(false);
 
-    // ---> Add State for UI-controlled explorer config <---
-    const [uiExplorerUrl, setUiExplorerUrl] = useState(DEFAULT_EXPLORER_CONFIG.url);
-    const [uiExplorerName, setUiExplorerName] = useState(DEFAULT_EXPLORER_CONFIG.name);
-
     // Handle slippage changes with validation
     const handleSlippageChange = useCallback((value) => {
         try {
-            console.log('handleSlippageChange called with:', value);
 
             // Always update the custom slippage input value for display
             setCustomSlippage(value);
 
             const numValue = parseFloat(value);
-            console.log('Parsed numValue:', numValue);
 
             // Handle empty input or invalid values
             if (value === '' || isNaN(numValue)) {
                 if (value === '') {
                     setSlippageWarning('');
-                    console.log('Empty input, keeping current slippageTolerance');
                     // Don't update slippageTolerance on empty input, keep current value
                     return;
                 } else {
                     setSlippageWarning('Enter a valid number');
-                    console.log('Invalid slippage value (not a number):', value);
                     return;
                 }
             }
 
             // Handle negative values - clamp to 0 instead of rejecting
             if (numValue < 0) {
-                console.log('Negative slippage value, clamping to 0:', numValue);
                 setSlippageTolerance(0);
                 setSlippageWarning('Slippage set to 0% - transactions may fail due to price movement');
                 return;
@@ -204,7 +148,6 @@ const ConfirmSwapModal = memo(({
 
             // Handle extremely high values - clamp to maximum reasonable value
             if (numValue > 50) {
-                console.log('Very high slippage value, clamping to 50%:', numValue);
                 setSlippageTolerance(50);
                 setSlippageWarning('Slippage clamped to 50% maximum');
                 return;
@@ -212,7 +155,6 @@ const ConfirmSwapModal = memo(({
 
             // Update the actual slippage tolerance
             setSlippageTolerance(numValue);
-            console.log('Updated slippageTolerance to:', numValue);
 
             // Set warnings based on the value
             if (numValue < 0.1) {
@@ -234,11 +176,9 @@ const ConfirmSwapModal = memo(({
     const getSafeSlippageTolerance = useCallback(() => {
         // Ensure slippageTolerance is always a valid number between 0-50
         if (typeof slippageTolerance !== 'number' || isNaN(slippageTolerance) || slippageTolerance < 0) {
-            console.warn('Invalid slippageTolerance detected, using default 0.5%:', slippageTolerance);
             return 0.5; // Default to 0.5% if invalid
         }
         if (slippageTolerance > 50) {
-            console.warn('Very high slippageTolerance detected, clamping to 50%:', slippageTolerance);
             return 50; // Cap at 50%
         }
         return slippageTolerance;
@@ -260,24 +200,8 @@ const ConfirmSwapModal = memo(({
     const isSafeConnection = useSafeConnection();
     const batch = useAtomicBatch();
 
-    // Add debugging for connection state
-    useEffect(() => {
-        console.log('Wallet connection state:', {
-            account,
-            isConnected,
-            hasWalletClient: !!walletClient,
-            hasPublicClient: !!publicClient,
-            walletClientChain: walletClient?.chain?.id,
-            publicClientChain: publicClient?.chain?.id
-        });
-    }, [account, isConnected, walletClient, publicClient]);
-
     const provider = useMemo(() => {
         const ethersProvider = getEthersProvider(publicClient);
-        console.log('Provider created:', {
-            hasProvider: !!ethersProvider,
-            providerType: ethersProvider?._isProvider ? 'custom' : 'web3provider'
-        });
         return ethersProvider;
     }, [publicClient]);
 
@@ -313,11 +237,9 @@ const ConfirmSwapModal = memo(({
                             const data = log.data;
                             if (data && data.length > 2) {
                                 // This is a simplified decoder - in production you'd use ethers.js ABI decoding
-                                console.log('Found error log data:', data);
                             }
                         }
                     } catch (parseError) {
-                        console.log('Could not parse log:', parseError);
                     }
                 }
             }
@@ -399,30 +321,16 @@ const ConfirmSwapModal = memo(({
         return () => clearTimeout(timer); // Cleanup timer if component unmounts or error changes
     }, [error, orderStatus]);
 
-    // Add fallback precision values
-    const DEFAULT_PRECISION = {
-        display: {
-            price: 4,
-            amount: 6,
-            balance: 8,
-            percentage: 2
-        }
-    };
-
     // Use the contract config hook - get proposal ID from props or URL
-    const { config, loading: configLoading, error: configError } = useContractConfig(proposalIdFromProps);
+    const { config } = useContractConfig(proposalIdFromProps);
 
     // One route per chain, both executed through @seer-pm/sdk (see utils/seerSwap):
     // Uniswap on Ethereum, Swapr (Algebra) on Gnosis. The value selects the
-    // dialog's per-chain summary rows.
+    // dialog's summary rows.
     const swapChainId = config?.chainId ?? chain?.id;
-    const selectedSwapMethod = swapChainId === 1 ? 'uniswapSdk' : 'algebra';
     const stepsData = useMemo(() => (batchSummary ? getBatchStepsData(batchSummary) : getStepsData()), [batchSummary]);
     // The swap route, quotes and token addresses all come from this market's chain
     const requiredChain = useRequiredChain(config?.chainId);
-
-    // Get currency symbol from config (no hardcoded chain-based logic)
-    const currencySymbol = config?.BASE_TOKENS_CONFIG?.currency?.symbol || 'sDAI';
 
     // Destructure config values with fallbacks only for missing configs
     const {
@@ -430,11 +338,6 @@ const ConfirmSwapModal = memo(({
         MARKET_ADDRESS, // This should come from the extracted proposal ID
         BASE_TOKENS_CONFIG = DEFAULT_BASE_TOKENS_CONFIG,
         MERGE_CONFIG, // This should come from config
-        PRECISION_CONFIG = DEFAULT_PRECISION_CONFIG,
-        POOL_CONFIG_YES, // This should come from config
-        POOL_CONFIG_NO, // This should come from config
-        // ---> Destructure network config with default <---
-        network: networkConfig = {}
     } = config || {};
 
     // Hide the "Max Approval" section when input-token allowances for the
@@ -511,73 +414,24 @@ const ConfirmSwapModal = memo(({
         return () => { cancelled = true; };
     }, [publicClient, account, transactionData?.action, transactionData?.outcome, transactionData?.swapSpender, swapChainId, config, FUTARCHY_ROUTER_ADDRESS]);
 
-    // Create a console log for debugging
-    console.log('🔄 ConfirmSwapModal config status:', {
-        loading: configLoading,
-        error: configError ? configError.message : null,
-        configLoaded: !!config,
-        futarchyRouter: FUTARCHY_ROUTER_ADDRESS,
-        marketAddress: MARKET_ADDRESS
-    });
-
-    // Use constants or fallback to defaults
-    const precisionConfig = PRECISION_CONFIG || DEFAULT_PRECISION_CONFIG;
-
-    // Add this helper function after the DEFAULT_PRECISION definition
-    const isAlmostEqual = (a, b, type = 'balance') => {
-        const tolerance = precisionConfig?.rounding?.tolerance?.[type] || 1e-15;
-        return Math.abs(a - b) < tolerance;
-    };
-
-    // Helper function to safely format numbers with fallback precision
-    const formatWithPrecision = (value, type) => {
-        if (!value) return '0';
-
-        // For very small numbers, use higher precision
-        const num = parseFloat(value);
-        if (num > 0 && num < 0.0001) {
-            return num.toFixed(precisionConfig?.display?.smallNumbers || 20).replace(/\.?0+$/, '');
-        }
-
-        const defaultDisplay = {
-            default: 2,
-            price: 4,
-            amount: 6,
-            balance: 8,
-            percentage: 2
-        };
-
-        const precision = precisionConfig?.display?.[type] || defaultDisplay[type] || defaultDisplay.default;
-        return Number(value).toFixed(precision);
-    };
-
-    // Add this helper function after the DEFAULT_PRECISION definition
+    // Amount in wei (18 decimals), exact for long decimal strings
     const safeParseToWei = (value) => {
-        console.log('=== safeParseToWei Input ===', {
-            value,
-            type: typeof value
-        });
 
         if (!value || isNaN(value)) {
-            console.log('Invalid input value:', value);
             return ethers.BigNumber.from(0);
         }
 
         try {
             // Use Decimal.js for precise conversion
             const decimalValue = new Decimal(value);
-            console.log('Decimal value:', decimalValue.toString());
 
             const weiValue = decimalValue.times(new Decimal(10).pow(18));
-            console.log('Wei value:', weiValue.toString());
 
             // Convert to string and remove any decimal part (shouldn't have any, but just in case)
             const weiString = weiValue.toFixed(0);
-            console.log('Wei string:', weiString);
 
             // Convert to BigNumber for compatibility with ethers
             const bigNumber = ethers.BigNumber.from(weiString);
-            console.log('Final BigNumber:', bigNumber.toString());
 
             return bigNumber;
         } catch (error) {
@@ -587,28 +441,6 @@ const ConfirmSwapModal = memo(({
             });
             throw new Error(`Invalid amount format: ${value}`);
         }
-    };
-
-    // Add this helper function for precise balance comparison
-    const comparePreciseBalances = (balance, required) => {
-        // Convert to BigNumber for precise comparison
-        const balanceBN = ethers.utils.parseUnits(balance.toString(), 18);
-        const requiredBN = ethers.utils.parseUnits(required.toString(), 18);
-
-        console.log('Precise balance comparison:', {
-            balanceWei: balanceBN.toString(),
-            requiredWei: requiredBN.toString(),
-            difference: balanceBN.sub(requiredBN).toString()
-        });
-
-        // If difference is less than 1000 wei (extremely small in ETH terms)
-        const difference = balanceBN.sub(requiredBN).abs();
-        const negligibleDifference = ethers.utils.parseUnits('0.000000001', 18); // 1 gwei
-
-        return {
-            hasEnough: balanceBN.gte(requiredBN) || difference.lte(negligibleDifference),
-            difference: ethers.utils.formatUnits(difference, 18)
-        };
     };
 
     const markSubstepCompleted = (step, substepId) => {
@@ -700,7 +532,6 @@ const ConfirmSwapModal = memo(({
         } catch (error) {
             // Handle Safe transaction signal
             if (isSafeTransactionSent(error)) {
-                console.log('[ConfirmSwapModal] Safe transaction sent in collateral action - closing modal');
                 onSafeTransaction?.();
                 onClose();
                 return false; // Stop execution
@@ -711,14 +542,6 @@ const ConfirmSwapModal = memo(({
             return false;
         }
         // isProcessing stays set: handleConfirmSwap manages the overall state
-    };
-
-    // Add debug logging function
-    const logDebug = (data) => {
-        if (debugMode) {
-            setDebugData(data);
-            console.log('Debug Data:', data);
-        }
     };
 
     // Tokens this Buy/Sell swaps, on the chosen outcome's side:
@@ -851,16 +674,6 @@ const ConfirmSwapModal = memo(({
             return;
         }
 
-        console.log('[DEBUG] handleConfirmSwap started with:', {
-            selectedSwapMethod,
-            isConnected,
-            account,
-            walletClient: !!walletClient,
-            publicClient: !!publicClient,
-            transactionType: transactionData.action,
-            eventHappens: transactionData.outcome === 'Event Will Occur'
-        });
-
         setError(null);
         setPriceMoveNotice(null);
         setIsProcessing(true);
@@ -876,20 +689,14 @@ const ConfirmSwapModal = memo(({
 
         try {
             // Create signer
-            console.log('[DEBUG] Creating signer...');
             const signer = getEthersSigner(walletClient, publicClient);
             if (!signer) {
                 throw new Error('Failed to create signer');
             }
-            console.log('[DEBUG] Signer created successfully:', {
-                signerType: signer._isSigner ? 'custom' : 'Web3Provider',
-                hasProvider: !!signer.provider
-            });
 
-            // Test signer address retrieval
+            // A signer that cannot report its address cannot sign either
             try {
-                const signerAddress = await signer.getAddress();
-                console.log('[DEBUG] Signer address test successful:', signerAddress);
+                await signer.getAddress();
             } catch (addressError) {
                 console.error('[DEBUG] Signer address test failed:', addressError);
                 throw new Error(`Signer address retrieval failed: ${addressError.message}`);
@@ -903,22 +710,6 @@ const ConfirmSwapModal = memo(({
                 ? ethers.BigNumber.from(transactionData.amountInRaw)
                 : safeParseToWei(amount);
             if (amountInWei.isZero()) throw new Error("Invalid amount");
-
-            console.log('[DEBUG] Amount precision:', {
-                hasRawWei: !!transactionData.amountInRaw,
-                rawWei: transactionData.amountInRaw,
-                parsedWei: safeParseToWei(amount).toString(),
-                usedWei: amountInWei.toString(),
-                difference: transactionData.amountInRaw ?
-                    ethers.BigNumber.from(transactionData.amountInRaw).sub(safeParseToWei(amount)).toString() : '0'
-            });
-
-            console.log('[DEBUG] Transaction data parsed:', {
-                amount,
-                amountInWei: amountInWei.toString(),
-                action: transactionData.action,
-                outcome: transactionData.outcome
-            });
 
             // Re-quote before any transaction (including the collateral split)
             const quotedTrade = await requoteBeforeSend(amountInWei);
@@ -981,7 +772,6 @@ const ConfirmSwapModal = memo(({
             }
 
             if (needsCollateral) {
-                console.log('[ConfirmSwapCow Debug - Toggle] Handling Collateral Step');
                 const collateralSuccess = await handleCollateralAction(collateralType, additionalCollateralNeeded);
                 if (!collateralSuccess) {
                     // Error handled within handleCollateralAction, just stop
@@ -991,7 +781,6 @@ const ConfirmSwapModal = memo(({
                 }
                 // handleCollateralAction now sets processingStep=2, currentSubstep={2,1}
             } else {
-                console.log('[ConfirmSwapCow Debug - Toggle] Skipping Collateral Step');
                 // Skip collateral step visualization
                 markSubstepCompleted(1, 1);
                 markSubstepCompleted(1, 2);
@@ -1057,13 +846,12 @@ const ConfirmSwapModal = memo(({
         } catch (error) {
             // Handle Safe transaction signal
             if (isSafeTransactionSent(error)) {
-                console.log('[ConfirmSwapModal] Safe transaction sent in swap action - closing modal');
                 onSafeTransaction?.();
                 onClose();
                 return;
             }
 
-            console.error(`[ConfirmSwapCow Debug - Toggle] Error in handleConfirmSwap (Method: ${selectedSwapMethod}):`, error);
+            console.error(`[ConfirmSwapCow Debug - Toggle] Error in handleConfirmSwap:`, error);
 
             // Enhanced error logging for debugging
             console.error('Error details:', {
@@ -1111,7 +899,7 @@ const ConfirmSwapModal = memo(({
     // @seer-pm/sdk and passes the result; without it, quote here the same way.
     // A pre-send re-quote (requoteBeforeSend) replaces the output shown.
     useEffect(() => {
-        if (isProcessing || transactionResultHash || finalExecutedAmount) return;
+        if (isProcessing || transactionResultHash) return;
         if (!account || !transactionData?.amount || !config || !swapChainId) return;
 
         const amount = transactionData.amount.split(' ')[0];
@@ -1173,17 +961,7 @@ const ConfirmSwapModal = memo(({
                 if (!cancelled) setSwapRouteData({ isLoading: false, error: describeQuoteError(quoteError).message, data: null });
             });
         return () => { cancelled = true; };
-    }, [account, transactionData, config, swapChainId, isProcessing, transactionResultHash, finalExecutedAmount, slippageTolerance]);
-
-    // Debug the currentSubstep state changes
-    useEffect(() => {
-        console.log('currentSubstep changed:', currentSubstep);
-    }, [currentSubstep]);
-
-    // Add isProcessing state logging
-    useEffect(() => {
-        console.log('isProcessing changed:', isProcessing);
-    }, [isProcessing]);
+    }, [account, transactionData, config, swapChainId, isProcessing, transactionResultHash, slippageTolerance]);
 
     // Monitor transaction hash and verify its status
     useEffect(() => {
@@ -1193,7 +971,6 @@ const ConfirmSwapModal = memo(({
             try {
                 const receipt = await provider.getTransactionReceipt(transactionResultHash);
                 if (receipt && receipt.status === 1) {
-                    console.log(`[ConfirmSwapModal] Transaction confirmed via monitoring: ${transactionResultHash}`);
                     // Ensure we show success state
                     if (orderStatus !== 'fulfilled') {
                         setOrderStatus('fulfilled');
@@ -1211,36 +988,17 @@ const ConfirmSwapModal = memo(({
         const interval = setInterval(checkTransactionStatus, 2000); // Check every 2 seconds
 
         return () => clearInterval(interval);
-    }, [transactionResultHash, provider, selectedSwapMethod, orderStatus]);
+    }, [transactionResultHash, provider, orderStatus]);
 
     // --> ADDED: Trigger Subgraph Refresh on Success <--
     useEffect(() => {
         if (orderStatus === 'fulfilled' && processingStep === 'completed') {
-            console.log('[ConfirmSwapModal] Transaction successful - Triggering Subgraph Refresh');
             refreshAll();
         }
     }, [orderStatus, processingStep, refreshAll]);
 
-    // Include a loading/error state handler at the beginning of the component
-    if (configLoading) {
-        // Continue with default values instead of showing loading UI
-        console.log('Using default configuration while loading...');
-    }
-
-    if (configError) {
-        console.warn('Using fallback configuration due to API error:', configError);
-        // Continue with fallback values instead of showing error UI
-        // This ensures the component still works even if the API is down
-    }
-
-    // ---> Prepare explorer config based on UI state <---
-    // Ethereum markets link to Etherscan unless the dev explorer UI overrode the default
-    const explorerConfig = (config?.chainId || chain?.id) === 1 && uiExplorerUrl === DEFAULT_EXPLORER_CONFIG.url
-        ? MAINNET_EXPLORER_CONFIG
-        : {
-            url: uiExplorerUrl,   // Use state directly
-            name: uiExplorerName // Use state directly
-        };
+    // Etherscan for Ethereum markets, GnosisScan otherwise
+    const explorerConfig = (config?.chainId || chain?.id) === 1 ? MAINNET_EXPLORER_CONFIG : DEFAULT_EXPLORER_CONFIG;
 
     // Determine if the transaction is in a final state for the main button behavior
     const isFinalStateForCloseButton = ['fulfilled', 'failed'].includes(orderStatus);
@@ -1557,7 +1315,6 @@ const ConfirmSwapModal = memo(({
                     )}
                 </div>
             </Sheet>
-            {debugMode && <DebugToast debugData={debugData} />}
         </>
     );
 });
