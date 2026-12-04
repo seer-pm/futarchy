@@ -353,16 +353,14 @@ export const RedeemTokens = ({ config, positions = {}, isLoadingPositions = fals
       </div>
 
       {isModalOpen && winningTokens && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <RedemptionModal
-            title="Redeem Winning Tokens"
-            handleClose={handleCloseModal}
-            connectedWalletAddress={address}
-            config={config}
-            winningTokens={winningTokens}
-            useBlockExplorer={true}
-          />
-        </div>
+        <RedemptionModal
+          title="Redeem winning tokens"
+          handleClose={handleCloseModal}
+          connectedWalletAddress={address}
+          config={config}
+          winningTokens={winningTokens}
+          useBlockExplorer={true}
+        />
       )}
     </>
   );
