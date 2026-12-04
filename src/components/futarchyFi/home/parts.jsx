@@ -1,4 +1,4 @@
-import { Badge, cn } from '@seer-pm/ui-kit';
+import { Badge, MoreArrow, cn, moreLinkClass } from '@seer-pm/ui-kit';
 import { useEffect, useRef, useState } from 'react';
 import { formatSignal, SIGNAL_LINEAR } from '../../../utils/futarchySignal';
 
@@ -20,6 +20,16 @@ const STATE = {
 
 export function proposalState(p) {
     return (p.state === 'resolved' && STATE[p.outcome]) || STATE[p.state] || STATE.resolved;
+}
+
+/** A failed load, with a retry */
+export function LoadError({ what, onRetry }) {
+    return (
+        <div role="alert" className="rounded-card bg-surface p-6 text-body">
+            <p className="mb-3">{what} could not be loaded.</p>
+            <button type="button" onClick={() => onRetry()} className={cn(moreLinkClass, 'cursor-pointer')}>Try again <MoreArrow /></button>
+        </div>
+    );
 }
 
 export function StateBadge({ proposal }) {

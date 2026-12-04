@@ -1,18 +1,15 @@
 import Link from 'next/link';
 import { AppShell, MoreArrow, PageTitle, SectionHeader, cn, moreLinkClass } from '@seer-pm/ui-kit';
+import QuietLinks, { DEV_LINK, HOW_LINK } from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
 import AdviceStrip, { adviceItems } from './AdviceStrip';
 import LatestProposal from './LatestProposal';
 import OrganizationList from './OrganizationList';
 import SignalChart from './SignalChart';
 import TwoFutures from './TwoFutures';
-import { proposalLabel, useInViewOnce } from './parts';
+import { LoadError, proposalLabel, useInViewOnce } from './parts';
 import { useFutarchyHome, useTwoFutures } from './useFutarchyHome';
 import styles from './home.module.css';
-
-// TODO: real destinations, still to be decided
-const HOW_LINK = 'https://docs.seer.pm';
-const DEV_LINK = 'https://docs.seer.pm/developers/api';
 
 /** The home: every organization, the latest proposal, and what the markets said */
 export default function HomePage() {
@@ -26,10 +23,7 @@ export default function HomePage() {
             {isLoading && !data ? (
                 <HomeSkeleton />
             ) : error && !data ? (
-                <div role="alert" className="rounded-card bg-surface p-6 text-body">
-                    <p className="mb-3">The organizations could not be loaded.</p>
-                    <button type="button" onClick={() => refetch()} className={cn(moreLinkClass, 'cursor-pointer')}>Try again <MoreArrow /></button>
-                </div>
+                <LoadError what="The organizations" onRetry={refetch} />
             ) : (
                 <>
                     {proposals[0] && <LatestProposal proposal={proposals[0]} />}
@@ -39,11 +33,7 @@ export default function HomePage() {
                     <TwoFuturesSection proposals={proposals} />
                 </>
             )}
-            <p className="mt-12 flex flex-wrap gap-x-6">
-                <a className={moreLinkClass} href={HOW_LINK} target="_blank" rel="noopener noreferrer">How futarchy works <MoreArrow /></a>
-                <Link className={moreLinkClass} href="/proposals">All proposals <MoreArrow /></Link>
-                <a className={moreLinkClass} href={DEV_LINK} target="_blank" rel="noopener noreferrer">Read proposals from your code <MoreArrow /></a>
-            </p>
+            <QuietLinks links={[HOW_LINK, { label: 'All proposals', href: '/proposals' }, DEV_LINK]} />
         </AppShell>
     );
 }
@@ -68,7 +58,7 @@ function SignalSection({ proposals, organizations }) {
     return (
         <Section id="home-all" title="Every proposal on one chart." more={{ label: 'All proposals', href: '/proposals' }}>
             <div ref={ref}>
-                <SignalChart proposals={proposals} organizations={organizations} playing={seen} />
+                <SignalChart proposals={proposals} organizations={organizations.filter(o => o.proposals.length)} playing={seen} />
             </div>
         </Section>
     );

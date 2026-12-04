@@ -30,7 +30,12 @@ const outcomeKey = p => (p.outcome === 'yes' ? 'passed' : p.outcome === 'no' ? '
 const OUTCOME_WORD = { passed: 'Passed', rejected: 'Rejected', open: 'Open or waiting' };
 const DOT = { passed: 'fill-pass', rejected: 'fill-fail', open: 'fill-surface stroke-fg-2 [stroke-width:2]' };
 
-export default function SignalChart({ proposals, organizations, playing }) {
+/**
+ * @param proposals      the points: proposals to plot (already filtered)
+ * @param organizations  the rows, in order; each row's band comes from all of its proposals
+ * @param head           show the title, summary and source note (the home hides them)
+ */
+export default function SignalChart({ proposals, organizations, playing, head = false }) {
     const uid = useId().replace(/:/g, '');
     const router = useRouter();
     const phone = usePhone();
@@ -40,7 +45,7 @@ export default function SignalChart({ proposals, organizations, playing }) {
     const geo = useRef({ L: 0, R: 0 });
     const zoom = useChartZoom({ x0: LO, x1: HI, minSpan: 0.2, plot: () => ({ left: geo.current.L, right: geo.current.R }) });
 
-    const rows = useMemo(() => organizations.filter(o => o.proposals.length).map(o => o.name), [organizations]);
+    const rows = useMemo(() => organizations.map(o => o.name), [organizations]);
 
     const LBL = phone ? 0 : 128, ML = LBL + 8, MR = phone ? 8 : 16, AXH = 34, RH = phone ? 76 : 72, HEAD = phone ? 18 : 0;
     geo.current = { L: ML, R: W - MR };
@@ -49,12 +54,13 @@ export default function SignalChart({ proposals, organizations, playing }) {
     const bottom = rows.length * RH, H = bottom + AXH + 6;
 
     const layout = useMemo(() => {
-        const pts = [], bands = [];
-        rows.forEach((org, ri) => {
+        const pts = [], bands = [], empty = [];
+        organizations.forEach((o, ri) => {
             const y0 = ri * RH, cy = y0 + HEAD + (RH - HEAD) / 2;
-            const own = proposals.filter(p => p.orgName === org);
-            const band = own.reduce((m, p) => Math.max(m, p.rule.band), 0);
+            const own = proposals.filter(p => p.orgName === o.name);
+            const band = o.proposals.reduce((m, p) => Math.max(m, p.rule.band), 0);
             if (band) bands.push({ y0, band });
+            if (!own.length) empty.push(cy);
             const mine = own
                 .filter(p => p.signal)
                 .map(p => ({ p, x: px(p.signal.value), y: cy, row: ri }))
@@ -92,9 +98,9 @@ export default function SignalChart({ proposals, organizations, playing }) {
             }
         }
         const order = pts.slice().sort((p1, p2) => p1.row - p2.row || p1.x - p2.x);
-        return { order, bands, labels };
+        return { order, bands, labels, empty };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [proposals, rows, W, a, b, phone]);
+    }, [proposals, organizations, W, a, b, phone]);
 
     const { order } = layout;
     const at = Math.min(focus, Math.max(0, order.length - 1));
@@ -127,7 +133,10 @@ export default function SignalChart({ proposals, organizations, playing }) {
 
     return (
         <figure className="m-0 rounded-card bg-surface px-3 pt-4 pb-3 shadow-elev-1 md:px-5 md:pt-5 md:pb-4" aria-labelledby={`${uid}-t`}>
-            <figcaption id={`${uid}-t`} className="sr-only">Pass price minus fail price, by organization</figcaption>
+            <figcaption id={`${uid}-t`} className={head ? 'mb-3 grid gap-1' : 'sr-only'}>
+                <span className="text-body font-medium text-fg max-md:text-ui">Pass price minus fail price, by organization</span>
+                {head && <span className="text-caption text-fg-2">Right of zero: the token priced higher if the proposal passed.</span>}
+            </figcaption>
             <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg-2">
                 <LegendDot cls={DOT.passed}>Passed</LegendDot>
                 <LegendDot cls={DOT.rejected}>Rejected</LegendDot>
@@ -199,6 +208,9 @@ export default function SignalChart({ proposals, organizations, playing }) {
                             );
                         })}
                     </g>
+                    {layout.empty.map(cy => (
+                        <text key={cy} x={W - MR} y={cy + 4} textAnchor="end" className="fill-fg-2 text-xs">none match the filters</text>
+                    ))}
                     {layout.labels.map((l, i) => (
                         <text key={i} x={l.x} y={l.y} textAnchor={l.anchor}
                             className={cn('pointer-events-none text-xs [paint-order:stroke] stroke-surface [stroke-width:3px] [stroke-linejoin:round]', l.cls === 'label' ? 'fill-fg font-mono' : 'fill-fg-2')}>
@@ -208,6 +220,11 @@ export default function SignalChart({ proposals, organizations, playing }) {
                 </svg>
                 {tip !== null && order[tip] && <PointTip q={order[tip]} width={W} top={order[tip].y + 36} />}
             </div>
+            {head && (
+                <p className="mt-3 text-xs text-fg-2">
+                    Signal: the TWAP gap once the proposal&apos;s TWAP window has ended, else the gap between the last pool prices; (pass − fail) ÷ the higher price. Compressed beyond ±3%.
+                </p>
+            )}
         </figure>
     );
 }
