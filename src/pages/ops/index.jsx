@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import { ConnectButton } from '@rainbow-me/rainbowkit';
-import Header from '../../components/common/Header';
+import { LegacySiteHeader } from '../../components/site/siteHeader';
 import OpsActionCard from '../../ops/components/OpsActionCard';
 import { opsActions } from '../../ops/actions';
 
@@ -16,7 +16,7 @@ export default function OpsPage() {
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
-      <Header config="app" />
+      <LegacySiteHeader />
 
       <main className="min-h-screen bg-futarchyGray2 px-4 pb-16 pt-28 text-futarchyGray12">
         <div className="mx-auto max-w-6xl">

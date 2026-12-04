@@ -358,7 +358,7 @@ const ProposalsPage = ({
   const heroContent = useMemo(() => {
     if (isLoadingCompany) {
       return (
-        <div className="relative bg-linear-to-r from-futarchyDarkGray2 via-futarchyDarkGray2 to-futarchyDarkGray2/90 pt-20 font-oxanium">
+        <div className="relative bg-linear-to-r from-futarchyDarkGray2 via-futarchyDarkGray2 to-futarchyDarkGray2/90 pt-16 font-oxanium">
           <div className="flex justify-center items-center min-h-[400px]">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-futarchyLavender"></div>
           </div>

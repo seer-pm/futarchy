@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '@seer-pm/ui-kit/styles.css';
 @import '@marcreichel/apple-tv-card/dist/main.css' layer(utilities);
 
 @config '../../tailwind.config.js';
