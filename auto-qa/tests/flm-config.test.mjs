@@ -16,11 +16,18 @@ test('liquidity manager config pins Kleros and Gnosis organization routes', () =
     assert.deepEqual(Object.keys(bySlug).sort(), ['gnosis', 'kleros']);
 
     assert.equal(bySlug.kleros.path, '/flm/kleros');
-    assert.equal(bySlug.kleros.organizationAddress, '0xaab097ead5c2db1ca7b1e5034224a2118edabe36');
+    // The same organization in futarchy.fi's aggregator and in Seer's copy
+    assert.deepEqual(bySlug.kleros.organizationAddresses, [
+        '0xaab097ead5c2db1ca7b1e5034224a2118edabe36',
+        '0x9bbef160543aa59e8bfa9c10a914f377f17b7676',
+    ]);
     assert.equal(bySlug.kleros.companyId, 10);
 
     assert.equal(bySlug.gnosis.path, '/flm/gnosis');
-    assert.equal(bySlug.gnosis.organizationAddress, '0x3fd2e8e71f75eed4b5c507706c413e33e0661bbf');
+    assert.deepEqual(bySlug.gnosis.organizationAddresses, [
+        '0x3fd2e8e71f75eed4b5c507706c413e33e0661bbf',
+        '0xd88c51b913a88020a285dfced0074ab8a64b29e6',
+    ]);
     assert.equal(bySlug.gnosis.companyId, 9);
 });
 

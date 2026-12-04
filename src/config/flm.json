@@ -3,7 +3,10 @@
     "slug": "kleros",
     "path": "/flm/kleros",
     "organizationName": "Kleros",
-    "organizationAddress": "0xaab097ead5c2db1ca7b1e5034224a2118edabe36",
+    "organizationAddresses": [
+      "0xaab097ead5c2db1ca7b1e5034224a2118edabe36",
+      "0x9bbef160543aa59e8bfa9c10a914f377f17b7676"
+    ],
     "companyId": 10,
     "chainId": 100,
     "pair": "PNK/sDAI",
@@ -41,7 +44,10 @@
     "slug": "gnosis",
     "path": "/flm/gnosis",
     "organizationName": "Gnosis",
-    "organizationAddress": "0x3fd2e8e71f75eed4b5c507706c413e33e0661bbf",
+    "organizationAddresses": [
+      "0x3fd2e8e71f75eed4b5c507706c413e33e0661bbf",
+      "0xd88c51b913a88020a285dfced0074ab8a64b29e6"
+    ],
     "companyId": 9,
     "chainId": 100,
     "pair": "GNO/sDAI",
