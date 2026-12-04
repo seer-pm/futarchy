@@ -14,15 +14,6 @@ const POOL_DATA_SRC = readFileSync(
     new URL('../../src/hooks/usePoolData.js', import.meta.url),
     'utf8',
 );
-const MARKET_HERO_SRC = readFileSync(
-    new URL('../../src/components/futarchyFi/marketPage/showcase/MarketHero.jsx', import.meta.url),
-    'utf8',
-);
-const LIQUIDITY_SUMMARY_SRC = readFileSync(
-    new URL('../../src/components/futarchyFi/marketPage/showcase/useLiquiditySummary.js', import.meta.url),
-    'utf8',
-);
-
 const valueRealReserves = ({ currencyAmount, companyAmount, companyPrice }) =>
     currencyAmount + (companyAmount * companyPrice);
 
@@ -57,14 +48,4 @@ test('pool data reads both real ERC20 balances and formats token decimals', () =
 
 test('virtual-liquidity reserve approximation is absent', () => {
     assert.doesNotMatch(POOL_DATA_SRC, /liquidityScaled|adjustedLiquidity|sqrtPrice/);
-});
-
-test('market stat classifies reserve sides and applies the pool price', () => {
-    assert.match(LIQUIDITY_SUMMARY_SRC, /entry\.kind === 'currency'/);
-    assert.match(LIQUIDITY_SUMMARY_SRC, /entry\.kind === 'company'/);
-    assert.match(LIQUIDITY_SUMMARY_SRC, /companyTokenAmount \* price/);
-    // Reserves across all ranges are TVL, not tradable depth near the price:
-    // the stat is labelled TVL and its tooltip says so.
-    assert.match(MARKET_HERO_SRC, /label="TVL"/);
-    assert.match(MARKET_HERO_SRC, /tooltipNote="[^"]*not tradable depth/);
 });

@@ -276,8 +276,7 @@ test('every status call site derives it from resolveMarketStatus', async () => {
         'components/futarchyFi/companyList/page/ResolvedEventsDataTransformer.jsx',
         'components/futarchyFi/companyList/cards/highlightCards/EventHighlightCard.jsx',
         'components/futarchyFi/proposalsList/page/proposalsPage/ProposalsPage.jsx',
-        'components/futarchyFi/marketPage/showcase/MarketHero.jsx',
-        'components/futarchyFi/marketPage/showcase/MarketChartSection.jsx',
+        'components/futarchyFi/marketPage/showcase/useProposalStatus.js',
         'components/chart/SubgraphChart.jsx',
     ];
     for (const path of callSites) {
@@ -296,12 +295,7 @@ test('the market page config builds resolved / finalOutcome from the resolver, I
     assert.doesNotMatch(source, /metadataResolved/);
 });
 
-test('the hero, the cards and the milestone badge print the resolver\'s wording', async () => {
-    const hero = await read('components/futarchyFi/marketPage/showcase/MarketHero.jsx');
-    assert.match(hero, /label="Status"\s+value=\{marketStatus\.shortLabel\}/);
-    assert.match(hero, /text: marketStatus\.labelWithOutcome/);
-    assert.doesNotMatch(hero, /'Active'|'Resolved'|Resolved: /);
-
+test('the chart, the cards and the milestone badge print the resolver\'s wording', async () => {
     const chart = await read('components/chart/SubgraphChart.jsx');
     assert.doesNotMatch(chart, /Market Closed/);
     // The spot line and the Spot / Status cell follow the resolver's state,

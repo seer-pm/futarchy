@@ -10,7 +10,7 @@ export default function QuietLinks({ links }) {
   return (
     <p className="mt-12 flex flex-wrap gap-x-6">
       {links.map(l => l.external ? (
-        <a key={l.href} className={moreLinkClass} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} <MoreArrow /></a>
+        <a key={l.href} className={moreLinkClass} href={l.href} target="_blank" rel="noopener noreferrer">{l.label} <span aria-hidden>↗</span></a>
       ) : (
         <Link key={l.href} className={moreLinkClass} href={l.href}>{l.label} <MoreArrow /></Link>
       ))}

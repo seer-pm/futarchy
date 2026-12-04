@@ -1,14 +1,11 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import RootLayout from '../../../components/layout/RootLayout';
 import { ENABLE_SUBGRAPH_FOR_ALL_PROPOSALS } from '../../../config/featureFlags';
-import PageLayout from '../../layout/PageLayout';
 import ShowcaseSwapComponent from './ShowcaseSwapComponent';
 import { useAccount } from 'wagmi';
 import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { useSnapshotData } from '../../../hooks/useSnapshotData';
 import MarketBalancePanel from './MarketBalancePanel';
 import CategoricalPositionsPanel from './CategoricalPositionsPanel';
-import CategoricalOutcomesCard from './CategoricalOutcomesCard';
 import CategoricalStatusCard from './CategoricalStatusCard';
 import CategoricalTradePanel from './CategoricalTradePanel';
 import { useYesNoPoolData } from '../../../hooks/usePoolData';
@@ -21,15 +18,10 @@ import useLatestPrices from '../../../hooks/useLatestPrices';
 import { useCurrency, useUpdateCurrencyFromConfig } from '../../../contexts/CurrencyContext';
 import { useSdaiRate } from '../../../hooks/useSdaiRate';
 import { ProcessingToast, SafeTransactionToast } from './showcase/toasts';
-import { YourViewCard } from './showcase/YourViewCard';
 import { PROPOSALS_USING_SUBGRAPH_TRADES, useMarketPageParams } from './showcase/useMarketPageParams';
-import { useHeroCollapse } from './showcase/useHeroCollapse';
-import { useChartFilters } from './showcase/useChartFilters';
-import { useMarketSpotPrice } from './showcase/useMarketSpotPrice';
 import { useMarketTabs } from './showcase/useMarketTabs';
 import { useTokenImages } from './showcase/useTokenImages';
 import { useLivePoolPrices } from './showcase/useLivePoolPrices';
-import { useLiquiditySummary } from './showcase/useLiquiditySummary';
 import { useMarketBalances } from './showcase/useMarketBalances';
 import { useCategoricalMarket } from './showcase/useCategoricalMarket';
 import MarketReliabilityBanner from './showcase/MarketReliabilityBanner';
@@ -37,21 +29,26 @@ import { useCollateralFlow } from './showcase/useCollateralFlow';
 import { useMarketData } from './showcase/useMarketData';
 import { useConfirmSwapState } from './showcase/useConfirmSwapState';
 import { useMarketTiming } from './showcase/useMarketTiming';
-import { MarketHero } from './showcase/MarketHero';
-import { MarketChartSection } from './showcase/MarketChartSection';
 import { MarketTabsSection } from './showcase/MarketTabsSection';
 import { MarketModals } from './showcase/MarketModals';
 import { MarketDebugPanels } from './showcase/MarketDebugPanels';
+import { useProposalStatus } from './showcase/useProposalStatus';
+import { useProposalSummary } from './showcase/useProposalSummary';
+import BinaryRead from './proposal/BinaryRead';
+import CategoricalRead from './proposal/CategoricalRead';
+import { DecisionNote, NearbyProposals, ProposalHeader } from './proposal/ProposalParts';
+import Link from 'next/link';
+import { AppShell, Breadcrumbs, Button, buttonClass, cn } from '@seer-pm/ui-kit';
+import QuietLinks, { DEV_LINK } from '../../site/QuietLinks';
+import { useSiteHeader } from '../../site/siteHeader';
+import { LoadError, proposalLabel } from '../home/parts';
 
 const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null }) => {
   const [safeToastVisible, setSafeToastVisible] = useState(false);
 
   const {
     proposalIdForDefaults,
-    useSpotPriceParam,
     tradeSourceParam,
-    showTripleChart,
-    showSubgraphChart,
     isDebugMode,
     debugAddress
   } = useMarketPageParams({ proposal, debugMode });
@@ -66,8 +63,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
   const [isCreatePoolModalOpen, setIsCreatePoolModalOpen] = useState(false);
   const [isEditProposalModalOpen, setIsEditProposalModalOpen] = useState(false);
 
-  const { isScrolled, attachHeroRef, heroReserve } = useHeroCollapse();
-  const { chartFilters, handleChartFilterClick } = useChartFilters();
 
   const { address: connectedAddress, isConnected: walletConnected } = useAccount();
   const { selectedCurrency } = useCurrency(); // Get selected currency from context
@@ -116,8 +111,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
   const { data: poolData, loading: poolDataLoading, error: poolDataError } = useYesNoPoolData(config);
 
   const latestPrices = useLatestPrices(30000, config);
-
-  const spot = useMarketSpotPrice(config, useSpotPriceParam);
 
   // Extract proposalId from config for passing to child components
   const proposalId = config?.proposalId;
@@ -174,7 +167,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
 
   const prices = useLivePoolPrices({ config, configLoading, poolData, poolDataLoading, poolDataError });
   const { newYesPrice, newNoPrice, newBasePrice, livePriceError, pricesUnavailable } = prices;
-  const liquiditySummary = useLiquiditySummary({ config, poolData, newYesPrice, newNoPrice, latestPrices });
 
   const balances = useMarketBalances(config, address, isConnected);
   // N answers plus INVALID: its own positions panel replaces the YES/NO trade,
@@ -194,7 +186,7 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
 
   const [showEventDetails, setShowEventDetails] = useState(false);
 
-  const { marketData, marketSubject } = useMarketData({ config, configLoading, configError });
+  const { marketData } = useMarketData({ config, configLoading, configError });
 
   const [selectedToken, setSelectedToken] = useState('currency');
 
@@ -249,208 +241,228 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
     setIsEditProposalModalOpen
   };
 
-  // Extract hero content for RootLayout
-  const marketHero = (
-    <MarketHero
-      attachHeroRef={attachHeroRef}
-      isScrolled={isScrolled}
-      marketData={marketData}
-      config={config}
-      configLoading={configLoading}
-      currencySymbol={currencySymbol}
-      isProposalOwner={isProposalOwner}
-      prices={prices}
-      pool={{ poolData, poolDataLoading, poolDataError }}
-      liquiditySummary={liquiditySummary}
-      timing={timing}
-      snapshot={snapshot}
-      badgeModals={badgeModals}
-      categorical={categorical}
-    />
-  );
+  const status = useProposalStatus(config, timing, categorical);
+  const summary = useProposalSummary(config, status);
+  const p = summary.proposal;
+  const header = useSiteHeader();
+
+  const loading = configLoading || !p;
+  const code = p?.code || null;
+  const crumbs = [
+    { label: 'Organizations', href: '/' },
+    ...(summary.org ? [{ label: summary.org.name, href: summary.org.href }] : [{ label: 'Proposals', href: '/proposals' }]),
+    { label: p ? proposalLabel(p, 32) : '…' },
+  ];
+  const isResolved = status.state === 'resolved';
+  const snapshotId = snapshot.snapshotProposalId || config?._registryMetadata?.snapshot_id;
+  const followUps = categorical?.followUpQuestionLinks ?? [];
+  const links = [
+    snapshotId && { label: status.state === 'resolved' || snapshot.data?.state === 'closed' ? 'Decided on Snapshot' : 'Vote on Snapshot', href: `https://snapshot.box/#/s:${snapshot.data?.spaceId || 'gnosis.eth'}/proposal/${snapshotId}`, external: true },
+    marketData.question_link && { label: followUps.length ? 'Question 1' : 'Reality question', href: marketData.question_link, external: true },
+    ...followUps.map((q, i) => ({ label: `Question ${i + 2}`, href: q.link, external: true })),
+    config?.marketInfo?.trackProgressLink && { label: 'Market summary', href: config.marketInfo.trackProgressLink, external: true },
+    config?.marketInfo?.arbitrageContractAddress && { label: 'Arbitrage contract', href: `https://${Number(config.chainId) === 1 ? 'etherscan.io' : 'gnosisscan.io'}/address/${config.marketInfo.arbitrageContractAddress}`, external: true },
+    DEV_LINK,
+  ].filter(Boolean);
+
+  // Neither pool action until a categorical market's answers are read: its pools are per answer
+  const poolsKnown = !categorical.isCategoricalPending && !!config;
+  const poolsMissing = poolsKnown && (categorical.isCategorical
+    ? (categorical.allPools ?? []).some((row) => !row.chained && !row.residual && (!row.conditional || !row.prediction))
+    : !config?.POOL_CONFIG_YES?.address || !config?.POOL_CONFIG_NO?.address);
+  const showPredictionMarket = config?.marketInfo?.showPredictionMarket === true && !!config?.BASE_TOKENS_CONFIG?.currency?.address && !!(
+    config?.MERGE_CONFIG?.currencyPositions?.yes?.wrap?.wrappedCollateralTokenAddress ||
+    config?.MERGE_CONFIG?.currencyPositions?.no?.wrap?.wrappedCollateralTokenAddress);
+
+  const binary = !categorical.isCategorical && !categorical.isCategoricalPending;
+  const [buySide, setBuySide] = useState(null);
+  const chooseSide = (side) => {
+    setBuySide({ side, at: Date.now() });
+    document.getElementById('pp-trade')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+
+  // Phones stack the trade panel last: a bar at the bottom brings it up, until it is in view
+  const [tradeInView, setTradeInView] = useState(false);
+  useEffect(() => {
+    const el = document.getElementById('pp-trade');
+    if (!el || !window.IntersectionObserver) return undefined;
+    const io = new IntersectionObserver(([entry]) => setTradeInView(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loading]);
+  const goToTrade = () => document.getElementById('pp-trade')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+
+  let read;
+  if (configError && !config) {
+    read = <LoadError what="This proposal" onRetry={refetchConfig} />;
+  } else if (loading) {
+    read = <div aria-busy="true" aria-label="Loading the proposal" className="h-72 animate-pulse rounded-panel bg-surface" />;
+  } else if (categorical.isCategorical) {
+    read = <CategoricalRead config={config} summary={summary} categorical={categorical} selectedKey={selectedOutcome} onSelect={setSelectedOutcome} />;
+  } else if (categorical.isCategoricalPending) {
+    read = <CategoricalStatusCard categorical={categorical} />;
+  } else {
+    read = <BinaryRead config={config} summary={summary} live={{ yes: newYesPrice, no: newNoPrice }} status={status} />;
+  }
 
   return (
     <>
-      {/* Wrong Network Modal */}
       <WrongNetworkModal
         requiredChainId={chainValidation.requiredChainId}
         isOpen={chainValidation.showModal}
         onClose={() => chainValidation.setShowModal(false)}
       />
 
-      <RootLayout headerConfig="app" footerConfig="main" useSnapScroll={false} heroContent={marketHero}>
-        <PageLayout>
-          {/* Holds the height the sticky hero gives up when it collapses */}
-          <div aria-hidden="true" style={{ height: heroReserve }} />
-          {/* Main Content Area - Split Design */}
-          <div className="relative flex-1">
-            {/* Dark top half */}
-            <div id="black-section-boundary" className="bg-black">
-              <div className="absolute inset-0 background-gradient opacity-20" />
-            </div>
+      <AppShell header={{ ...header, nav: header.nav.map((n) => ({ ...n, current: n.href === '/proposals' })) }}>
+        <Breadcrumbs Link={Link} items={crumbs} />
+        <MarketReliabilityBanner warnings={categorical.warnings} />
+        <ProposalHeader
+          code={code}
+          status={status}
+          chainId={p?.chainId}
+          pair={p?.token && p?.currency ? `${p.token}/${p.currency}` : null}
+          title={p?.title || marketData.title}
+          description={marketData.description}
+          loading={loading}
+          actions={isProposalOwner && config?.proposalMetadataAddress
+            ? <Button variant="secondary" onClick={() => setIsEditProposalModalOpen(true)}>Edit proposal</Button>
+            : null}
+        />
 
-            {/* White bottom half */}
-            <div className="bg-white dark:bg-futarchyDarkGray2 w-full relative">
-              {/* Content */}
-              <div className="relative z-10">
-                <div className="container mx-auto pt-10 pb-20">
-                  <MarketReliabilityBanner warnings={categorical.warnings} />
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    {/* Left side - Market iframe */}
-                    <div className="md:col-span-2">
-                      {/* Title */}
+        <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+          <div className="min-w-0">
+            {read}
+            {!loading && <DecisionNote snapshot={snapshot} status={status} />}
+            {summary.org && <NearbyProposals orgName={summary.org.name} older={summary.older} newer={summary.newer} />}
 
-
-                      {categorical.isCategorical ? (
-                        <CategoricalOutcomesCard
-                          categorical={categorical}
-                          config={config}
-                          selectedKey={selectedOutcome}
-                          onSelect={setSelectedOutcome}
-                        />
-                      ) : categorical.isCategoricalPending ? (
-                        <CategoricalStatusCard categorical={categorical} />
-                      ) : <MarketChartSection
-                        showTripleChart={showTripleChart}
-                        showSubgraphChart={showSubgraphChart}
-                        config={config}
-                        currencySymbol={currencySymbol}
-                        selectedCurrency={selectedCurrency}
-                        rate={rate}
-                        prices={prices}
-                        latestPrices={latestPrices}
-                        hasSpot={hasSpot}
-                        chartFilters={chartFilters}
-                        handleChartFilterClick={handleChartFilterClick}
-                        marketHasClosed={marketHasClosed}
-                        spot={spot}
-                      />}
-
-                      {/* Tabs Section: trades and positions, per answer for a categorical proposal */}
-                      {!categorical.isCategoricalPending && <MarketTabsSection
-                        tabs={tabs}
-                        balances={balances}
-                        config={config}
-                        tokenImages={tokenImages}
-                        selectedCurrency={selectedCurrency}
-                        rate={rate}
-                        setCurrentTransactionData={confirmSwap.setCurrentTransactionData}
-                        setIsConfirmModalOpen={confirmSwap.setIsConfirmModalOpen}
-                        categorical={categorical}
-                      />}
-                    </div>
-
-                    {/* Right side - Balance Panel */}
-                    <div className="md:col-span-1">
-                      <div className="sticky top-24 space-y-8">
-                        {categorical.isCategorical ? (
-                          <>
-                          <CategoricalTradePanel
-                            categorical={categorical}
-                            config={config}
-                            address={address}
-                            selectedKey={selectedOutcome}
-                            onSelect={setSelectedOutcome}
-                            onConnectWallet={handleConnectWallet}
-                          />
-                          {/* Positions stay in the right column, as MarketBalancePanel does for YES/NO */}
-                          <CategoricalPositionsPanel
-                            categorical={categorical}
-                            config={config}
-                            address={address}
-                            onConnectWallet={handleConnectWallet}
-                          />
-                          </>
-                        ) : categorical.isCategoricalPending ? (
-                          <CategoricalStatusCard categorical={categorical} title="Trade" />
-                        ) : (
-                          <div className="">
-                            <ShowcaseSwapComponent
-                              positions={positions}
-                              prices={{
-                                yesPrice: newYesPrice,
-                                noPrice: newNoPrice,
-                                spotPrice: newBasePrice !== null ? newBasePrice : latestPrices.spotPriceSDAI, // Pass the actual spot price
-                                isLoading: !pricesUnavailable && (newYesPrice === null || newNoPrice === null),
-                                error: pricesUnavailable ? (livePriceError || 'Price data unavailable') : null
-                              }}
-                              walletBalances={{
-                                sdaiBalance: rawBalances.currency,
-                                wxdaiBalance: rawBalances.native, // Native xDAI balance
-                                nativeBalance: rawBalances.native
-                              }}
-                              isLoadingBalances={isLoadingPositions}
-                              account={address}
-                              isConnected={isConnected}
-                              onConnectWallet={handleConnectWallet}
-                              proposalId={proposalId}
-                              marketHasClosed={marketHasClosed}
-                              refetchBalances={refetchBalances}
-                            />
-                          </div>
-                        )}
-
-                        {!categorical.isCategorical && !categorical.isCategoricalPending && <YourViewCard subject={marketSubject} />}
-
-                        {/* Balance Stats Container */}
-                        {!categorical.isCategorical && !categorical.isCategoricalPending && <MarketBalancePanel
-                          positions={positions}
-                          address={address}
-                          handleOpenCollateralModal={handleOpenCollateralModal}
-                          isLoadingPositions={isLoadingPositions}
-                          balanceError={balanceError}
-                          refetchBalances={refetchBalances}
-                          proposalId={proposalId}
-                          devMode={true}
-                        />}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Trades and positions, per answer for a categorical proposal */}
+            {!loading && !categorical.isCategoricalPending && <MarketTabsSection
+              tabs={tabs}
+              balances={balances}
+              config={config}
+              tokenImages={tokenImages}
+              selectedCurrency={selectedCurrency}
+              rate={rate}
+              setCurrentTransactionData={confirmSwap.setCurrentTransactionData}
+              setIsConfirmModalOpen={confirmSwap.setIsConfirmModalOpen}
+              categorical={categorical}
+            />}
+            <QuietLinks links={links} />
           </div>
 
-          {/* Add Processing Toast */}
-          {showProcessingToast && processingStep && !isCollateralModalOpen && (
-            <ProcessingToast
-              step={processingStep}
-              onToastClick={handleToastClick}
-            />
-          )}
+          <aside id="pp-trade" aria-label="Trade" className="grid min-w-0 scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-3 md:sticky md:top-24">
+            {binary && !isResolved && !loading && (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => chooseSide('approved')} className={cn(buttonClass('neutral'), 'h-12 bg-pass-soft text-pass hover:bg-pass-soft hover:shadow-[inset_0_0_0_1px_currentColor]')}>Buy pass</button>
+                  <button type="button" onClick={() => chooseSide('reproved')} className={cn(buttonClass('neutral'), 'h-12 bg-fail-soft text-fail hover:bg-fail-soft hover:shadow-[inset_0_0_0_1px_currentColor]')}>Buy fail</button>
+                </div>
+                <p className="text-xs leading-snug text-fg-2">Pass pays if it passes, fail if it fails. Collateral {currencySymbol}.</p>
+              </>
+            )}
+            {categorical.isCategorical ? (
+              <>
+                <CategoricalTradePanel
+                  categorical={categorical}
+                  config={config}
+                  address={address}
+                  selectedKey={selectedOutcome}
+                  onSelect={setSelectedOutcome}
+                  onConnectWallet={handleConnectWallet}
+                />
+                <CategoricalPositionsPanel
+                  categorical={categorical}
+                  config={config}
+                  address={address}
+                  onConnectWallet={handleConnectWallet}
+                />
+              </>
+            ) : categorical.isCategoricalPending ? (
+              <CategoricalStatusCard categorical={categorical} title="Trade" />
+            ) : (
+              <>
+                <ShowcaseSwapComponent
+                  positions={positions}
+                  prices={{
+                    yesPrice: newYesPrice,
+                    noPrice: newNoPrice,
+                    spotPrice: newBasePrice !== null ? newBasePrice : latestPrices.spotPriceSDAI,
+                    isLoading: !pricesUnavailable && (newYesPrice === null || newNoPrice === null),
+                    error: pricesUnavailable ? (livePriceError || 'Price data unavailable') : null
+                  }}
+                  walletBalances={{
+                    sdaiBalance: rawBalances.currency,
+                    wxdaiBalance: rawBalances.native,
+                    nativeBalance: rawBalances.native
+                  }}
+                  isLoadingBalances={isLoadingPositions}
+                  account={address}
+                  isConnected={isConnected}
+                  onConnectWallet={handleConnectWallet}
+                  proposalId={proposalId}
+                  marketHasClosed={marketHasClosed}
+                  refetchBalances={refetchBalances}
+                  choose={buySide}
+                />
+                <MarketBalancePanel
+                  positions={positions}
+                  address={address}
+                  handleOpenCollateralModal={handleOpenCollateralModal}
+                  isLoadingPositions={isLoadingPositions}
+                  balanceError={balanceError}
+                  refetchBalances={refetchBalances}
+                  proposalId={proposalId}
+                />
+              </>
+            )}
+            {poolsKnown && (
+              <p className="flex flex-wrap gap-2">
+                <Button small variant="ghost" onClick={() => setIsAddLiquidityModalOpen(true)}>Add liquidity</Button>
+                {poolsMissing && <Button small variant="ghost" onClick={() => setIsCreatePoolModalOpen(true)}>Create pool</Button>}
+                {showPredictionMarket && <Button small variant="ghost" onClick={() => setIsPredictionMarketModalOpen(true)}>Prediction market</Button>}
+              </p>
+            )}
+          </aside>
+        </div>
 
+        {!loading && !isResolved && (
+          <div className={cn('fixed inset-x-0 bottom-0 z-30 bg-bg/95 p-3 shadow-[0_-1px_0_var(--border)] backdrop-blur transition-transform duration-200 md:hidden', tradeInView && 'translate-y-full')}>
+            <Button variant="primary" block onClick={goToTrade}>Trade {p ? proposalLabel(p, 32) : ''}</Button>
+          </div>
+        )}
 
+        {showProcessingToast && processingStep && !isCollateralModalOpen && (
+          <ProcessingToast step={processingStep} onToastClick={handleToastClick} />
+        )}
 
-          {/* Render Modals */}
-          <MarketModals
-            collateral={collateral}
-            confirmSwap={confirmSwap}
-            badgeModals={badgeModals}
-            isDebugMode={isDebugMode}
-            handleSafeTransaction={handleSafeTransaction}
-            address={address}
-            positions={positions}
-            proposalId={proposalId}
-            config={config}
-            configLoading={configLoading}
-            refetchConfig={refetchConfig}
-            categorical={categorical}
-          />
+        <MarketModals
+          collateral={collateral}
+          confirmSwap={confirmSwap}
+          badgeModals={badgeModals}
+          isDebugMode={isDebugMode}
+          handleSafeTransaction={handleSafeTransaction}
+          address={address}
+          positions={positions}
+          proposalId={proposalId}
+          config={config}
+          configLoading={configLoading}
+          refetchConfig={refetchConfig}
+          categorical={categorical}
+        />
 
-          <MarketDebugPanels
-            isDebugMode={isDebugMode}
-            marketAddress={MARKET_ADDRESS}
-            snapshot={snapshot}
-            prices={prices}
-            positions={positions}
-            config={config}
-          />
+        <MarketDebugPanels
+          isDebugMode={isDebugMode}
+          marketAddress={MARKET_ADDRESS}
+          snapshot={snapshot}
+          prices={prices}
+          positions={positions}
+          config={config}
+        />
 
-          {safeToastVisible && (
-            <SafeTransactionToast onClose={() => setSafeToastVisible(false)} />
-          )}
-        </PageLayout>
-      </RootLayout>
+        {safeToastVisible && (
+          <SafeTransactionToast onClose={() => setSafeToastVisible(false)} />
+        )}
+      </AppShell>
     </>
   );
 };

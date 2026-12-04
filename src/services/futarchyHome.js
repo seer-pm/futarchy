@@ -22,6 +22,7 @@ import {
 } from '../utils/futarchySignal';
 import { fetchCandlesInWindow, resolveCandleWindow } from '../utils/candleWindowQuery';
 import { readGraphqlData } from '../utils/graphqlResponse';
+import { getMarketUrl } from '../utils/urlUtils';
 import { fetchRegistrySnapshot } from './registrySnapshot';
 import { cachedOnce } from './requestCache';
 
@@ -244,7 +245,7 @@ function buildProposal(e, read) {
     return {
         id: entity.id,
         address: entity.proposalAddress,
-        href: `/markets/${entity.proposalAddress}`,
+        href: getMarketUrl(entity.proposalAddress),
         code: proposalCode(event, question, entity.description),
         question,
         event,

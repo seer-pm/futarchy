@@ -261,7 +261,8 @@ export default function TwoFutures({ proposal: p, candles }) {
                 <svg viewBox={`0 0 ${W} ${Ho}`} width="100%" height={Ho} aria-hidden className="block overflow-visible font-sans text-xs tabular-nums">
                     <text x={L} y={12} className="fill-fg-2">Gap, pass minus fail{band ? ` · neutral band ±${band}%` : ''}</text>
                     <rect x={L} y={OT} width={R - L} height={OH} className="fill-transparent" />
-                    {tw && <rect x={po(tw.startUnix)} y={OT} width={Math.max(0, po(tw.endUnix) - po(tw.startUnix))} height={OH} className="fill-accent-soft" />}
+                    {/* The window may run past the last candle: keep its shade inside the plot */}
+                    {tw && <rect x={Math.max(L, po(tw.startUnix))} y={OT} width={Math.max(0, Math.min(R, po(tw.endUnix)) - Math.max(L, po(tw.startUnix)))} height={OH} className="fill-accent-soft" />}
                     {band > 0 && (
                         <>
                             <rect x={L} width={R - L} y={pg(band)} height={pg(-band) - pg(band)} className="fill-surface-3" />

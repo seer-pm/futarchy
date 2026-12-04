@@ -6,7 +6,7 @@ import { generateFallbackImage } from "../../../../utils/imageUtils";
 import { getMarketUrl } from "../../../../utils/urlUtils";
 import { getRpcProvider } from "../../../../utils/rpcClient";
 import { fetchFamilyPools, fetchProposalFamily } from "../../../../utils/proposalFamily";
-import { answerColor } from "../../marketPage/CategoricalHistoryChart";
+import { answerColor } from "../../marketPage/answerColor";
 import { fetchChainedProposalsFromRegistry } from "../../../../adapters/registryAdapter";
 
 // Subgraph-backed pool fetcher (replaces SupabasePoolFetcher)

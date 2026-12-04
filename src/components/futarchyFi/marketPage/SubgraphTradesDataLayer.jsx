@@ -18,7 +18,7 @@ import { useAccount } from 'wagmi';
 import { fetchFormattedTrades, fetchPoolsForProposal } from '../../../utils/subgraphTradesClient';
 import { useSubgraphRefresh } from '../../../contexts/SubgraphRefreshContext';
 import { SHOW_DATA_DEBUG } from '../../../config/featureFlags';
-import { answerColor } from './CategoricalHistoryChart';
+import { answerColor } from './answerColor';
 
 const REFRESH_INTERVAL = 45000; // 45 seconds
 
@@ -232,8 +232,8 @@ const SubgraphTradesDataLayer = ({
         return (
             <div className="flex items-center justify-center py-12">
                 <div className="text-center">
-                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-futarchyViolet9 mb-4"></div>
-                    <p className="text-futarchyGray11 dark:text-futarchyGray112">{SHOW_DATA_DEBUG ? 'Loading from Subgraph...' : 'Loading trades...'}</p>
+                    <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-violet mb-4"></div>
+                    <p className="text-fg-2">{SHOW_DATA_DEBUG ? 'Loading from Subgraph...' : 'Loading trades...'}</p>
                 </div>
             </div>
         );
@@ -244,11 +244,11 @@ const SubgraphTradesDataLayer = ({
         return (
             <div className="flex items-center justify-center py-12">
                 <div className="text-center">
-                    <p className="text-red-500 mb-2">Error loading trades</p>
-                    <p className="text-sm text-futarchyGray11">{error}</p>
+                    <p className="text-neg mb-2">Error loading trades</p>
+                    <p className="text-sm text-fg-2">{error}</p>
                     <button
                         onClick={handleResync}
-                        className="mt-4 px-4 py-2 bg-futarchyViolet9 text-white rounded-lg hover:bg-futarchyViolet10"
+                        className="mt-4 px-4 py-2 bg-violet text-on-violet rounded-row hover:bg-violet-hover"
                     >
                         Retry
                     </button>
@@ -267,18 +267,18 @@ const SubgraphTradesDataLayer = ({
                         <span className="px-2 py-0.5 text-xs font-medium bg-futarchyTeal4 text-futarchyTeal11 dark:bg-futarchyTeal4/20 dark:text-futarchyTeal7 rounded-full border border-futarchyTeal6 dark:border-futarchyTeal7">
                             Subgraph
                         </span>
-                        <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">
+                        <span className="text-xs text-fg-2">
                             Updated {formatTimeAgo(lastUpdate)}
                         </span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112 tabular-nums">
+                        <span className="text-xs text-fg-2 tabular-nums">
                             {countdown}s
                         </span>
                         <button
                             onClick={handleResync}
                             disabled={isSyncing}
-                            className="flex items-center gap-1 px-2 py-1 text-xs text-futarchyGray11 dark:text-futarchyGray112 hover:text-futarchyViolet9 dark:hover:text-futarchyViolet7 transition-colors"
+                            className="flex items-center gap-1 px-2 py-1 text-xs text-fg-2 hover:text-futarchyViolet9 dark:hover:text-futarchyViolet7 transition-colors"
                         >
                             <svg className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -287,7 +287,7 @@ const SubgraphTradesDataLayer = ({
                         </button>
                     </div>
                 </div>}
-                <div className="flex items-center justify-center py-12 text-futarchyGray11 dark:text-futarchyGray112">
+                <div className="flex items-center justify-center py-12 text-fg-2">
                     {showMyTrades && !isConnected
                         ? 'Connect wallet to view your trades'
                         : showMyTrades
@@ -307,18 +307,18 @@ const SubgraphTradesDataLayer = ({
                     <span className="px-2 py-0.5 text-xs font-medium bg-futarchyTeal4 text-futarchyTeal11 dark:bg-futarchyTeal4/20 dark:text-futarchyTeal7 rounded-full border border-futarchyTeal6 dark:border-futarchyTeal7">
                         Subgraph
                     </span>
-                    <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">
+                    <span className="text-xs text-fg-2">
                         Updated {formatTimeAgo(lastUpdate)}
                     </span>
                 </div>
                 <div className="flex items-center gap-2">
-                    <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112 tabular-nums">
+                    <span className="text-xs text-fg-2 tabular-nums">
                         {countdown}s
                     </span>
                     <button
                         onClick={handleResync}
                         disabled={isSyncing}
-                        className="flex items-center gap-1 px-2 py-1 text-xs text-futarchyGray11 dark:text-futarchyGray112 hover:text-futarchyViolet9 dark:hover:text-futarchyViolet7 transition-colors"
+                        className="flex items-center gap-1 px-2 py-1 text-xs text-fg-2 hover:text-futarchyViolet9 dark:hover:text-futarchyViolet7 transition-colors"
                     >
                         <svg className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -329,23 +329,23 @@ const SubgraphTradesDataLayer = ({
             </div>}
 
             {/* Desktop Table View */}
-            <div className="hidden md:block rounded-2xl border border-futarchyGray62 dark:border-futarchyDarkGray42 bg-futarchyGray2 dark:bg-futarchyDarkGray3">
-                <div className="overflow-hidden rounded-xl border border-futarchyGray62 dark:border-futarchyDarkGray42">
-                    <div className="bg-futarchyGray3 dark:bg-futarchyDarkGray3">
+            <div className="hidden md:block ">
+                <div className="overflow-hidden">
+                    <div className="bg-surface">
                         <table className="w-full">
                             <thead>
-                                <tr className="border-b-2 border-futarchyGray62 dark:border-futarchyDarkGray42 dark:bg-futarchyDarkGray3 h-[60px]">
-                                    <th className="text-xs text-futarchyGray11 dark:text-futarchyGray112 font-semibold text-left px-4 w-[180px]">Outcome</th>
-                                    {SHOW_DATA_DEBUG && <th className="text-xs text-futarchyGray11 dark:text-futarchyGray112 font-semibold text-left px-4 w-[100px]">Type</th>}
-                                    <th className="text-xs text-futarchyGray11 dark:text-futarchyGray112 font-semibold text-left px-4 w-[180px]">Amount</th>
-                                    <th className="text-xs text-futarchyGray11 dark:text-futarchyGray112 font-semibold text-right px-4 w-[100px]">Price</th>
-                                    <th className="text-xs text-futarchyGray11 dark:text-futarchyGray112 font-semibold text-right px-4 w-[140px]">Date</th>
+                                <tr className="border-b border-line h-11">
+                                    <th className="text-xs text-fg-2 font-medium text-left px-4 w-[180px]">Outcome</th>
+                                    {SHOW_DATA_DEBUG && <th className="text-xs text-fg-2 font-medium text-left px-4 w-[100px]">Type</th>}
+                                    <th className="text-xs text-fg-2 font-medium text-left px-4 w-[180px]">Amount</th>
+                                    <th className="text-xs text-fg-2 font-medium text-right px-4 w-[100px]">Price</th>
+                                    <th className="text-xs text-fg-2 font-medium text-right px-4 w-[140px]">Date</th>
                                 </tr>
                             </thead>
                         </table>
                     </div>
                     <div className="relative">
-                        <div className="overflow-y-auto overscroll-contain scroll-smooth" style={{ height: '400px', scrollbarWidth: 'none', scrollBehavior: 'smooth' }}>
+                        <div className="overflow-y-auto overscroll-contain scroll-smooth" style={{ maxHeight: '400px', scrollbarWidth: 'none', scrollBehavior: 'smooth' }}>
                             <table className="w-full">
                                 <tbody>
                                     {sortedTrades.map((trade, index) => {
@@ -359,26 +359,26 @@ const SubgraphTradesDataLayer = ({
                                         return (
                                             <tr
                                                 key={trade.id || index}
-                                                className="border-b border-futarchyGray62 dark:border-futarchyDarkGray42 hover:bg-futarchyGray3 dark:hover:bg-futarchyGray3/20 transition-all duration-500 h-[60px]"
+                                                className="border-b border-line hover:bg-surface-2 transition-colors h-14"
                                             >
                                                 <td className="px-4 w-[200px]">
                                                     <div className="flex flex-col gap-1">
                                                         <div className={`inline-flex overflow-hidden ${answer ? 'max-w-[200px]' : 'w-[160px]'}`}>
                                                             {answer ? (
-                                                                <div className="max-w-[120px] truncate px-3 py-1 text-sm font-medium text-center rounded-l-full border" style={answerStyle} title={answer.label}>
+                                                                <div className="max-w-[120px] truncate px-3 py-1 text-xs font-medium text-center rounded-l-full border" style={answerStyle} title={answer.label}>
                                                                     {answer.label}
                                                                 </div>
-                                                            ) : <div className={`w-[80px] px-3 py-1 text-sm font-medium text-center rounded-l-full ${isYes
-                                                                ? 'bg-futarchyBlue4 text-futarchyBlue11 border border-futarchyBlue6 dark:bg-transparent dark:text-futarchyBlue9 dark:border-futarchyBlue9'
+                                                            ) : <div className={`w-[80px] px-3 py-1 text-xs font-medium text-center rounded-l-full ${isYes
+                                                                ? 'bg-pass-soft text-pass'
                                                                 : isNo
-                                                                    ? 'bg-futarchyGold4 text-futarchyGold11 border border-futarchyGold6 dark:bg-transparent dark:text-futarchyGold7 dark:border-futarchyGold7'
-                                                                    : 'bg-futarchyGray4 text-futarchyGray11 border border-futarchyGray6 dark:bg-transparent dark:text-futarchyGray9 dark:border-futarchyGray9'
+                                                                    ? 'bg-fail-soft text-fail'
+                                                                    : 'bg-surface-3 text-fg-2'
                                                                 }`}>
                                                                 {trade.outcome.eventSide.toUpperCase()}
                                                             </div>}
-                                                            <div className={`shrink-0 w-[80px] px-3 py-1 text-sm font-medium text-center rounded-r-full ${!isBuy
-                                                                ? 'bg-futarchyTeal3 text-futarchyTeal9 border border-futarchyTeal5 dark:bg-transparent dark:text-futarchyTeal7 dark:border-futarchyTeal7'
-                                                                : 'bg-futarchyCrimson4 text-futarchyCrimson11 border border-futarchyCrimson6 dark:bg-transparent dark:text-futarchyCrimson9 dark:border-futarchyCrimson9'
+                                                            <div className={`shrink-0 w-[80px] px-3 py-1 text-xs font-medium text-center rounded-r-full ${!isBuy
+                                                                ? 'bg-surface-2 text-fg'
+                                                                : 'bg-surface-2 text-fg'
                                                                 }`}>
                                                                 {trade.outcome.operationSide === 'buy' ? 'sell' : 'buy'}
                                                             </div>
@@ -397,29 +397,29 @@ const SubgraphTradesDataLayer = ({
                                                 </td>}
                                                 <td className="px-4 w-[180px]">
                                                     <div className="flex flex-col gap-1">
-                                                        <span className="text-xs font-semibold text-futarchyGray12 dark:text-futarchyGray112 whitespace-nowrap flex items-center">
+                                                        <span className="text-xs font-mono tabular-nums text-fg whitespace-nowrap flex items-center">
                                                             {trade.amount.tokenIN.value} {trade.amount.tokenIN.symbol}
-                                                            <span className="text-futarchyTeal7 ml-1">in</span>
+                                                            <span className="text-fg-2 ml-1 font-sans">in</span>
                                                         </span>
-                                                        <span className="text-xs font-semibold text-futarchyGray12 dark:text-futarchyGray112 whitespace-nowrap flex items-center">
+                                                        <span className="text-xs font-mono tabular-nums text-fg whitespace-nowrap flex items-center">
                                                             {trade.amount.tokenOUT.value} {trade.amount.tokenOUT.symbol}
-                                                            <span className="text-futarchyCrimson9 ml-1">out</span>
+                                                            <span className="text-fg-2 ml-1 font-sans">out</span>
                                                         </span>
                                                     </div>
                                                 </td>
                                                 <td className="px-4 w-[100px] text-right">
                                                     <span style={answer ? { color: answerColor(answer.index) } : undefined} className={`text-xs font-semibold block ${isYes
-                                                        ? 'text-futarchyBlue9'
+                                                        ? 'text-pass'
                                                         : isNo
-                                                            ? 'text-futarchyGold9'
-                                                            : 'text-futarchyGray12 dark:text-futarchyGray112'
+                                                            ? 'text-fail'
+                                                            : 'text-fg'
                                                         }`}>
                                                         {trade.price}
                                                     </span>
                                                 </td>
                                                 <td className="px-4 w-[220px]">
                                                     <div className="flex items-center justify-end gap-2">
-                                                        <span className="text-xs text-futarchyGray12 dark:text-futarchyGray112">
+                                                        <span className="text-xs text-fg-2 tabular-nums">
                                                             {formatDate(trade.date)}
                                                         </span>
                                                         {trade.transactionLink && (
@@ -427,7 +427,7 @@ const SubgraphTradesDataLayer = ({
                                                                 href={trade.transactionLink}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="text-futarchyGray11 hover:text-futarchyViolet9 dark:text-futarchyGray112 dark:hover:text-futarchyViolet7"
+                                                                className="text-fg-2 hover:text-fg"
                                                             >
                                                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
@@ -458,7 +458,7 @@ const SubgraphTradesDataLayer = ({
                     return (
                         <div
                             key={trade.id || index}
-                            className="p-3 rounded-lg border border-futarchyGray62 dark:border-futarchyDarkGray42 bg-futarchyGray3 dark:bg-futarchyDarkGray3"
+                            className="p-3 rounded-card bg-surface shadow-elev-1"
                         >
                             <div className="flex items-center justify-between mb-2">
                                 <div className="flex gap-1">
@@ -481,7 +481,7 @@ const SubgraphTradesDataLayer = ({
                                         {trade.outcome.operationSide}
                                     </span>
                                 </div>
-                                <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">
+                                <span className="text-xs text-fg-2">
                                     {formatDate(trade.date)}
                                 </span>
                             </div>
@@ -490,12 +490,12 @@ const SubgraphTradesDataLayer = ({
                                     <span className="text-futarchyGray12 dark:text-futarchyGray112">
                                         {trade.amount.tokenIN.value} {trade.amount.tokenIN.symbol}
                                     </span>
-                                    <span className="text-futarchyGray11 mx-1">→</span>
+                                    <span className="text-fg-2 mx-1">→</span>
                                     <span className="text-futarchyGray12 dark:text-futarchyGray112">
                                         {trade.amount.tokenOUT.value} {trade.amount.tokenOUT.symbol}
                                     </span>
                                 </div>
-                                <span style={answer ? { color: answerColor(answer.index) } : undefined} className={`text-xs font-semibold ${isYes ? 'text-futarchyBlue9' : isNo ? 'text-futarchyGold9' : ''}`}>
+                                <span style={answer ? { color: answerColor(answer.index) } : undefined} className={`text-xs font-semibold ${isYes ? 'text-pass' : isNo ? 'text-fail' : ''}`}>
                                     {trade.price}
                                 </span>
                             </div>
