@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import SafeDetector from "../../../debug/SafeDetector";
 import { DEBUG_MODE } from "../../../../config/featureFlags";
 import PropTypes from "prop-types";
-import { motion, AnimatePresence } from "framer-motion";
+import { Button, Icon, Notice, Segmented, Sheet } from "@seer-pm/ui-kit";
+import TxSteps from "../TxSteps";
 import { formatBalance } from "../../../../utils/formatters";
 import { ethers } from "ethers";
 import { usePublicClient, useWalletClient, useAccount } from "wagmi";
@@ -19,307 +20,43 @@ import { useRequiredChain } from "../../../../hooks/useChainValidation";
 import { splitCollateral, mergeCollateral } from "../../../../utils/collateralActions";
 import { isSafeTransactionSent, describeTxError } from "../../../../utils/txErrors";
 
-
-// MetaMask icon component
-const MetamaskIcon = () => (
-  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-    <path d="M22.56 12.25c0-.78-.171-1.52-.5-2.187l-3.955-7.97A11.81 11.81 0 0 0 12 0a11.81 11.81 0 0 0-6.105 2.093l-3.955 7.97c-.329.667-.5 1.407-.5 2.187s.171 1.52.5 2.187l3.955 7.97A11.81 11.81 0 0 0 12 24a11.81 11.81 0 0 0 6.105-2.093l3.955-7.97c.329-.667.5-1.407.5-2.187z" />
-  </svg>
-);
-
-// WalletInformation component - simplified to show only connected wallet
-const WalletInformation = ({ walletAddress, walletIcon }) => {
-  // Function to truncate address
-  const truncateAddress = (address) => {
-    if (!address) return "No Connected Wallet";
-    return `${address.slice(0, 6)}...${address.slice(-4)}`;
-  };
-
-  return (
-    <div className="flex flex-row bg-white dark:bg-futarchyDarkGray4 border border-futarchyGray6 rounded-lg p-3 md:p-4">
-      <div className="flex flex-col gap-[2px]">
-        <div className="text-futarchyGray11 text-xs md:text-sm font-normal">
-          Connected Wallet
-        </div>
-        <div className="flex flex-row items-center gap-[6px] text-futarchyGray12 dark:text-futarchyGray3 text-sm md:text-base font-medium">
-          {walletIcon} {truncateAddress(walletAddress)}
-        </div>
-      </div>
-    </div>
-  );
+// One line under the title, per action
+const DESCRIPTION = {
+  add: "Lock collateral and get one YES and one NO token for each unit. Merge them back at any time.",
+  remove: "Return one YES and one NO token for each unit of collateral you get back.",
 };
-
-// AlertContainer component
-const AlertContainer = ({ alertContainerTitle, alertSupportText }) => (
-  <div className="relative flex flex-col bg-white border border-futarchyGray6 rounded-lg p-4 gap-1">
-    <div className="text-futarchyGray11 text-sm font-normal">
-      <div className="text-futarchyGray12 text-sm font-medium">
-        {alertContainerTitle}
-      </div>
-      {alertSupportText}
-    </div>
-  </div>
-);
-
-// Toggle Switch Component
-const TokenToggle = ({ selectedToken, onToggle, getCurrencySymbol, getCompanySymbol }) => (
-  <div className="flex items-center gap-2 md:gap-4 p-2 md:p-4 bg-white dark:bg-futarchyDarkGray4 border border-futarchyGray6 rounded-lg">
-    <button
-      onClick={() => onToggle("currency")}
-      className={`px-3 py-1 text-sm md:px-4 md:py-2 rounded-md font-medium transition-colors ${selectedToken === "currency"
-        ? "bg-futarchyGray12 text-white dark:bg-white dark:text-black"
-        : "bg-white text-futarchyGray11 hover:bg-futarchyGray3 dark:bg-futarchyGray12 dark:border dark:border-futarchyGray112/40 dark:hover:bg-futarchyDarkGray4 dark:hover:border-white dark:hover:text-white"
-        }`}
-    >
-      {getCurrencySymbol()}
-    </button>
-    <button
-      onClick={() => onToggle("company")}
-      className={`px-3 py-1 text-sm md:px-4 md:py-2 rounded-md font-medium transition-colors ${selectedToken === "company"
-        ? "bg-futarchyGray12 text-white dark:bg-white dark:text-black"
-        : "bg-white text-futarchyGray11 hover:bg-futarchyGray3 dark:bg-futarchyGray12 dark:border dark:border-futarchyGray112/40 dark:hover:bg-futarchyDarkGray4 dark:hover:border-white dark:hover:text-white"
-        }`}
-    >
-      {getCompanySymbol()}
-    </button>
-  </div>
-);
 
 // Define steps data with substeps for both add and remove actions
 export const COLLATERAL_STEPS = {
   add: {
     1: {
-      title: "Futarchy Split Wrap",
+      title: "Splitting collateral",
       substeps: [
         {
           id: 1,
-          text: "Approving token for Futarchy Split Wrap",
+          text: "Approve the token for the futarchy router",
           completed: false,
         },
-        { id: 2, text: "Minting position tokens", completed: false },
+        { id: 2, text: "Split into YES and NO tokens", completed: false },
       ],
     },
   },
   remove: {
     1: {
-      title: "Removing Collateral",
+      title: "Merging collateral",
       substeps: [
-        { id: 1, text: "Approving YES token for Router", completed: false },
-        { id: 2, text: "Approving NO token for Router", completed: false },
-        { id: 3, text: "Merging Positions", completed: false },
+        { id: 1, text: "Approve the YES token", completed: false },
+        { id: 2, text: "Approve the NO token", completed: false },
+        { id: 3, text: "Merge back into collateral", completed: false },
       ],
     },
   },
 };
 
-const LoadingSpinner = ({ className = "" }) => (
-  <svg className={`animate-spin h-4 w-4 ${className}`} viewBox="0 0 24 24">
-    <circle
-      cx="12"
-      cy="12"
-      r="10"
-      stroke="currentColor"
-      strokeWidth="4"
-      fill="none"
-      opacity="0.15"
-    />
-    <path
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="4"
-      strokeLinecap="round"
-      d="M4 12a8 8 0 018-8"
-    />
-  </svg>
-);
-
-const CheckMark = () => (
-  <svg
-    className="w-4 h-4"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={2}
-      d="M5 13l4 4L19 7"
-    />
-  </svg>
-);
-
-const StepWithSubsteps = ({
-  step,
-  title,
-  substeps,
-  expanded,
-  onToggle,
-  isProcessing,
-  currentSubstep,
-  processingStep,
-  selectedTokenType,
-  completedSubsteps,
-  action,
-}) => {
-  // Determine if the entire step is active
-  const isStepActive = processingStep && processingStep !== "completed";
-
-  // Logic to determine if a specific substep is the one currently processing
-  const isSubstepActive = (substep) => {
-    if (!isStepActive) return false;
-    // Every substep is in the one batched transaction
-    if (processingStep === "batch") return true;
-
-    if (action === "add") {
-      if (substep.id === 1) {
-        return processingStep === "baseTokenApproval";
-      }
-      if (substep.id === 2) {
-        return processingStep === "mint";
-      }
-    } else if (action === "remove") {
-      if (substep.id === 1) {
-        return processingStep === "yesApproval";
-      }
-      if (substep.id === 2) {
-        return processingStep === "noApproval";
-      }
-      if (substep.id === 3) {
-        return processingStep === "merge";
-      }
-    }
-    return false;
-  };
-
-  const getStepColors = () => {
-    if (processingStep === "completed") {
-      return selectedTokenType === "currency"
-        ? "text-futarchyBlue11 bg-futarchyBlue3"
-        : "text-futarchyEmerald11 bg-futarchyEmerald3";
-    }
-    if (isStepActive) {
-      return selectedTokenType === "currency"
-        ? "text-futarchyBlue11 bg-futarchyBlue3"
-        : "text-futarchyEmerald11 bg-futarchyEmerald3";
-    }
-    return "text-futarchyGray8 bg-futarchyGray4";
-  };
-
-  // Determine which substep is currently active to decide if the main spinner should show
-  const activeSubstepIndex = substeps.findIndex(isSubstepActive);
-
-  const stepIconContainerClasses = () => {
-    const colorClasses = getStepColors();
-    // If the main step's spinner is active (i.e., a substep is active), remove the background class for transparency
-    if (isStepActive && activeSubstepIndex !== -1) {
-      return colorClasses
-        .split(" ")
-        .filter((cls) => !cls.startsWith("bg-"))
-        .join(" ");
-    }
-    return colorClasses;
-  };
-
-  return (
-    <motion.div
-      initial={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0, marginBottom: 0 }}
-      transition={{ duration: 0.3 }}
-      className="overflow-hidden"
-    >
-      <div className="flex items-center gap-3 mb-2">
-        <div
-          className={`w-6 h-6 rounded-full flex items-center justify-center ${stepIconContainerClasses()}`}
-        >
-          {processingStep === "completed" ? (
-            <CheckMark />
-          ) : isStepActive ? (
-            activeSubstepIndex !== -1 ? (
-              <LoadingSpinner className="h-6 w-6" />
-            ) : null
-          ) : null}
-        </div>
-        <span
-          className={`flex-1 text-sm md:text-base ${processingStep === "completed"
-            ? "text-futarchyGray12 dark:text-futarchyGray3"
-            : isStepActive
-              ? "text-futarchyGray12 dark:text-futarchyGray3"
-              : "text-futarchyGray11 dark:text-futarchyGray3"
-            }`}
-        >
-          {title}
-        </span>
-        <button
-          onClick={onToggle}
-          className="text-futarchyBlue11 hover:text-futarchyBlue9 text-xs md:text-sm"
-        >
-          {expanded ? "Hide details" : "Show details"}
-        </button>
-      </div>
-
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="ml-9 space-y-2 overflow-hidden"
-          >
-            {substeps.map((substep) => {
-              const isActive = isSubstepActive(substep);
-              const isCompleted = substep.completed;
-
-              return (
-                <div key={substep.id} className="flex items-center gap-2">
-                  <div
-                    className={`w-4 h-4 rounded-full flex items-center justify-center ${isCompleted
-                      ? selectedTokenType === "currency"
-                        ? "text-futarchyBlue11"
-                        : "text-futarchyEmerald11"
-                      : isActive
-                        ? selectedTokenType === "currency"
-                          ? "text-futarchyBlue11"
-                          : "text-futarchyEmerald11"
-                        : ""
-                      }`}
-                  >
-                    {isCompleted ? (
-                      <CheckMark />
-                    ) : isActive ? (
-                      <LoadingSpinner />
-                    ) : null}
-                  </div>
-                  <span
-                    className={`text-xs md:text-sm ${isCompleted
-                      ? "text-futarchyGray12 dark:text-futarchyGray3"
-                      : isActive
-                        ? "text-futarchyGray12 dark:text-futarchyGray3"
-                        : "text-futarchyGray11 dark:text-futarchyGray3"
-                      }`}
-                  >
-                    {substep.text}
-                  </span>
-                </div>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
-  );
-};
-
-
 const CollateralModal = ({
   title,
-  supportText,
   handleClose,
   connectedWalletAddress,
-  walletIcon = <MetamaskIcon />,
-  alertContainerTitle,
-  alertSupportText,
   tokenConfig,
   balances,
   processingStep,
@@ -352,7 +89,6 @@ const CollateralModal = ({
   const [selectedTokenType, setSelectedTokenType] = useState("currency");
   const [amount, setAmount] = useState("");
   const [nativeBalance, setNativeBalance] = useState("0");
-  const [expandedSteps, setExpandedSteps] = useState({ 1: true }); // Fix: Use object instead of Set
   const [completedSubsteps, setCompletedSubsteps] = useState(new Set());
   const [transactionStates, setTransactionStates] = useState({
     approval: false,
@@ -969,17 +705,6 @@ const CollateralModal = ({
     }
   };
 
-
-
-  const toggleStepExpansion = (step) => {
-    setExpandedSteps((prev) => ({
-      ...prev,
-      [step]: !prev[step],
-    }));
-  };
-
-
-
   // Approval preference state
   const [useUnlimitedApproval, setUseUnlimitedApproval] = useState(false);
 
@@ -1169,332 +894,156 @@ const CollateralModal = ({
     }
   };
 
-  // Logic for the unified action button
-  let buttonContent;
-  let buttonAction = () => { };
-  let buttonIsEnabled = false;
-  let buttonClasses = "w-full py-2 md:py-3 px-4 rounded-lg font-semibold transition-colors";
+  const selectedSymbol = selectedTokenType === "currency" ? getCurrencySymbol() : getCompanySymbol();
+  const isDone = localProcessingStep === "completed";
+  const isBusy = Boolean(localProcessingStep) && !isDone;
 
-  // Debug logging for button state
-  console.log('[CollateralModal] Button state check:', {
-    localProcessingStep,
-    isProcessing,
-    action
-  });
+  // The substep the wallet is on; in a batch every substep is in the one transaction
+  const activeSubstep = action === "add"
+    ? { baseTokenApproval: 1, mint: 2 }[localProcessingStep]
+    : { yesApproval: 1, noApproval: 2, merge: 3 }[localProcessingStep];
+  const txSteps = Object.entries(getUpdatedSteps() || {}).map(([n, data]) => ({
+    key: n,
+    title: localProcessingStep === "batch" ? `${data.title} in one transaction` : data.title,
+    state: isDone ? "done" : "active",
+    substeps: data.substeps.map((s) => ({
+      key: s.id,
+      text: s.text,
+      state: isDone || s.completed ? "done"
+        : localProcessingStep === "batch" || activeSubstep === s.id ? "active" : "waiting",
+    })),
+  }));
 
-  if (localProcessingStep === "completed") {
-    buttonContent = (
-      <>
-        Transaction Complete - Close
-      </>
+  const nativeBalanceText = formatBalance(
+    typeof nativeBalance === "string" && nativeBalance.length > 0 && !isNaN(nativeBalance)
+      ? ethers.utils.formatUnits(nativeBalance, 18) // nativeBalance is in wei
+      : nativeBalance || "0",
+    getNativeTokenSymbol()
+  );
+  const buyHref = `https://swap.cow.fi/#/${config?.chainId || 100}/swap/_/${selectedTokenType === "company"
+    ? config?.BASE_TOKENS_CONFIG?.company?.address
+    : config?.BASE_TOKENS_CONFIG?.currency?.address}`;
+
+  let mainButton;
+  if (isDone) {
+    mainButton = <Button variant="neutral" block onClick={handleClose}>Close</Button>;
+  } else if (isBusy) {
+    mainButton = (
+      <Button variant="primary" block disabled>
+        <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />
+        Waiting for the wallet
+      </Button>
     );
-    buttonAction = handleClose;
-    buttonIsEnabled = true;
-    buttonClasses += "flex bg-black text-white dark:bg-white dark:text-black items-center justify-center gap-2";
-  } else if (localProcessingStep && localProcessingStep !== "completed") {
-    buttonContent = "Transaction in Progress...";
-    // buttonAction remains () => {} or can be explicitly set if needed
-    buttonIsEnabled = false; // Disabled while processing
-    buttonClasses += " bg-futarchyGray6 text-futarchyGray112/40 cursor-not-allowed";
   } else if (requiredChain.isWrongChain) {
     // Split/merge calls go to this market's contracts, which only exist on its chain
-    buttonContent = requiredChain.isSwitching ? "Switching network..." : `Switch to ${requiredChain.requiredChainName}`;
-    buttonAction = requiredChain.switchToRequiredChain;
-    buttonIsEnabled = !requiredChain.isSwitching;
-    buttonClasses += " bg-black hover:bg-black/80 text-white dark:bg-futarchyGray112 dark:hover:bg-futarchyGray112/80 dark:text-futarchyDarkGray1";
-  } else { // Not processing, in input mode (localProcessingStep is null/undefined)
-    buttonContent = action === "add" ? "Split Collateral" : "Merge Collateral";
-    buttonAction = onHandleActionButtonClick;
-    buttonIsEnabled = isAmountValid();
-    if (buttonIsEnabled) {
-      buttonClasses += " bg-black hover:bg-black/80 text-white hover:bg-black/90 dark:bg-futarchyGray112 dark:hover:bg-futarchyGray112/80 dark:text-futarchyDarkGray1";
-    } else {
-      buttonClasses += " bg-futarchyGray6 text-futarchyGray112/40 cursor-not-allowed";
-    }
+    mainButton = (
+      <Button variant="primary" block onClick={requiredChain.switchToRequiredChain} disabled={requiredChain.isSwitching}>
+        {requiredChain.isSwitching ? "Switching network…" : `Switch to ${requiredChain.requiredChainName}`}
+      </Button>
+    );
+  } else {
+    mainButton = (
+      <Button variant="primary" block onClick={onHandleActionButtonClick} disabled={!isAmountValid()}>
+        {action === "add" ? "Split" : "Merge"} {selectedSymbol}
+      </Button>
+    );
   }
 
   return (
-    <div className="flex flex-col relative w-11/12 max-w-[393px] max-h-[80dvh] md:w-[480px] md:h-auto md:max-h-[min(638px,80dvh)] bg-white dark:bg-futarchyDarkGray3 dark:border dark:border-futarchyGray112/20 rounded-xl shadow-lg gap-4 p-4 md:p-6 overflow-y-auto">
-      <div className="flex justify-between items-center">
-        <div className="text-lg md:text-xl text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-          {title}
-        </div>
-        <button
-          onClick={handleClose}
-          disabled={isProcessing && processingStep !== "completed"}
-          className="text-futarchyGray11 hover:text-futarchyGray12 dark:text-futarchyGray112 dark:hover:text-futarchyGray3"
-        >
-          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
+    <Sheet open onClose={handleClose} title={title} description={DESCRIPTION[action]}>
+      {!localProcessingStep ? (
+        <div className="grid gap-4">
+          {configLoading ? (
+            <span aria-label="Loading tokens" className="block h-10 animate-pulse rounded-full bg-surface-2" />
+          ) : (
+            <Segmented
+              block
+              label="Token"
+              value={selectedTokenType}
+              onChange={handleTokenToggle}
+              options={[
+                { value: "currency", label: getCurrencySymbol() },
+                { value: "company", label: getCompanySymbol() },
+              ]}
+            />
+          )}
 
-      {configLoading ? (
-        <div className="flex items-center gap-2 md:gap-4 p-2 md:p-4 bg-white dark:bg-futarchyDarkGray4 border border-futarchyGray6 rounded-lg">
-          <div className="w-16 h-8 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded-md"></div>
-          <div className="w-16 h-8 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded-md"></div>
+          <div className="grid gap-2">
+            <label htmlFor="collateral-amount" className="text-caption text-fg-2">Amount</label>
+            <div className="flex h-12 items-center gap-2 rounded-card bg-surface-2 pr-2 pl-4 shadow-[inset_0_0_0_1px_var(--input-border)] focus-within:shadow-[inset_0_0_0_2px_var(--focus)]">
+              <input
+                id="collateral-amount"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={amount}
+                onChange={handleAmountChange}
+                placeholder="0.00"
+                className="h-full w-0 min-w-0 flex-1 bg-transparent font-mono text-body outline-none"
+              />
+              <span className="text-caption text-fg-2">{selectedSymbol}</span>
+              <button type="button" onClick={handleMaxClick} className="h-8 cursor-pointer rounded-full bg-surface px-3 text-caption hover:bg-surface-3">
+                Max
+              </button>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-caption text-fg-2">
+              <span>
+                {action === "add" ? "In wallet" : "Pairs to merge"}{" "}
+                {configLoading ? (
+                  <span aria-label="Loading" className="inline-block h-3 w-16 animate-pulse rounded-sm bg-surface-3 align-middle" />
+                ) : (
+                  <b className="font-mono font-normal text-fg tabular-nums">{formatBalance(getAvailableBalance().toString(), selectedSymbol)}</b>
+                )}
+                {action === "add" && !configLoading && (
+                  <a href={buyHref} target="_blank" rel="noopener noreferrer" className="ml-3 inline-flex items-center gap-1 text-link no-underline hover:underline">
+                    Buy {selectedSymbol}
+                    <Icon name="external-link" size={12} />
+                  </a>
+                )}
+              </span>
+              <span>
+                For gas <b className="font-mono font-normal text-fg tabular-nums">{nativeBalanceText}</b>
+              </span>
+            </div>
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={useUnlimitedApproval}
+              onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
+              className="mt-0.5 size-4 shrink-0"
+            />
+            <span>
+              <span className="block text-ui font-medium">Unlimited approval</span>
+              <span className="block text-caption text-fg-2">Approve the maximum so later splits and merges skip this step. Off, only this amount is approved.</span>
+            </span>
+          </label>
         </div>
       ) : (
-        <TokenToggle
-          selectedToken={selectedTokenType}
-          onToggle={handleTokenToggle}
-          getCurrencySymbol={getCurrencySymbol}
-          getCompanySymbol={getCompanySymbol}
-        />
+        <TxSteps steps={txSteps} className="rounded-row bg-surface-2 p-4" />
       )}
 
-      <WalletInformation
-        walletAddress={connectedWalletAddress}
-        walletIcon={walletIcon}
-      />
-
-      <AnimatePresence mode="wait">
-        {!localProcessingStep ? (
-          <motion.div
-            initial={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.2 }}
-          >
-            {/* Amount Input */}
-            <div className="mb-6">
-              <div className="flex flex-col gap-4">
-                <div className="relative">
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={amount}
-                    onChange={handleAmountChange}
-                    placeholder="0.0"
-                    className="w-full px-3 py-2 md:px-4 md:py-3 bg-white border dark:bg-futarchyDarkGray4 border-futarchyGray6 rounded-lg text-sm md:text-base text-futarchyGray12 dark:text-futarchyGray3 font-medium focus:outline-hidden focus:ring-2 focus:ring-futarchyGray7"
-                  />
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                    <button
-                      onClick={handleMaxClick}
-                      className="px-2 py-1 bg-futarchyGray4 dark:bg-transparent text-futarchyGray11 rounded-sm text-xs md:text-sm font-medium hover:bg-futarchyGray5 transition-colors"
-                    >
-                      Max
-                    </button>
-                  </div>
-                </div>
-                {/* START Updated Balances Display */}
-                <div className="flex justify-between items-start">
-                  {/* Left Column: Selected Token */}
-                  <div className="flex flex-col gap-[2px]">
-                    <div className="text-futarchyGray11 text-xs md:text-sm font-normal">
-                      {configLoading ? (
-                        <div className="w-12 h-4 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded-sm"></div>
-                      ) : (
-                        <>
-                          {selectedTokenType === "currency"
-                            ? getCurrencySymbol()
-                            : getCompanySymbol()}{" "}
-                          Available
-                        </>
-                      )}
-                    </div>
-                    <div className="text-futarchyGray12 dark:text-futarchyGray3 text-sm md:text-base font-medium">
-                      {configLoading ? (
-                        <div className="w-20 h-5 bg-futarchyGray4 dark:bg-futarchyGray7 animate-pulse rounded-sm"></div>
-                      ) : (
-                        formatBalance(
-                          getAvailableBalance().toString(),
-                          selectedTokenType === "currency"
-                            ? getCurrencySymbol()
-                            : getCompanySymbol()
-                        )
-                      )}
-                    </div>
-                    {!configLoading && (
-                      <a
-                        href={
-                          selectedTokenType === "company"
-                            ? `https://swap.cow.fi/#/${config?.chainId || 100}/swap/_/${config?.BASE_TOKENS_CONFIG?.company?.address}`
-                            : `https://swap.cow.fi/#/${config?.chainId || 100}/swap/_/${config?.BASE_TOKENS_CONFIG?.currency?.address}`
-                        }
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs font-medium text-futarchyBlue11 dark:text-futarchyBlue9 hover:text-futarchyBlue9 dark:hover:text-futarchyBlue7 underline cursor-pointer"
-                        title={
-                          selectedTokenType === "company"
-                            ? `BUY ${getCompanySymbol()}`
-                            : `BUY ${getCurrencySymbol()}`
-                        }
-                      >
-                        {selectedTokenType === "company"
-                          ? `BUY ${getCompanySymbol()}`
-                          : `BUY ${getCurrencySymbol()}`}
-                      </a>
-                    )}
-                  </div>
-
-                  {/* Right Column: Native Token Balance */}
-                  <div className="flex flex-col gap-[2px] items-end">
-                    <div className="text-futarchyGray11 text-xs md:text-sm font-normal">
-                      {getNativeTokenSymbol()} Balance
-                    </div>
-                    <div className="text-futarchyGray12 dark:text-futarchyGray3 text-sm md:text-base font-medium">
-                      {console.log(
-                        "CollateralModal: Displaying native balance. Raw nativeBalance state (Wei):",
-                        nativeBalance,
-                        "Full balances object from props (for other tokens):",
-                        balances
-                      )}
-                      {formatBalance(
-                        typeof nativeBalance === 'string' && nativeBalance.length > 0 && !isNaN(nativeBalance)
-                          ? ethers.utils.formatUnits(nativeBalance, 18) // Assume nativeBalance is in Wei
-                          : nativeBalance || "0", // Otherwise, pass as is or default to "0"
-                        getNativeTokenSymbol()
-                      )}
-                    </div>
-                    {/* Optional: Link for getting xDAI if needed in the future */}
-                    {/* <a href="#" className="text-xs font-medium text-futarchyBlue11 dark:text-futarchyBlue9 hover:text-futarchyBlue9 dark:hover:text-futarchyBlue7 underline cursor-pointer">Get xDAI</a> */}
-                  </div>
-                </div>
-                {/* END Updated Balances Display */}
-              </div>
-            </div>
-
-            {/* Max Approval Checkbox */}
-            <div className="mb-6">
-              <label className="flex items-start gap-3 cursor-pointer group">
-                <input
-                  type="checkbox"
-                  checked={useUnlimitedApproval}
-                  onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
-                  className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded-sm focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
-                />
-                <div className="flex-1">
-                  <span className="text-sm font-medium text-futarchyGray12 dark:text-futarchyGray3 group-hover:text-futarchyBlue11 dark:group-hover:text-futarchyBlue9 transition-colors">
-                    Max Approval
-                  </span>
-                  <p className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-1">
-                    {useUnlimitedApproval
-                      ? "Will request max allowance. Useful for saving gas on future requests."
-                      : "Will request exact allowance for this transaction."
-                    }
-                  </p>
-                </div>
-              </label>
-            </div>
-
-            {/* Alert Container */}
-            <div className="bg-futarchyGray3 dark:bg-futarchyDarkGray4 dark:border dark:border-futarchyGray112/20 rounded-lg p-3 md:p-4" >
-              <h4 className="font-medium mb-1 text-black dark:text-futarchyGray112 text-xs">{alertContainerTitle}</h4>
-              <p className="text-xs text-black dark:text-futarchyGray112">{alertSupportText}</p>
-            </div>
-
-            {/* Additional Collateral Section */}
-            {
-              false && (
-                <div className="bg-futarchyGray3 rounded-lg p-4 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-futarchyGray11">Already Have</span>
-                    <span className="text-futarchyGreen11 font-medium">
-                      {formatBalance(
-                        existingBalance,
-                        selectedTokenType === "currency" ? getCurrencySymbol() : getCompanySymbol()
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-futarchyGray11">Need to Add</span>
-                    <span className="text-futarchyBlue11 font-medium">
-                      {formatBalance(
-                        additionalCollateralNeeded,
-                        selectedTokenType === "currency" ? getCurrencySymbol() : getCompanySymbol()
-                      )}
-                    </span>
-                  </div>
-                </div>
-              )
-            }
-          </motion.div >
-        ) : (
-          <motion.div
-            className="mb-6 relative"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <div className="absolute bottom-0 left-0 right-0 h-12 bg-linear-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
-            <div className="max-h-[240px] overflow-hidden pr-2 -mr-2">
-              <AnimatePresence>
-                {Object.entries(getUpdatedSteps() || {})
-                  .filter(([stepNum]) => {
-                    if (!currentSubstepState) return true;
-                    const step = parseInt(stepNum);
-                    return step === 1; // Always show the steps
-                  })
-                  .map(([step, data]) => (
-                    <StepWithSubsteps
-                      key={step}
-                      step={parseInt(step)}
-                      title={localProcessingStep === "batch" ? `${data.title} in one transaction` : data.title}
-                      substeps={data.substeps}
-                      expanded={expandedSteps[step]}
-                      onToggle={() => toggleStepExpansion(step)}
-                      isProcessing={isProcessing}
-                      currentSubstep={currentSubstepState}
-                      processingStep={localProcessingStep}
-                      selectedTokenType={selectedTokenType}
-                      completedSubsteps={completedSubsteps}
-                      action={action}
-                    />
-                  ))}
-              </AnimatePresence>
-            </div>
-
-            {/* Completion button - THIS ENTIRE BLOCK WILL BE REMOVED */}
-            {/* 
-            {localProcessingStep === "completed" && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.3, delay: 0.2 }}
-                className="mt-4"
-              >
-                <button
-                  onClick={handleClose}
-                  className="w-full py-3 px-4 rounded-lg font-semibold bg-futarchyGreen text-white hover:bg-futarchyGreen/90 transition-colors flex items-center justify-center gap-2"
-                >
-                  <CheckMark />
-                  Transaction Completed - Click to Close
-                </button>
-              </motion.div>
-            )} 
-            */}
-          </motion.div>
+      <div className="mt-4 grid gap-3 empty:hidden">
+        {isDone && (
+          <Notice tone="pos" title={action === "add" ? "Collateral split" : "Collateral merged"}>
+            {action === "add" ? `Your YES and NO ${selectedSymbol} tokens are in your wallet.` : `Your ${selectedSymbol} is back in your wallet.`}
+          </Notice>
         )}
-      </AnimatePresence >
-
-      {requiredChain.isWrongChain && !localProcessingStep && (
-        <div className="p-2 bg-futarchyCrimson3 border border-futarchyCrimson5 rounded-lg text-futarchyCrimson11 text-sm">
-          This market is on {requiredChain.requiredChainName}, but your wallet is on {requiredChain.walletChainName || "another network"}.
-        </div>
-      )}
-
-      {/* Errors sit right above the button so they are on screen when it is pressed */}
-      {(error || localError) && (
-        <div
-          ref={errorRef}
-          role="alert"
-          className="p-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm wrap-break-word max-h-32 overflow-y-auto"
-        >
-          {error || localError}
-        </div>
-      )}
-
-      {/* Unified Action Button */}
-      <div className="" > {/* Ensures button is at the bottom, mt-auto pushes it down if content is short, pt-4 for spacing */}
-        < button
-          onClick={buttonAction}
-          disabled={!buttonIsEnabled}
-          className={buttonClasses}
-        >
-          {buttonContent}
-        </button >
+        {requiredChain.isWrongChain && !localProcessingStep && (
+          <Notice tone="neg">
+            This market is on {requiredChain.requiredChainName}, but your wallet is on {requiredChain.walletChainName || "another network"}.
+          </Notice>
+        )}
+        {/* Errors sit right above the button so they are on screen when it is pressed */}
+        {(error || localError) && (
+          <div ref={errorRef}>
+            <Notice tone="neg" className="max-h-32 overflow-y-auto">{error || localError}</Notice>
+          </div>
+        )}
       </div>
+
+      <div className="mt-6">{mainButton}</div>
 
       {/* Debug Info */}
       {DEBUG_MODE && debugInfo && (
@@ -1560,18 +1109,14 @@ const CollateralModal = ({
       </div>
       <SafeDetector />
       </>}
-    </div>
+    </Sheet>
   );
 };
 
 CollateralModal.propTypes = {
   title: PropTypes.string.isRequired,
-  supportText: PropTypes.string,
   handleClose: PropTypes.func.isRequired,
   connectedWalletAddress: PropTypes.string,
-  walletIcon: PropTypes.element,
-  alertContainerTitle: PropTypes.string.isRequired,
-  alertSupportText: PropTypes.string.isRequired,
   tokenConfig: PropTypes.object.isRequired,
   balances: PropTypes.object.isRequired,
   processingStep: PropTypes.oneOf([

@@ -27,14 +27,6 @@ const useCollateralFlow = (refetchBalances) => {
   const [processingStep, setProcessingStep] = useState(null);
   const [currentSubstep, setCurrentSubstep] = useState({ step: 1, substep: 0 });
 
-  // Add click outside handler
-  const handleBackdropClick = (e) => {
-    // Only close if clicking the backdrop itself, not the modal
-    if (e.target === e.currentTarget) {
-      handleCloseCollateralModal();
-    }
-  };
-
   // Add handler for toast click
   const handleToastClick = () => {
     setIsCollateralModalOpen(true);
@@ -47,7 +39,6 @@ const useCollateralFlow = (refetchBalances) => {
     processingStep,
     handleOpenCollateralModal,
     handleCloseCollateralModal,
-    handleBackdropClick,
     handleToastClick
   };
 };
