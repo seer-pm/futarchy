@@ -10,17 +10,21 @@ function firstSentence(s) {
     return (m ? m[0] : s || '').trim();
 }
 
-/** Code, state, chain and pair; the question; the description's first sentence */
-export function ProposalHeader({ code, status, chainId, pair, title, description, loading, actions }) {
+/**
+ * Code, state, chain and pair; the question; the description's first sentence
+ * @param stats  volume and TVL (MarketStats), after the pair
+ */
+export function ProposalHeader({ code, status, chainId, pair, title, description, loading, stats, actions }) {
     const badge = statusBadge(status);
     return (
         <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-                <p className="mb-3 flex flex-wrap items-center gap-3 text-caption text-fg-2">
+                <p className="relative mb-3 flex flex-wrap items-center gap-3 text-caption text-fg-2">
                     {code && <b className="font-mono text-body font-medium text-fg">{code}</b>}
                     {!loading && <Badge tone={badge.tone}>{badge.word}</Badge>}
                     {chainId && <ChainDot chainId={chainId} />}
                     {pair && <span>{pair}</span>}
+                    {stats}
                 </p>
                 {loading ? (
                     <span aria-label="Loading the proposal" className="block h-20 w-[min(36rem,100%)] animate-pulse rounded-card bg-surface" />

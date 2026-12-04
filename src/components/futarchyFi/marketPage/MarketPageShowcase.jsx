@@ -32,7 +32,9 @@ import { useMarketTiming } from './showcase/useMarketTiming';
 import { MarketTabsSection } from './showcase/MarketTabsSection';
 import { MarketModals } from './showcase/MarketModals';
 import { MarketDebugPanels } from './showcase/MarketDebugPanels';
+import { useLiquiditySummary } from './showcase/useLiquiditySummary';
 import { useProposalStatus } from './showcase/useProposalStatus';
+import MarketStats from './proposal/MarketStats';
 import { useProposalSummary } from './showcase/useProposalSummary';
 import BinaryRead from './proposal/BinaryRead';
 import CategoricalRead from './proposal/CategoricalRead';
@@ -167,6 +169,7 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
 
   const prices = useLivePoolPrices({ config, configLoading, poolData, poolDataLoading, poolDataError });
   const { newYesPrice, newNoPrice, newBasePrice, livePriceError, pricesUnavailable } = prices;
+  const liquiditySummary = useLiquiditySummary({ config, poolData, newYesPrice, newNoPrice, latestPrices });
 
   const balances = useMarketBalances(config, address, isConnected);
   // N answers plus INVALID: its own positions panel replaces the YES/NO trade,
@@ -324,6 +327,14 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
           title={p?.title || marketData.title}
           description={marketData.description}
           loading={loading}
+          stats={!loading && (
+            <MarketStats
+              pool={{ poolData, poolDataLoading, poolDataError }}
+              liquiditySummary={liquiditySummary}
+              categorical={categorical}
+              currency={currencySymbol}
+            />
+          )}
           actions={isProposalOwner && config?.proposalMetadataAddress
             ? <Button variant="secondary" onClick={() => setIsEditProposalModalOpen(true)}>Edit proposal</Button>
             : null}
