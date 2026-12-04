@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import PropTypes from "prop-types";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button, DetailList, Notice, Sheet } from "@seer-pm/ui-kit";
@@ -11,10 +11,8 @@ import {
   MARKET_ADDRESS
 } from "../constants/contracts";
 import FutarchyCartridge from "futarchy-sdk/executors/FutarchyCartridge";
-import { useSafeDetection } from "../../../../hooks/useSafeDetection";
 import { useRequiredChain } from "../../../../hooks/useChainValidation";
 import { DEBUG_MODE } from "../../../../config/featureFlags";
-import { waitForSafeTxReceipt } from "../../../../utils/waitForSafeTxReceipt";
 import { useSafeConnection } from "../../../../hooks/useSafeConnection";
 import { approvalAmountFor } from "../../../../utils/approvalAmount";
 import { getRedeemSide, describeRedeemError } from "../../../../utils/redeemPlan";
@@ -140,17 +138,14 @@ const RedemptionModal = ({
   connectedWalletAddress,
   config,
   winningTokens,
-  processingStep,
-  isProcessing = false,
   error,
 
   useBlockExplorer = false,
   onSafeTransaction,
 }) => {
-  const { address: account, isConnected, chainId } = useAccount();
+  const { address: account, isConnected } = useAccount();
   const { data: walletClient } = useWalletClient();
   const publicClient = usePublicClient();
-  const { isSafe, isLoading: isSafeLoading, safeInfo } = useSafeDetection();
   const requiredChain = useRequiredChain(config?.chainId);
   const isSafeConnection = useSafeConnection();
 
@@ -282,12 +277,6 @@ const RedemptionModal = ({
     }
 
     try {
-      console.log('[RedemptionModal] Starting redemption with:', {
-        connectedAccount: account,
-        walletType: walletClient?.connector?.name,
-        isConnected,
-        winningTokens
-      });
 
       // Reset state and start processing
       setCompletedSubsteps({
@@ -320,7 +309,6 @@ const RedemptionModal = ({
       }, { publicClient, walletClient, account });
 
       for await (const status of iterator) {
-        console.log('[RedemptionModal] SDK Status:', status);
 
         // SDK failures come back as { status: 'error', message, error } with no step
         if (status.status === 'error') {
@@ -551,8 +539,6 @@ RedemptionModal.propTypes = {
   connectedWalletAddress: PropTypes.string,
   config: PropTypes.object.isRequired,
   winningTokens: PropTypes.object.isRequired,
-  processingStep: PropTypes.string,
-  isProcessing: PropTypes.bool,
   error: PropTypes.string,
   useBlockExplorer: PropTypes.bool,
 };
