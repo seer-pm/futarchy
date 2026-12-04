@@ -1,0 +1,27 @@
+/* Entrances that play once, when a section comes into view (useInViewOnce) */
+@media (prefers-reduced-motion: no-preference) {
+  .waiting .pop { transform: scale(0); }
+  .playing .pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pop 300ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: calc(var(--i) * 12ms);
+  }
+
+  .waiting .wipe { clip-path: inset(0 100% 0 0); }
+  .playing .wipe { animation: wipe var(--wipe-dur, 400ms) cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: var(--wipe-delay, 0ms); }
+
+  .waiting .dot, .waiting .fade { opacity: 0; }
+  .playing .dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: dot 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation-delay: var(--dd, 0ms);
+  }
+  .playing .fade { animation: fade 300ms ease-out backwards; animation-delay: var(--fade-delay, 0ms); }
+}
+
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes dot { from { opacity: 0; transform: scale(0.4); } }
+@keyframes fade { from { opacity: 0; } }
