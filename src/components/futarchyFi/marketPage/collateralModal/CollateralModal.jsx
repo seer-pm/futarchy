@@ -60,7 +60,6 @@ const CollateralModal = ({
   tokenConfig,
   balances,
   processingStep,
-  currentSubstep = { step: 1, substep: 0 },
   isProcessing = false,
   useBlockExplorer = false,
   action = "add",
@@ -109,7 +108,6 @@ const CollateralModal = ({
       errorRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
   }, [error, localError]);
-  const [currentSubstepState, setCurrentSubstep] = useState(currentSubstep);
 
   // Helper functions for dynamic token symbols
   const getCurrencySymbol = () => config?.BASE_TOKENS_CONFIG?.currency?.symbol || tokenConfig?.currency?.symbol || 'CURRENCY';
@@ -196,16 +194,6 @@ const CollateralModal = ({
           // Format with full precision - ethers.js formatUnits preserves all 18 decimals
           const fullBalance = ethers.utils.formatUnits(minWei, 18);
 
-          console.log('[CollateralModal] Currency balance calculation:', {
-            currencyYes,
-            currencyNo,
-            yesWei: yesWei.toString(),
-            noWei: noWei.toString(),
-            minWei: minWei.toString(),
-            fullBalance,
-            usingWrapped: true
-          });
-
           return fullBalance;
         } else {
           // Convert to BigNumber for precise comparison, preserving all decimals
@@ -214,16 +202,6 @@ const CollateralModal = ({
           const minWei = yesWei.lt(noWei) ? yesWei : noWei;
           // Format with full precision - ethers.js formatUnits preserves all 18 decimals
           const fullBalance = ethers.utils.formatUnits(minWei, 18);
-
-          console.log('[CollateralModal] Company balance calculation:', {
-            companyYes,
-            companyNo,
-            yesWei: yesWei.toString(),
-            noWei: noWei.toString(),
-            minWei: minWei.toString(),
-            fullBalance,
-            usingWrapped: true
-          });
 
           return fullBalance;
         }
@@ -285,10 +263,6 @@ const CollateralModal = ({
 
     // Use the exact balance value without any safety buffer or rounding
     // The balance calculation already gives us the precise minimum, so we use it as-is
-    console.log('[CollateralModal] Max click - using exact balance:', {
-      maxBalance,
-      action
-    });
 
     setAmount(maxBalance);
   };
@@ -298,10 +272,6 @@ const CollateralModal = ({
     setSelectedTokenType(type);
     setAmount(""); // Reset amount when switching tokens
   };
-
-  React.useEffect(() => {
-    setCurrentSubstep(currentSubstep);
-  }, [currentSubstep]);
 
   React.useEffect(() => {
     setLocalProcessingStep(processingStep);
@@ -333,10 +303,6 @@ const CollateralModal = ({
         try {
           const balance = await publicClient.getBalance({ address: walletAddress });
           setNativeBalance(balance.toString()); // balance is a BigNumber, store as string (Wei)
-          console.log(
-            "CollateralModal: Fetched native balance (Wei):",
-            balance.toString()
-          );
         } catch (error) {
           console.error("Error fetching native balance:", error);
           setNativeBalance("0");
@@ -355,7 +321,6 @@ const CollateralModal = ({
       }
 
       try {
-        console.log('[CollateralModal] Checking existing approvals for:', selectedTokenType, action);
 
         // JSON ABI for allowance checking
         const ERC20_JSON_ABI = [{
@@ -389,7 +354,6 @@ const CollateralModal = ({
 
             // If allowance is greater than 0, consider it approved
             const isApproved = allowance.gt(0);
-            console.log(`[CollateralModal] ${baseToken.symbol} approval status:`, isApproved, allowance.toString());
 
             if (isApproved) {
               setApprovalStates(prev => ({
@@ -433,9 +397,6 @@ const CollateralModal = ({
               const yesApproved = yesAllowance > 0n;
               const noApproved = noAllowance > 0n;
 
-              console.log(`[CollateralModal] YES token approval:`, yesApproved, yesAllowance.toString());
-              console.log(`[CollateralModal] NO token approval:`, noApproved, noAllowance.toString());
-
               setApprovalStates(prev => ({
                 ...prev,
                 [selectedTokenType]: {
@@ -462,34 +423,10 @@ const CollateralModal = ({
     checkExistingApprovals();
   }, [publicClient, account, config, configLoading, selectedTokenType, action, processingStep]);
 
-  // Map MetaMask steps to our internal steps
-  const getStepFromProcessingStep = (step) => {
-    if (action === "add") {
-      const stepMapping = {
-        baseTokenApproval: { step: 1, substep: 1 },
-        mint: { step: 1, substep: 2 },
-        completed: { step: 1, substep: 3 },
-      };
-      return stepMapping[step] || { step: 1, substep: 0 };
-    } else {
-      const stepMapping = {
-        yesApproval: { step: 1, substep: 1 },
-        noApproval: { step: 1, substep: 2 },
-        merge: { step: 1, substep: 3 },
-        completed: { step: 1, substep: 4 },
-      };
-      return stepMapping[step] || { step: 1, substep: 0 };
-    }
-  };
-
   // Update approval states when processing steps change
   React.useEffect(() => {
     const currentStep = localProcessingStep || processingStep; // Use local step if available
     if (currentStep) {
-      console.log("=== CollateralModal Step Debug Info ===");
-      console.log("Processing Step:", currentStep);
-      console.log("Current Approvals:", approvalStates);
-      console.log("Current Transactions:", transactionStates);
 
       if (action === "add") {
         // Update states based on the processing step
@@ -538,7 +475,6 @@ const CollateralModal = ({
               },
             }));
             markSubstepCompleted(1, 0);
-            setCurrentSubstep({ step: 1, substep: 2 });
             break;
           case "merge":
             // When we are at merge, mark NO token as approved and mark substep 2 as completed
@@ -554,7 +490,6 @@ const CollateralModal = ({
             markSubstepCompleted(1, 0); // YES token approval
             markSubstepCompleted(1, 1); // NO token approval
             setTransactionStates((prev) => ({ ...prev, merge: false }));
-            setCurrentSubstep({ step: 1, substep: 3 });
             break;
           case "completed":
             setApprovalStates((prev) => ({
@@ -569,7 +504,6 @@ const CollateralModal = ({
             markSubstepCompleted(1, 0);
             markSubstepCompleted(1, 1);
             markSubstepCompleted(1, 2);
-            setCurrentSubstep({ step: 1, substep: 4 });
             break;
           default:
             break;
@@ -615,16 +549,6 @@ const CollateralModal = ({
 
   // Update isStepCompleted function with better debug logging
   const isStepCompleted = (stepType, step) => {
-    console.log("=== DEBUG START COLLATERAL STEP CHECK ===");
-    console.log({
-      stepType,
-      step,
-      action,
-      processingStep,
-      currentSubstep,
-      approvalStates: JSON.stringify(approvalStates, null, 2),
-      completedSubsteps: Array.from(completedSubsteps),
-    });
 
     if (!stepType || !step) return false;
 
@@ -710,19 +634,7 @@ const CollateralModal = ({
 
   // Add this helper function
   const markSubstepCompleted = (step, substep) => {
-    console.log(`Marking substep ${step}-${substep} as completed`);
     setCompletedSubsteps((prev) => new Set([...prev, `${step}-${substep}`]));
-  };
-
-  // Add debug logging helper
-  const logDebug = (data) => {
-    console.log("=== CollateralModal Debug ===", {
-      ...data,
-      currentState: {
-        approvalStates,
-        completedSubsteps: Array.from(completedSubsteps),
-      },
-    });
   };
 
   // Splits collateral into YES/NO tokens ("add") or merges them back
@@ -783,7 +695,6 @@ const CollateralModal = ({
 
       if (action === "add") {
         setLocalProcessingStep("baseTokenApproval");
-        setCurrentSubstep({ step: 1, substep: 1 });
 
         await splitCollateral({
           ...common,
@@ -800,7 +711,6 @@ const CollateralModal = ({
               markApproved('baseToken');
             } else if (step === 'split') {
               setLocalProcessingStep("mint");
-              setCurrentSubstep({ step: 1, substep: 2 });
             }
           },
         });
@@ -808,10 +718,8 @@ const CollateralModal = ({
         markSubstepCompleted(1, 1);
         setTransactionStates((prev) => ({ ...prev, mint: true }));
         setLocalProcessingStep("completed");
-        setCurrentSubstep({ step: 1, substep: 3 });
       } else if (action === "remove") {
         setLocalProcessingStep("yesApproval");
-        setCurrentSubstep({ step: 1, substep: 1 });
 
         const positions = tokenType === "currency"
           ? config?.MERGE_CONFIG?.currencyPositions
@@ -837,13 +745,11 @@ const CollateralModal = ({
               markApproved('yesToken');
             } else if (step === 'noApproval') {
               setLocalProcessingStep("noApproval");
-              setCurrentSubstep({ step: 1, substep: 2 });
             } else if (step === 'noApproved') {
               markSubstepCompleted(1, 1);
               markApproved('noToken');
             } else if (step === 'merge') {
               setLocalProcessingStep("merge");
-              setCurrentSubstep({ step: 1, substep: 3 });
             }
           },
         });
@@ -851,15 +757,7 @@ const CollateralModal = ({
         markSubstepCompleted(1, 2);
         setTransactionStates((prev) => ({ ...prev, merge: true }));
         setLocalProcessingStep("completed");
-        setCurrentSubstep({ step: 1, substep: 4 });
       }
-
-      logDebug({
-        event: "Action completed",
-        tokenType,
-        action,
-        completedSteps: Array.from(completedSubsteps),
-      });
 
     } catch (error) {
       // Not a failure: the transaction is queued in the user's Safe
@@ -1128,10 +1026,6 @@ CollateralModal.propTypes = {
     "merge",
     null,
   ]),
-  currentSubstep: PropTypes.shape({
-    step: PropTypes.number,
-    substep: PropTypes.number,
-  }),
   isProcessing: PropTypes.bool,
   action: PropTypes.oneOf(["add", "remove"]),
   error: PropTypes.string,
