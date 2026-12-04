@@ -34,8 +34,9 @@ const DOT = { passed: 'fill-pass', rejected: 'fill-fail', open: 'fill-surface st
  * @param proposals      the points: proposals to plot (already filtered)
  * @param organizations  the rows, in order; each row's band comes from all of its proposals
  * @param head           show the title, summary and source note (the home hides them)
+ * @param title          the chart's title
  */
-export default function SignalChart({ proposals, organizations, playing, head = false }) {
+export default function SignalChart({ proposals, organizations, playing, head = false, title = 'Pass price minus fail price, by organization' }) {
     const uid = useId().replace(/:/g, '');
     const router = useRouter();
     const phone = usePhone();
@@ -134,7 +135,7 @@ export default function SignalChart({ proposals, organizations, playing, head = 
     return (
         <figure className="m-0 rounded-card bg-surface px-3 pt-4 pb-3 shadow-elev-1 md:px-5 md:pt-5 md:pb-4" aria-labelledby={`${uid}-t`}>
             <figcaption id={`${uid}-t`} className={head ? 'mb-3 grid gap-1' : 'sr-only'}>
-                <span className="text-body font-medium text-fg max-md:text-ui">Pass price minus fail price, by organization</span>
+                <span className="text-body font-medium text-fg max-md:text-ui">{title}</span>
                 {head && <span className="text-caption text-fg-2">Right of zero: the token priced higher if the proposal passed.</span>}
             </figcaption>
             <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg-2">

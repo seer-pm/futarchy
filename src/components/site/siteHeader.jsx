@@ -23,7 +23,7 @@ export function useSiteHeader() {
     homeHref: "/",
     Link,
     nav: [
-      { label: "Organizations", href: "/", current: pathname === "/" },
+      { label: "Organizations", href: "/", current: pathname === "/" || pathname === "/milestones" },
       { label: "Proposals", href: "/proposals", current: pathname.startsWith("/proposals") },
     ],
     wallet: <WalletControls />,

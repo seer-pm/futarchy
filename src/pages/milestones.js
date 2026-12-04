@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Router, { useRouter } from "next/router";
-import Link from "next/link";
-import Proposals from "../components/futarchyFi/proposalsList/page/proposalsPage/ProposalsPage";
+import OrganizationPage from "../components/futarchyFi/organization/OrganizationPage";
 import dynamic from 'next/dynamic';
 
 // Import MarketPageShowcase with no SSR
@@ -30,8 +29,6 @@ export default function MilestonesPage() {
   const [hash, setHash] = useState('');
   // Store the effective company ID
   const [effectiveCompanyId, setEffectiveCompanyId] = useState(null);
-  // company_id that matches no known organization
-  const [unknownCompanyId, setUnknownCompanyId] = useState(null);
 
   useEffect(() => {
     // Wait for router to be ready
@@ -70,45 +67,22 @@ export default function MilestonesPage() {
         syncProposalIdFromHash(currentHash, { overwrite: false });
       }
 
-      // Map legacy numeric/slug company IDs to the on-chain Organization
-      // contract address used by the aggregator subgraph.
-      const LEGACY_ID_TO_ORG_ADDRESS = {
-        '9': '0x3Fd2e8E71f75eED4b5c507706c413E33e0661bBf',     // Gnosis DAO
-        '10': '0xaAB097ead5c2Db1Ca7b1E5034224A2118EDAbe36',    // Kleros DAO
-        '11': '0x2F345ce868Cc7840A89472F2503944E4ef8F797c',    // VeloraDAO
-        gnosis: '0x3Fd2e8E71f75eED4b5c507706c413E33e0661bBf',
-        kleros: '0xaAB097ead5c2Db1Ca7b1E5034224A2118EDAbe36',
-        velora: '0x2F345ce868Cc7840A89472F2503944E4ef8F797c',
-        aave: '0xb84b41518806b70FeE6dAE06982aBD9526cb59C7',
-        cow: '0xe071734B1cE5332Da778fb1FFD79456375d420D9',
+      // Legacy numeric/slug company IDs name an organization; OrganizationPage
+      // finds it by that name in the current aggregator, whose organizations
+      // have new addresses.
+      const LEGACY_ID_TO_ORG_NAME = {
+        '9': 'Gnosis DAO',
+        '10': 'Kleros DAO',
+        '11': 'VeloraDAO',
+        gnosis: 'Gnosis DAO',
+        kleros: 'Kleros DAO',
+        velora: 'VeloraDAO',
+        aave: 'Aave DAO',
+        cow: 'CoW DAO',
       };
-      const DEFAULT_COMPANY_ID = LEGACY_ID_TO_ORG_ADDRESS.gnosis;
 
-      let companyIdToUse = company_id;
-      setUnknownCompanyId(null);
-
-      if (!companyIdToUse) {
-        console.warn('No company_id provided, defaulting to Gnosis');
-        companyIdToUse = DEFAULT_COMPANY_ID;
-      } else if (
-        typeof companyIdToUse === 'string' &&
-        companyIdToUse.startsWith('0x') &&
-        companyIdToUse.length === 42
-      ) {
-        // Already an address — pass through
-        console.log('[Milestones] Using address-based ID:', companyIdToUse);
-      } else {
-        const key = String(companyIdToUse).toLowerCase();
-        const mapped = LEGACY_ID_TO_ORG_ADDRESS[key];
-        if (mapped) {
-          console.log(`[Milestones] Mapped legacy ID "${companyIdToUse}" → ${mapped}`);
-          companyIdToUse = mapped;
-        } else {
-          console.warn(`[Milestones] Unknown company_id "${companyIdToUse}"`);
-          setUnknownCompanyId(String(companyIdToUse));
-          companyIdToUse = null;
-        }
-      }
+      const requested = company_id ? String(company_id) : 'gnosis';
+      const companyIdToUse = LEGACY_ID_TO_ORG_NAME[requested.toLowerCase()] || requested;
 
       setEffectiveCompanyId(companyIdToUse);
 
@@ -146,36 +120,15 @@ export default function MilestonesPage() {
     }
   }, [router.isReady, company_id]);
 
-  if (unknownCompanyId !== null && !showMarket) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-white dark:bg-futarchyDarkGray2 text-gray-800 dark:text-white px-6">
-        <div className="text-center max-w-md">
-          <h1 className="text-3xl font-bold mb-3">Organization not found</h1>
-          <p className="text-gray-600 dark:text-futarchyGray11 mb-6">
-            There is no organization with the id &quot;{unknownCompanyId}&quot;.
-          </p>
-          <Link href="/companies" className="text-futarchyBlue9 underline">See all organizations</Link>
-        </div>
-      </div>
-    );
-  }
-
   // Show loading state initially or while router is not ready
-  if (isLoading || !router.isReady || (effectiveCompanyId === null && !showMarket)) {
+  if (isLoading || !router.isReady) {
     return (
-      <div className="flex justify-center items-center min-h-screen bg-white dark:bg-futarchyDarkGray2">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-futarchyLavender"></div>
+      <div className="flex justify-center items-center min-h-screen bg-bg">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet"></div>
       </div>
     );
   }
 
-  // For Proposals component, create a custom props object with the dynamic company ID
-  const proposalsProps = {
-    initialCompanyId: effectiveCompanyId,
-    // Add this special flag to tell our component not to modify URL
-    preserveHash: true
-  };
-
-  // Render different component based on hash
-  return showMarket ? <MarketPageShowcase /> : <Proposals {...proposalsProps} />;
-} 
+  // The hash decides between a proposal's market and its organization
+  return showMarket ? <MarketPageShowcase /> : <OrganizationPage orgRef={effectiveCompanyId} />;
+}

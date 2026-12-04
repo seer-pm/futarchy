@@ -206,6 +206,8 @@ export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUni
         return {
             id: raw.id,
             name: raw.name || 'Unknown organization',
+            description: (raw.description || '').trim(),
+            owner: raw.owner || null,
             chainId: meta.chain ? Number(meta.chain) : (own[0]?.chainId ?? 100),
             token: sample?.token || meta.ticker || null,
             currency: sample?.currency || null,
