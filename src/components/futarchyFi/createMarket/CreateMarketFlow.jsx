@@ -145,10 +145,10 @@ export default function CreateMarketFlow() {
               </p>
             </div>
             <Link
-              href="/companies"
+              href="/"
               className="inline-flex h-10 items-center justify-center rounded-md border border-futarchyGray6 px-4 text-sm font-medium text-futarchyGray12 dark:border-futarchyGray7 dark:text-white"
             >
-              Companies
+              Organizations
             </Link>
           </div>
 

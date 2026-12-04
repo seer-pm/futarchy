@@ -14,7 +14,7 @@ const SITE_ORIGIN = 'https://futarchy.seer.pm';
 const OUT_DIR = path.join(process.cwd(), 'out');
 const ADDRESSES_PATH = path.join(process.cwd(), 'src', 'config', 'marketAddresses.js');
 
-const STATIC_ROUTES = ['/', '/companies'];
+const STATIC_ROUTES = ['/'];
 
 function readMarketAddresses() {
   // marketAddresses.js is ESM-for-Next inside a CJS package, so read the

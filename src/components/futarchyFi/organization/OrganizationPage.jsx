@@ -8,6 +8,7 @@ import { useSiteHeader } from '../../site/siteHeader';
 import SignalChart from '../home/SignalChart';
 import { ForkGlyph, LoadError, SignalValue, StateBadge, formatDate, formatPrice, proposalLabel } from '../home/parts';
 import { useFutarchyHome } from '../home/useFutarchyHome';
+import { getFlmPathForOrg } from '../../../utils/flm';
 
 const sameAddress = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
@@ -51,6 +52,7 @@ export default function OrganizationPage({ orgRef }) {
         );
     } else {
         const isOwner = sameAddress(org.owner, address);
+        const flmPath = getFlmPathForOrg(org.id);
         // Some registry entries repeat the name as their description
         const lead = firstSentence(org.description);
         body = (
@@ -63,6 +65,12 @@ export default function OrganizationPage({ orgRef }) {
                             {org.token && org.currency && <span>· priced in {org.currency}</span>}
                             {org.token && <span aria-hidden>·</span>}
                             <ChainDot chainId={org.chainId} />
+                            {flmPath && (
+                                <>
+                                    <span aria-hidden>·</span>
+                                    <Link href={flmPath} className="text-fg-2 underline decoration-border underline-offset-4 hover:text-fg">Liquidity manager</Link>
+                                </>
+                            )}
                         </p>
                     </div>
                     {isOwner && <Button variant="secondary" onClick={() => setManaging(true)}>Manage organization</Button>}

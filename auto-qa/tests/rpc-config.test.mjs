@@ -125,7 +125,6 @@ test('RPC_NETWORKS — chain ids are stated explicitly (no detection round trip)
 
 const CONSUMERS = [
     'src/utils/rpcClient.js',
-    'src/utils/activeMarketLiquidity.js',
 ];
 
 for (const path of CONSUMERS) {

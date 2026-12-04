@@ -86,8 +86,8 @@ const MarketPage = () => {
 
     if (!proposalId) {
       // No market selected: the old default proposal resolved long ago, so
-      // send visitors to the company list instead.
-      router.replace('/companies');
+      // send visitors to the home instead.
+      router.replace('/');
       return;
     }
 

@@ -10,8 +10,7 @@
  * environment that runs the build — setting it at deploy time is too late.
  *
  * Every reader goes through utils/rpcClient.js (viem `fallback` over this
- * list) except activeMarketLiquidity.js, which batches raw eth_calls to the
- * primary endpoint.
+ * list).
  */
 
 export const RPC_ENDPOINTS = {

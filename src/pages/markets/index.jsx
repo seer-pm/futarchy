@@ -3,12 +3,12 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 
 // There is no market index: every market lives at /markets/<address>.
-// Send bare /markets visits to the company list (netlify.toml also 301s it).
+// Send bare /markets visits to the home (netlify.toml also 301s it).
 export default function MarketsIndexRedirect() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/companies');
+    router.replace('/');
   }, [router]);
 
   return (

@@ -73,11 +73,9 @@ test('liquidity manager helpers pin Swapr adapter calldata and manager overloads
     assert.match(pageSource, /Cannot deposit while the manager is in conditional mode/);
 });
 
-test('companies table links configured organizations to their liquidity page', async () => {
-    const hookSource = await readFile(resolve(root, 'src/hooks/useAggregatorCompanies.js'), 'utf8');
-    const rowSource = await readFile(resolve(root, 'src/components/futarchyFi/companyList/table/OrgRow.jsx'), 'utf8');
+test('the organization page links a configured organization to its liquidity page', async () => {
+    const pageSource = await readFile(resolve(root, 'src/components/futarchyFi/organization/OrganizationPage.jsx'), 'utf8');
 
-    assert.match(hookSource, /flmPath: getFlmPathForOrg\(org\.id\)/);
-    assert.match(rowSource, /href=\{flmPath\}/);
-    assert.match(rowSource, /event\.stopPropagation\(\)/);
+    assert.match(pageSource, /const flmPath = getFlmPathForOrg\(org\.id\)/);
+    assert.match(pageSource, /href=\{flmPath\}/);
 });

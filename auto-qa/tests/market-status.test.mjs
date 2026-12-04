@@ -272,9 +272,6 @@ test('every status call site derives it from resolveMarketStatus', async () => {
     const callSites = [
         'hooks/useAggregatorProposals.js',
         'hooks/useContractConfig.js',
-        'components/futarchyFi/companyList/page/EventsHighlightDataTransformer.jsx',
-        'components/futarchyFi/companyList/page/ResolvedEventsDataTransformer.jsx',
-        'components/futarchyFi/companyList/cards/highlightCards/EventHighlightCard.jsx',
         'components/futarchyFi/proposalsList/page/proposalsPage/ProposalsPage.jsx',
         'components/futarchyFi/marketPage/showcase/useProposalStatus.js',
         'components/chart/SubgraphChart.jsx',
@@ -306,10 +303,6 @@ test('the chart, the cards and the milestone badge print the resolver\'s wording
     const tradePanel = await read('components/futarchyFi/marketPage/ShowcaseSwapComponent.jsx');
     assert.match(tradePanel, /resolveMarketStatus\(config\?\.marketInfo\)\.labelWithOutcome/);
     assert.doesNotMatch(tradePanel, /Market Closed/);
-
-    const closedCard = await read('components/futarchyFi/companyList/cards/highlightCards/HighlightCards.jsx');
-    assert.match(closedCard, /marketStatus\.outcomeLabel \|\| marketStatus\.shortLabel/);
-    assert.doesNotMatch(closedCard, /'Closed'|'Resolved'/);
 
     const milestoneCard = await read('components/futarchyFi/proposalsList/cards/ProposalsCard.jsx');
     assert.match(milestoneCard, /\{marketStatus\?\.labelWithOutcome \|\| statusText\}/);
