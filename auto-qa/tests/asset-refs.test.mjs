@@ -84,9 +84,10 @@ const BROKEN_REFS = [...ALL_REFS.keys()].filter(r => !assetExists(r));
 const NEW_BROKEN = BROKEN_REFS.filter(r => !BASELINE_BROKEN_REFS.has(r));
 const FIXED_FROM_BASELINE = [...BASELINE_BROKEN_REFS].filter(r => assetExists(r));
 
-test('asset-refs — extractor finds at least 30 asset refs in production code', () => {
-    // Sanity check: if this number drops to 0 the regex is broken.
-    assert.ok(ALL_REFS.size >= 30,
+test('asset-refs — extractor finds at least 25 asset refs in production code', () => {
+    // Sanity check: if this number drops to 0 the regex is broken. The
+    // redesign replaces image logos with the kit's components, so it drifts down.
+    assert.ok(ALL_REFS.size >= 25,
         `extractor found only ${ALL_REFS.size} refs — regex / walker likely broken`);
 });
 

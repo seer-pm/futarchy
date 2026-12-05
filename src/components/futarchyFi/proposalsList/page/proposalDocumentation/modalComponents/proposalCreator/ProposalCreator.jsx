@@ -213,7 +213,7 @@ const ProposalCreator = ({ onCompletionChange, initialData, stepId }) => {
         }
     };
     
-    const inputStyle = "mt-1 block w-full px-3 py-2 bg-white dark:bg-futarchyGray2 border border-futarchyGray6 dark:border-futarchyGray5 rounded-md shadow-sm focus:outline-none focus:ring-futarchyViolet11 dark:focus:ring-futarchyViolet9 focus:border-futarchyViolet11 dark:focus:border-futarchyViolet9 sm:text-sm text-futarchyGray12 dark:text-futarchyGray12";
+    const inputStyle = "mt-1 block w-full px-3 py-2 bg-white dark:bg-futarchyGray2 border border-futarchyGray6 dark:border-futarchyGray5 rounded-md shadow-xs focus:outline-hidden focus:ring-futarchyViolet11 dark:focus:ring-futarchyViolet9 focus:border-futarchyViolet11 dark:focus:border-futarchyViolet9 sm:text-sm text-futarchyGray12 dark:text-futarchyGray12";
     const labelStyle = "block text-sm font-medium text-futarchyGray11 dark:text-futarchyGray11";
 
     return (
@@ -225,7 +225,7 @@ const ProposalCreator = ({ onCompletionChange, initialData, stepId }) => {
                     <p className="text-sm text-futarchyGray10 dark:text-futarchyGray112 mb-2">Connect your wallet to create a proposal.</p>
                     <button
                         onClick={handleConnect}
-                        className="px-6 py-2 text-sm font-medium rounded-md text-white bg-futarchyViolet11 hover:bg-futarchyViolet11/80 dark:bg-futarchyViolet9 dark:hover:bg-futarchyViolet9/80 focus:outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                        className="px-6 py-2 text-sm font-medium rounded-md text-white bg-futarchyViolet11 hover:bg-futarchyViolet11/80 dark:bg-futarchyViolet9 dark:hover:bg-futarchyViolet9/80 focus:outline-hidden focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                         Connect Wallet
                     </button>
@@ -269,7 +269,7 @@ const ProposalCreator = ({ onCompletionChange, initialData, stepId }) => {
                         <button
                             type="submit"
                             disabled={transactionStatus === 'pending' || !account}
-                            className="w-full px-6 py-2.5 text-sm font-medium rounded-md text-white bg-futarchyViolet11 hover:bg-futarchyViolet11/80 dark:bg-futarchyViolet9 dark:hover:bg-futarchyViolet9/80 focus:outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            className="w-full px-6 py-2.5 text-sm font-medium rounded-md text-white bg-futarchyViolet11 hover:bg-futarchyViolet11/80 dark:bg-futarchyViolet9 dark:hover:bg-futarchyViolet9/80 focus:outline-hidden focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                         >
                             {transactionStatus === 'pending' ? 'Creating Proposal...' : 'Create Proposal'}
                         </button>

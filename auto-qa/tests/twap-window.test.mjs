@@ -8,32 +8,19 @@
  * window, dragging the TWAP toward the last trade and showing a wrong
  * value to users.
  *
- * After PR #54 (MarketPageShowcase.jsx:632-636), the window is:
+ * After PR #54 the window is (src/utils/onChainTwap.js twapPhase):
  *   active proposal:  [twapStart..now]              → secondsAgoEnd = 0
  *   ended proposal:   [twapStart..twapEnd]          → secondsAgoEnd = now - twapEnd
- *
- * Spec mirrors the production calculation. If those lines change, this
- * test may need a synchronized update — that's the contract.
  */
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { twapPhase } from '../../src/utils/onChainTwap.js';
 
-/**
- * Mirror of the production logic at MarketPageShowcase.jsx:632-636.
- * Returns the TWAP window bounds in the same shape the production
- * code computes: { secondsAgoStart, secondsAgoEnd } relative to `now`.
- *
- * @param {number} now              current unix timestamp
- * @param {number} twapStart        twap start unix timestamp
- * @param {number} twapDuration     twap duration in seconds
- * @param {boolean} hasEnded        whether the proposal has ended
- * @returns {{secondsAgoStart: number, secondsAgoEnd: number}}
- */
-function twapWindow(now, twapStart, twapDuration, hasEnded) {
-    const twapEnd = twapStart + twapDuration;
-    const secondsAgoStart = Math.max(1, now - twapStart);
-    const secondsAgoEnd = hasEnded ? Math.max(0, now - twapEnd) : 0;
+// The seconds-ago range the proposal page reads; twapPhase decides from
+// `now` whether the window has ended, so hasEnded only documents intent.
+function twapWindow(now, twapStart, twapDuration, _hasEnded) {
+    const { secondsAgoStart, secondsAgoEnd } = twapPhase(now, twapStart, twapDuration);
     return { secondsAgoStart, secondsAgoEnd };
 }
 

@@ -333,5 +333,5 @@ test('modal — on-chain swap reverts get the slippage hint', () => {
 
 test('modal — Ethereum transactions link to Etherscan and show the hash', () => {
     assert.match(MODAL, /url: 'https:\/\/etherscan\.io\/tx\/'/);
-    assert.match(MODAL, /\(config\?\.chainId \|\| chain\?\.id\) === 1 && uiExplorerUrl === DEFAULT_EXPLORER_CONFIG\.url/);
+    assert.match(MODAL, /\(config\?\.chainId \|\| chain\?\.id\) === 1 \? MAINNET_EXPLORER_CONFIG : DEFAULT_EXPLORER_CONFIG/);
 });

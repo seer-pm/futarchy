@@ -52,7 +52,7 @@ const OpenPositionsTable = ({ selectedRow, setSelectedRow, onActionClick, data, 
                   {row.status === 'failed' && (
                     <button
                       onClick={() => onRetry('position', row)}
-                      className="px-2 py-1 text-xs rounded bg-futarchyPurple text-white"
+                      className="px-2 py-1 text-xs rounded-sm bg-futarchyPurple text-white"
                     >
                       Retry
                     </button>
@@ -60,14 +60,14 @@ const OpenPositionsTable = ({ selectedRow, setSelectedRow, onActionClick, data, 
                   <div className="flex gap-2">
                     <button
                       onClick={() => onActionClick('limit', row)}
-                      className="px-3 py-1 text-xs rounded bg-black text-white hover:bg-gray-800"
+                      className="px-3 py-1 text-xs rounded-sm bg-black text-white hover:bg-gray-800"
                       disabled={row.status === 'pending'}
                     >
                       Limit
                     </button>
                     <button
                       onClick={() => onActionClick('market', row)}
-                      className="px-3 py-1 text-xs rounded bg-black text-white hover:bg-gray-800"
+                      className="px-3 py-1 text-xs rounded-sm bg-black text-white hover:bg-gray-800"
                       disabled={row.status === 'pending'}
                     >
                       Market
@@ -111,13 +111,13 @@ const OpenPositionsTable = ({ selectedRow, setSelectedRow, onActionClick, data, 
                 <div className="flex gap-2 pt-2">
                   <button
                     onClick={() => onActionClick('limit', row)}
-                    className="flex-1 px-3 py-2 text-xs rounded bg-black text-white"
+                    className="flex-1 px-3 py-2 text-xs rounded-sm bg-black text-white"
                   >
                     Limit
                   </button>
                   <button
                     onClick={() => onActionClick('market', row)}
-                    className="flex-1 px-3 py-2 text-xs rounded bg-black text-white"
+                    className="flex-1 px-3 py-2 text-xs rounded-sm bg-black text-white"
                   >
                     Market
                   </button>
@@ -161,7 +161,7 @@ const OpenPositionsTable = ({ selectedRow, setSelectedRow, onActionClick, data, 
                     {row.status === 'failed' ? (
                       <button
                         onClick={() => onRetry('position', row)}
-                        className="px-2 py-1 text-xs rounded bg-futarchyPurple text-white"
+                        className="px-2 py-1 text-xs rounded-sm bg-futarchyPurple text-white"
                       >
                         Retry
                       </button>
@@ -169,13 +169,13 @@ const OpenPositionsTable = ({ selectedRow, setSelectedRow, onActionClick, data, 
                       <>
                         <button
                           onClick={() => onActionClick('limit', row)}
-                          className="px-3 py-1 text-xs rounded bg-black text-white hover:bg-gray-800"
+                          className="px-3 py-1 text-xs rounded-sm bg-black text-white hover:bg-gray-800"
                         >
                           Limit
                         </button>
                         <button
                           onClick={() => onActionClick('market', row)}
-                          className="px-3 py-1 text-xs rounded bg-black text-white hover:bg-gray-800"
+                          className="px-3 py-1 text-xs rounded-sm bg-black text-white hover:bg-gray-800"
                         >
                           Market
                         </button>

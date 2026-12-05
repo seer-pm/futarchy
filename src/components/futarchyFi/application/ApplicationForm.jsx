@@ -307,7 +307,7 @@ const ApplicationForm = () => {
       case 'textarea':
         return (
           <textarea
-            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-none transition-colors`}
+            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-hidden transition-colors`}
             rows="4"
             value={formData[field.id] || ''}
             onChange={(e) => handleInputChange(field.id, e.target.value)}
@@ -317,7 +317,7 @@ const ApplicationForm = () => {
       case 'select':
         return (
           <select
-            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-none transition-colors`}
+            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-hidden transition-colors`}
             value={formData[field.id] || ''}
             onChange={(e) => handleInputChange(field.id, e.target.value)}
           >
@@ -373,7 +373,7 @@ const ApplicationForm = () => {
         return (
           <input
             type={field.type}
-            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-none transition-colors`}
+            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-hidden transition-colors`}
             value={formData[field.id] || ''}
             onChange={(e) => handleInputChange(field.id, e.target.value)}
             placeholder={field.placeholder}
@@ -383,7 +383,7 @@ const ApplicationForm = () => {
         return (
           <input
             type="date"
-            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-none transition-colors`}
+            className={`w-full bg-white border ${errors[field.id] ? "border-red-500" : "border-gray-200"} px-4 py-3 text-black placeholder:text-aave-gray/50 focus:border-aave-purple focus:outline-hidden transition-colors`}
             value={formData[field.id] || ''}
             onChange={(e) => handleInputChange(field.id, e.target.value)}
           />
@@ -435,11 +435,11 @@ const ApplicationForm = () => {
                     </span>
                   </div>
                 </div>
-                <div className="overflow-hidden h-2 mb-4 text-xs flex rounded bg-gray-800">
+                <div className="overflow-hidden h-2 mb-4 text-xs flex rounded-sm bg-gray-800">
                   <motion.div
                     initial={{ width: `${(currentStep / steps.length) * 100}%` }}
                     animate={{ width: `${((currentStep + 1) / steps.length) * 100}%` }}
-                    className="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-gradient-to-r from-blue-500 to-purple-500"
+                    className="shadow-none flex flex-col text-center whitespace-nowrap text-white justify-center bg-linear-to-r from-blue-500 to-purple-500"
                   />
                 </div>
               </div>

@@ -196,7 +196,7 @@ export const TradeHistory = ({ data = tradeHistoryData }) => {
         >
           <div className="flex h-full flex-row items-center space-x-4 px-4 py-1">
             {data.rows.map((row, index) => (
-              <div key={index} className="w-full flex-shrink-0 snap-center h-full">
+              <div key={index} className="w-full shrink-0 snap-center h-full">
                 <MobileTradeCard trade={row} />
               </div>
             ))}

@@ -188,11 +188,11 @@ const MarketStatsDebugToast = ({ prices, positions, newYesPrice, newNoPrice, con
             animate={{ x: 0, opacity: 1 }}
             className="fixed right-4 bottom-4 z-50 max-w-lg"
         >
-            <div className={`bg-gradient-to-br from-slate-900/95 to-slate-800/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-700/50
-                ${isExpanded ? 'w-[28rem]' : 'w-56'} transition-all duration-300 ease-in-out`}
+            <div className={`bg-linear-to-br from-slate-900/95 to-slate-800/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-700/50
+                ${isExpanded ? 'w-md' : 'w-56'} transition-all duration-300 ease-in-out`}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between p-3 bg-gradient-to-r from-indigo-600/20 to-purple-600/20 rounded-t-xl border-b border-slate-700/30">
+                <div className="flex items-center justify-between p-3 bg-linear-to-r from-indigo-600/20 to-purple-600/20 rounded-t-xl border-b border-slate-700/30">
                     <button 
                         className="text-sm font-semibold text-slate-100 cursor-pointer flex-1 text-left hover:text-indigo-300 transition-colors flex items-center gap-2"
                         onClick={() => setIsExpanded(!isExpanded)}
@@ -212,7 +212,7 @@ const MarketStatsDebugToast = ({ prices, positions, newYesPrice, newNoPrice, con
                                 e.stopPropagation();
                                 handleExportToClipboard();
                             }}
-                            className="px-3 py-1.5 text-xs bg-gradient-to-r from-indigo-500 to-purple-500 text-white rounded-lg hover:from-indigo-600 hover:to-purple-600 transition-all duration-200 flex items-center gap-1.5 shadow-lg hover:shadow-xl transform hover:scale-105"
+                            className="px-3 py-1.5 text-xs bg-linear-to-r from-indigo-500 to-purple-500 text-white rounded-lg hover:from-indigo-600 hover:to-purple-600 transition-all duration-200 flex items-center gap-1.5 shadow-lg hover:shadow-xl transform hover:scale-105"
                             title="Export pool data to clipboard as JSON"
                         >
                             <span>📋</span>
@@ -240,10 +240,10 @@ const MarketStatsDebugToast = ({ prices, positions, newYesPrice, newNoPrice, con
                                 {Object.entries(sections).map(([sectionName, sectionData]) => (
                                     <div key={sectionName} className="group">
                                         <div className="flex items-center gap-2 mb-3">
-                                            <div className="text-sm font-bold text-slate-200 bg-gradient-to-r from-indigo-500/20 to-purple-500/20 px-3 py-1.5 rounded-lg border border-slate-600/30">
+                                            <div className="text-sm font-bold text-slate-200 bg-linear-to-r from-indigo-500/20 to-purple-500/20 px-3 py-1.5 rounded-lg border border-slate-600/30">
                                                 {sectionName}
                                             </div>
-                                            <div className="flex-1 h-px bg-gradient-to-r from-slate-600/50 to-transparent"></div>
+                                            <div className="flex-1 h-px bg-linear-to-r from-slate-600/50 to-transparent"></div>
                                         </div>
                                         <div className="grid grid-cols-1 gap-2">
                                             {Object.entries(sectionData).map(([key, value]) => {
@@ -253,7 +253,7 @@ const MarketStatsDebugToast = ({ prices, positions, newYesPrice, newNoPrice, con
                                                 
                                                 return (
                                                     <div key={key} className="flex items-center justify-between p-2 rounded-lg bg-slate-800/40 hover:bg-slate-700/40 transition-colors duration-200 group">
-                                                        <span className="text-xs font-medium text-slate-300 flex-shrink-0 min-w-0 mr-3">
+                                                        <span className="text-xs font-medium text-slate-300 shrink-0 min-w-0 mr-3">
                                                             {key}:
                                                         </span>
                                                         <span 

@@ -25,14 +25,14 @@ const OpenOrdersTable = ({ data, renderStatusIcon, onRetry, ...props }) => {
                     {row.status === 'failed' && (
                       <button
                         onClick={() => onRetry('order', row)}
-                        className="px-2 py-1 text-xs rounded bg-futarchyPurple text-white"
+                        className="px-2 py-1 text-xs rounded-sm bg-futarchyPurple text-white"
                       >
                         Retry
                       </button>
                     )}
                     <button
                       onClick={() => props.onActionClick('cancel', row)}
-                      className="px-3 py-1 text-xs rounded bg-black text-white"
+                      className="px-3 py-1 text-xs rounded-sm bg-black text-white"
                       disabled={row.status === 'pending'}
                     >
                       Cancel
@@ -129,14 +129,14 @@ const OpenOrdersTable = ({ data, renderStatusIcon, onRetry, ...props }) => {
                       {row.status === 'failed' && (
                         <button
                           onClick={() => onRetry('order', row)}
-                          className="px-2 py-1 text-xs rounded bg-futarchyPurple text-white"
+                          className="px-2 py-1 text-xs rounded-sm bg-futarchyPurple text-white"
                         >
                           Retry
                         </button>
                       )}
                       <button
                         onClick={() => props.onActionClick('cancel', row)}
-                        className="px-3 py-1 text-xs rounded bg-black text-white"
+                        className="px-3 py-1 text-xs rounded-sm bg-black text-white"
                         disabled={row.status === 'pending'}
                       >
                         Cancel

@@ -273,7 +273,7 @@ const TripleChart = ({
         >
           Prices in {selectedCurrency}
         </div>
-        <div ref={chartContainerRef} className="w-full h-full flex-grow" />
+        <div ref={chartContainerRef} className="w-full h-full grow" />
         {!hasData && (
              <div className={`absolute inset-0 flex items-center justify-center h-full ${isDarkMode ? 'bg-[#191919]' : 'bg-[#F0F0F0]'}`}>
                 <div className={`${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>

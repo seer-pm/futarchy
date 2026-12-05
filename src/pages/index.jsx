@@ -1,7 +1,7 @@
-import Companies from "../components/futarchyFi/companyList/page/CompaniesPage";
+import HomePage from "../components/futarchyFi/home/HomePage";
 
 export default function Home() {
-  return <Companies />;
+  return <HomePage />;
 }
 
 export async function getStaticProps() {

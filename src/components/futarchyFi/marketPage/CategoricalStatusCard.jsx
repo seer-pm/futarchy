@@ -17,7 +17,7 @@ const CategoricalStatusCard = ({ categorical, title = 'Outcomes' }) => {
         {familyError ? (
           <>
             <p className="text-sm font-semibold text-futarchyCrimson9">Could not load the market&apos;s answers</p>
-            <p className="max-w-md break-words text-xs text-futarchyGray11 dark:text-white/70">{familyError}</p>
+            <p className="max-w-md wrap-break-word text-xs text-futarchyGray11 dark:text-white/70">{familyError}</p>
             <p className="text-xs text-futarchyGray11 dark:text-white/70">Trying again every few seconds.</p>
             <button
               onClick={retryFamily}

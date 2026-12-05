@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
 import { ProposalsCard, MobileProposalsCard } from "../../cards/ProposalsCard";
 import Image from "next/image";
 import RootLayout from "../../../../layout/RootLayout";
@@ -358,7 +357,7 @@ const ProposalsPage = ({
   const heroContent = useMemo(() => {
     if (isLoadingCompany) {
       return (
-        <div className="relative bg-gradient-to-r from-futarchyDarkGray2 via-futarchyDarkGray2 to-futarchyDarkGray2/90 pt-20 font-oxanium">
+        <div className="relative bg-linear-to-r from-futarchyDarkGray2 via-futarchyDarkGray2 to-futarchyDarkGray2/90 pt-16 font-oxanium">
           <div className="flex justify-center items-center min-h-[400px]">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-futarchyLavender"></div>
           </div>
@@ -432,15 +431,6 @@ const ProposalsPage = ({
       footerConfig="main"
     >
       <PageLayout hero={heroContent} contentClassName="pt-10 z-10 select-none">
-        {/* Test div for new market page */}
-        {/*   <div className="my-4 p-4 border border-dashed border-futarchyGray8 dark:border-futarchyDarkGray8 rounded-md">
-          <p className="text-sm text-futarchyGray11 dark:text-futarchyGray112 mb-2">
-            Test Area: Link to new Market Page
-          </p>
-          <Link href="/markets/new" className="text-futarchyBlue11 hover:underline">
-            Go to new Market Page
-          </Link>
-        </div>*/}
         {/* Filter Controls */}
         <div className="flex flex-col md:flex-row gap-4 justify-center md:justify-between items-center">
           <div className="hidden w-full md:w-auto flex flex-col md:flex-row gap-4">

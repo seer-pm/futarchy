@@ -568,7 +568,7 @@ const SubgraphChart = ({
                     <div className="flex-1 flex flex-col items-center justify-center text-center border-r-2 border-futarchyGray62 dark:border-futarchyGray112/40 first:rounded-tl-3xl px-1">
                         <span className="text-[9px] md:text-xs text-futarchyGray11 dark:text-white/70 font-medium flex items-center gap-1">
                             Trading Pair
-                            {SHOW_DATA_DEBUG && <span className="text-[8px] bg-futarchyViolet9/20 dark:bg-futarchyViolet7/20 text-futarchyViolet9 dark:text-futarchyViolet7 px-1 rounded">SUBGRAPH</span>}
+                            {SHOW_DATA_DEBUG && <span className="text-[8px] bg-futarchyViolet9/20 dark:bg-futarchyViolet7/20 text-futarchyViolet9 dark:text-futarchyViolet7 px-1 rounded-sm">SUBGRAPH</span>}
                         </span>
                         <span className="text-[9px] md:text-sm font-bold text-futarchyGray12 dark:text-white">{tradingPair}</span>
                     </div>
@@ -586,7 +586,7 @@ const SubgraphChart = ({
                     <ParameterCard
                         label="No Price"
                         value={noPrice === null ? pendingValue() : `${formatWith(noPrice, 'price', precisionConfig)} ${currency}`}
-                        valueClassName="!text-yellow-500 dark:!text-yellow-400"
+                        valueClassName="text-yellow-500! dark:text-yellow-400!"
                         onClick={() => toggleLine('no')}
                         isDisabled={!lineVisibility.no}
                     />
@@ -654,7 +654,7 @@ const SubgraphChart = ({
             </div>
 
             {/* Chart Area - Same styling as TripleChart container */}
-            <div className="bg-futarchyGray3 dark:bg-futarchyDarkGray3 flex-grow overflow-hidden" style={{ height: `${height}px` }}>
+            <div className="bg-futarchyGray3 dark:bg-futarchyDarkGray3 grow overflow-hidden" style={{ height: `${height}px` }}>
                 <div className="w-full h-full flex flex-col relative">
                     {/* Loading overlay */}
                     {loading && (

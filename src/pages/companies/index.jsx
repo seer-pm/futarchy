@@ -1,12 +1,24 @@
-import Companies from "../../components/futarchyFi/companyList/page/CompaniesPage";
+import { useEffect } from 'react';
+import Head from 'next/head';
+import { useRouter } from 'next/router';
+import { PageLoading } from '../../components/site/PageStates';
 
-export default function CompaniesPage() {
-  return <Companies />;
-}
+// The organizations list moved to the home; keep old /companies links working
+// (netlify.toml also 301s it).
+export default function CompaniesRedirect() {
+  const router = useRouter();
 
-// Add static generation
-export async function getStaticProps() {
-  return {
-    props: {}, // will be passed to the page component as props
-  };
+  useEffect(() => {
+    router.replace('/');
+  }, [router]);
+
+  return (
+    <>
+      <Head>
+        <title>Organizations | Futarchy</title>
+        <meta name="robots" content="noindex" />
+      </Head>
+      <PageLoading />
+    </>
+  );
 }

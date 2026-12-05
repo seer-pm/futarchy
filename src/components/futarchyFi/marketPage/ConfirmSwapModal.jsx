@@ -1,18 +1,16 @@
 import React, { memo, useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import ReactDOM from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ethers } from 'ethers';
 // Replace useMetaMask with wagmi hooks
 import { useAccount, useWalletClient, usePublicClient } from 'wagmi';
-import { ConnectButton } from '@rainbow-me/rainbowkit';
+import { useConnectModal } from '@rainbow-me/rainbowkit';
+import { Button, DetailList, Icon, Notice, Sheet, cn } from '@seer-pm/ui-kit';
+import TxSteps from './TxSteps';
 import {
-    PRECISION_CONFIG as DEFAULT_PRECISION_CONFIG,
     DEFAULT_BASE_TOKENS_CONFIG,
     FUTARCHY_ROUTER_ADDRESS as DEFAULT_FUTARCHY_ROUTER_ADDRESS,
 } from './constants/contracts';
 import { useContractConfig } from '../../../hooks/useContractConfig';
 import { useRequiredChain } from '../../../hooks/useChainValidation';
-import DebugToast from './DebugToast';
 import { formatBalance } from '../../../utils/formatters';
 import { Decimal } from 'decimal.js';
 import { formatTokenAmount } from '../../../utils/precisionFormatter';
@@ -27,7 +25,6 @@ import { splitCalls, splitCollateral } from '../../../utils/collateralActions';
 import { sendBatch, shouldBatch } from '../../../utils/batchCalls';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
 
-
 // The one step of a trade sent as an atomic batch (utils/batchCalls.js)
 const getBatchStepsData = (summary) => ({
     1: {
@@ -35,24 +32,6 @@ const getBatchStepsData = (summary) => ({
         substeps: [{ id: 1, text: summary, completed: false }]
     }
 });
-
-// Mock steps data with substeps
-export const STEPS_DATA = {
-    1: {
-        title: 'Adding Collateral',
-        substeps: [
-            { id: 1, text: 'Approving base token for Futarchy Router', completed: false },
-            { id: 2, text: 'Split wrapping position', completed: false }
-        ]
-    },
-    2: {
-        title: 'Processing Transaction',
-        substeps: [
-            { id: 1, text: 'Approving token for swap', completed: false },
-            { id: 2, text: 'Executing transaction', completed: false }
-        ]
-    }
-};
 
 // Updated function to get steps data based on transaction type AND method
 const getStepsData = () => ({
@@ -71,221 +50,6 @@ const getStepsData = () => ({
         ]
     }
 });
-
-const LoadingSpinner = ({ className = "" }) => (
-    <svg className={`animate-spin h-4 w-4 ${className}`} viewBox="0 0 24 24">
-        <circle
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            strokeWidth="4"
-            fill="none"
-            opacity="0.15"
-        />
-        <path
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="4"
-            strokeLinecap="round"
-            d="M4 12a8 8 0 018-8"
-        />
-    </svg>
-);
-
-const CheckMark = () => (
-    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-        <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M5 13l4 4L19 7"
-        />
-    </svg>
-);
-
-const StepWithSubsteps = ({
-    step,
-    title,
-    substeps,
-    expanded,
-    onToggle,
-    isSimulating,
-    currentSubstep,
-    processingStep,
-    transactionData,
-    prices,
-    completedSubsteps
-}) => {
-    const isStepActive = isSimulating && currentSubstep.step === parseInt(step);
-    const isStepCompleted = processingStep === 'completed';
-    const isStepWaiting = currentSubstep.step < parseInt(step);
-
-    // Determine if any substep for THIS main step is currently processing
-    const isAnySubstepCurrentlyProcessing = useMemo(() => {
-        if (!isStepActive) return false;
-        return substeps.some(sub => parseInt(currentSubstep.substep) === parseInt(sub.id));
-    }, [isStepActive, substeps, currentSubstep.substep]);
-
-    // Add debug logging
-    console.log(`Step ${step} Status:`, {
-        isStepActive,
-        isStepCompleted,
-        isStepWaiting,
-        currentSubstep
-    });
-
-    const getStepIconContainerClasses = () => {
-        const baseColors = getStepColors();
-        if (isStepActive && isAnySubstepCurrentlyProcessing) {
-            // If spinner is active for the main step, remove background for transparency
-            return baseColors.split(' ').filter(cls => !cls.startsWith('bg-')).join(' ');
-        }
-        return baseColors;
-    };
-
-    const getStepColors = () => {
-        if (isStepCompleted) {
-            return transactionData.action === 'Buy'
-                ? 'text-futarchyBlue11 bg-futarchyBlue3'
-                : 'text-futarchyCrimson11 bg-futarchyCrimson3';
-        }
-        if (isStepActive) {
-            return transactionData.action === 'Buy'
-                ? 'text-futarchyBlue11 bg-futarchyBlue3'
-                : 'text-futarchyCrimson11 bg-futarchyCrimson3';
-        }
-        return 'text-futarchyGray8 bg-futarchyGray4';
-    };
-
-    const getSubstepColor = (isCompleted, isActive) => {
-        if (isCompleted) {
-            return transactionData.action === 'Buy'
-                ? 'text-futarchyBlue11'
-                : 'text-futarchyCrimson11';
-        }
-        if (isActive) {
-            return transactionData.action === 'Buy'
-                ? 'text-futarchyBlue11'
-                : 'text-futarchyCrimson11';
-        }
-        return 'text-futarchyGray8';
-    };
-
-    // Add debug logging
-    console.log(`StepWithSubsteps ${step} rendered:`, {
-        isStepActive,
-        isStepCompleted,
-        isStepWaiting,
-        currentSubstep,
-        processingStep,
-        isSimulating
-    });
-
-    return (
-        <motion.div
-            initial={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0, marginBottom: 0 }}
-            transition={{ duration: 0.3 }}
-            className="mx-4 overflow-hidden"
-        >
-            <div className="flex items-center gap-3 mb-2">
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${getStepIconContainerClasses()}`}>
-                    {isStepCompleted ? (
-                        <CheckMark />
-                    ) : isStepActive && isAnySubstepCurrentlyProcessing ? (
-                        <LoadingSpinner className="h-6 w-6" />
-                    ) : (
-                        <span className="text-sm font-medium">{step}</span>
-                    )}
-                </div>
-                <span className={`flex-1 ${isStepCompleted
-                    ? 'text-futarchyGray12 dark:text-futarchyGray112    '
-                    : isStepActive
-                        ? 'text-futarchyGray12 dark:text-futarchyGray112'
-                        : 'text-futarchyGray11 dark:text-futarchyGray112'
-                    }`}>
-                    {title}
-                </span>
-                <button
-                    onClick={onToggle}
-                    className="text-futarchyBlue11 hover:text-futarchyBlue9 text-sm"
-                >
-                    {expanded ? 'Hide details' : 'Show details'}
-                </button>
-            </div>
-
-            <AnimatePresence>
-                {expanded && (
-                    <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="ml-9 space-y-2 overflow-hidden"
-                    >
-                        {substeps.map((substep, index) => {
-                            // Fix how we determine if a substep is active
-                            const explicitlyActive = isStepActive && parseInt(currentSubstep.substep) === parseInt(substep.id);
-                            // Force active state for debugging if needed
-                            const isSubstepActive = explicitlyActive ||
-                                (isStepActive &&
-                                    parseInt(currentSubstep.substep) === parseInt(substep.id));
-
-                            const isSubstepCompleted =
-                                isStepCompleted ||
-                                completedSubsteps[step]?.substeps[substep.id] ||
-                                currentSubstep.step > parseInt(step);
-                            const isSubstepWaiting =
-                                isStepWaiting ||
-                                (isStepActive && currentSubstep.substep < substep.id);
-
-                            // Add debug logging for each substep
-                            console.log(`Step ${step} Substep ${substep.id} Status:`, {
-                                isSubstepActive,
-                                isSubstepCompleted,
-                                currentSubstep,
-                                substepId: substep.id,
-                                active: isStepActive && currentSubstep.substep === substep.id
-                            });
-
-                            return (
-                                <div key={substep.id} className="flex items-center gap-2">
-                                    <div className={`w-4 h-4 rounded-full flex items-center justify-center ${getSubstepColor(isSubstepCompleted, isSubstepActive)
-                                        }`}>
-                                        {isSubstepCompleted ? (
-                                            <CheckMark />
-                                        ) : isSubstepActive ? (
-                                            <>
-                                                {console.log(`Rendering SPINNER for step ${step} substep ${substep.id}`, {
-                                                    isSubstepActive,
-                                                    explicitlyActive,
-                                                    isStepActive,
-                                                    currentSubstep
-                                                })}
-                                                <LoadingSpinner />
-                                            </>
-                                        ) : (
-                                            <div className="w-2 h-2 rounded-full bg-current" />
-                                        )}
-                                    </div>
-                                    <span className={`text-sm ${isSubstepCompleted
-                                        ? 'text-futarchyGray12 dark:text-futarchyGray112    '
-                                        : isSubstepActive
-                                            ? 'text-futarchyGray12 dark:text-futarchyGray112'
-                                            : 'text-futarchyGray11 dark:text-futarchyGray112'
-                                        }`}>
-                                        {substep.text}
-                                    </span>
-                                </div>
-                            );
-                        })}
-                    </motion.div>
-                )}
-            </AnimatePresence>
-        </motion.div>
-    );
-};
 
 // ---> Define Default Explorer Config (used for initial state) <----
 const DEFAULT_EXPLORER_CONFIG = {
@@ -306,53 +70,13 @@ const ConfirmSwapModal = memo(({
     onTransactionComplete,
     proposalId: proposalIdFromProps, // <-- Add new prop
     onSafeTransaction, // Add prop
-    debugMode = false,
     checkSellCollateral = false,
-    useSushiV3 = true,  // Default to using SushiSwap V3
-    hideToggleSushiSwap = true, // New flag to hide SushiSwap toggle
     useBlockExplorer = false // Flag to force waiting for transaction confirmation
 }) => {
 
     // Get subgraph refresh triggers for post-swap updates
     const { refreshAll } = useSubgraphRefresh();
 
-    // Detailed prop logging at component mount
-    console.log('=== ConfirmSwapModal Raw Props ===', {
-        fullTransactionData: transactionData,
-        rawAmount: transactionData?.amount,
-        amountParts: transactionData?.amount?.split(' '),
-        rawAmountValue: transactionData?.amount?.split(' ')[0],
-        token: transactionData?.amount?.split(' ')[1],
-        stringLength: transactionData?.amount?.split(' ')[0]?.length,
-        action: transactionData?.action,
-        outcome: transactionData?.outcome
-    });
-
-    // Log any potential type coercion or formatting
-    useEffect(() => {
-        if (transactionData?.amount) {
-            const rawAmount = transactionData.amount.split(' ')[0];
-            console.log('=== Amount Processing Debug ===', {
-                originalAmount: transactionData.amount,
-                rawAmount,
-                numberValue: Number(rawAmount),
-                parseFloatValue: parseFloat(rawAmount),
-                toStringResult: rawAmount.toString(),
-                toFixedResult: parseFloat(rawAmount).toFixed(18)
-            });
-        }
-    }, [transactionData]);
-
-    console.log('=== ConfirmSwapModal Props Debug ===', {
-        transactionData,
-        existingBalance,
-        additionalCollateralNeeded,
-        checkSellCollateral,
-        useSushiV3
-    });
-
-
-    const [expandedSteps, setExpandedSteps] = useState({});
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState(null);
     const [processingStep, setProcessingStep] = useState(null);
@@ -362,15 +86,10 @@ const ConfirmSwapModal = memo(({
         1: { completed: false, substeps: {} },
         2: { completed: false, substeps: {} }
     });
-    const [debugData, setDebugData] = useState(null);
     const [transactionResultHash, setTransactionResultHash] = useState(null);
     const [orderStatus, setOrderStatus] = useState(null);
     // What the batched transaction does, while one is being sent
     const [batchSummary, setBatchSummary] = useState(null);
-
-
-    // ---> ADD State for final executed amount <---
-    const [finalExecutedAmount, setFinalExecutedAmount] = useState(null);
 
     // Slippage configuration state
     const [slippageTolerance, setSlippageTolerance] = useState(3.0); // Default 3% (better for low liquidity pools)
@@ -399,38 +118,29 @@ const ConfirmSwapModal = memo(({
     // are already effectively unlimited, so the approval section is moot.
     const [hideApprovalSection, setHideApprovalSection] = useState(false);
 
-    // ---> Add State for UI-controlled explorer config <---
-    const [uiExplorerUrl, setUiExplorerUrl] = useState(DEFAULT_EXPLORER_CONFIG.url);
-    const [uiExplorerName, setUiExplorerName] = useState(DEFAULT_EXPLORER_CONFIG.name);
-
     // Handle slippage changes with validation
     const handleSlippageChange = useCallback((value) => {
         try {
-            console.log('handleSlippageChange called with:', value);
 
             // Always update the custom slippage input value for display
             setCustomSlippage(value);
 
             const numValue = parseFloat(value);
-            console.log('Parsed numValue:', numValue);
 
             // Handle empty input or invalid values
             if (value === '' || isNaN(numValue)) {
                 if (value === '') {
                     setSlippageWarning('');
-                    console.log('Empty input, keeping current slippageTolerance');
                     // Don't update slippageTolerance on empty input, keep current value
                     return;
                 } else {
                     setSlippageWarning('Enter a valid number');
-                    console.log('Invalid slippage value (not a number):', value);
                     return;
                 }
             }
 
             // Handle negative values - clamp to 0 instead of rejecting
             if (numValue < 0) {
-                console.log('Negative slippage value, clamping to 0:', numValue);
                 setSlippageTolerance(0);
                 setSlippageWarning('Slippage set to 0% - transactions may fail due to price movement');
                 return;
@@ -438,7 +148,6 @@ const ConfirmSwapModal = memo(({
 
             // Handle extremely high values - clamp to maximum reasonable value
             if (numValue > 50) {
-                console.log('Very high slippage value, clamping to 50%:', numValue);
                 setSlippageTolerance(50);
                 setSlippageWarning('Slippage clamped to 50% maximum');
                 return;
@@ -446,7 +155,6 @@ const ConfirmSwapModal = memo(({
 
             // Update the actual slippage tolerance
             setSlippageTolerance(numValue);
-            console.log('Updated slippageTolerance to:', numValue);
 
             // Set warnings based on the value
             if (numValue < 0.1) {
@@ -468,11 +176,9 @@ const ConfirmSwapModal = memo(({
     const getSafeSlippageTolerance = useCallback(() => {
         // Ensure slippageTolerance is always a valid number between 0-50
         if (typeof slippageTolerance !== 'number' || isNaN(slippageTolerance) || slippageTolerance < 0) {
-            console.warn('Invalid slippageTolerance detected, using default 0.5%:', slippageTolerance);
             return 0.5; // Default to 0.5% if invalid
         }
         if (slippageTolerance > 50) {
-            console.warn('Very high slippageTolerance detected, clamping to 50%:', slippageTolerance);
             return 50; // Cap at 50%
         }
         return slippageTolerance;
@@ -488,41 +194,16 @@ const ConfirmSwapModal = memo(({
 
     // Replace useMetaMask with wagmi hooks
     const { address: account, isConnected, chain, connector } = useAccount();
+    const { openConnectModal } = useConnectModal();
     const { data: walletClient } = useWalletClient();
     const publicClient = usePublicClient();
     const isSafeConnection = useSafeConnection();
     const batch = useAtomicBatch();
 
-    // Add debugging for connection state
-    useEffect(() => {
-        console.log('Wallet connection state:', {
-            account,
-            isConnected,
-            hasWalletClient: !!walletClient,
-            hasPublicClient: !!publicClient,
-            walletClientChain: walletClient?.chain?.id,
-            publicClientChain: publicClient?.chain?.id
-        });
-    }, [account, isConnected, walletClient, publicClient]);
-
     const provider = useMemo(() => {
         const ethersProvider = getEthersProvider(publicClient);
-        console.log('Provider created:', {
-            hasProvider: !!ethersProvider,
-            providerType: ethersProvider?._isProvider ? 'custom' : 'web3provider'
-        });
         return ethersProvider;
     }, [publicClient]);
-
-    // Define backdrop variants for Framer Motion. Fade the backdrop colour in,
-    // not the element's opacity: the panel is a child of this element, so an
-    // opacity fade-in left it see-through and the price chart showed through
-    // it while the modal opened.
-    const backdropVariants = {
-        hidden: { backgroundColor: 'rgba(0, 0, 0, 0)' },
-        visible: { backgroundColor: 'rgba(0, 0, 0, 0.5)', transition: { duration: 0.2 } },
-        exit: { opacity: 0, transition: { duration: 0.3 } },
-    };
 
     // Helper function to parse revert reason from transaction receipt
     const parseRevertReason = (receipt, error) => {
@@ -556,11 +237,9 @@ const ConfirmSwapModal = memo(({
                             const data = log.data;
                             if (data && data.length > 2) {
                                 // This is a simplified decoder - in production you'd use ethers.js ABI decoding
-                                console.log('Found error log data:', data);
                             }
                         }
                     } catch (parseError) {
-                        console.log('Could not parse log:', parseError);
                     }
                 }
             }
@@ -642,30 +321,16 @@ const ConfirmSwapModal = memo(({
         return () => clearTimeout(timer); // Cleanup timer if component unmounts or error changes
     }, [error, orderStatus]);
 
-    // Add fallback precision values
-    const DEFAULT_PRECISION = {
-        display: {
-            price: 4,
-            amount: 6,
-            balance: 8,
-            percentage: 2
-        }
-    };
-
     // Use the contract config hook - get proposal ID from props or URL
-    const { config, loading: configLoading, error: configError } = useContractConfig(proposalIdFromProps);
+    const { config } = useContractConfig(proposalIdFromProps);
 
     // One route per chain, both executed through @seer-pm/sdk (see utils/seerSwap):
     // Uniswap on Ethereum, Swapr (Algebra) on Gnosis. The value selects the
-    // dialog's per-chain summary rows.
+    // dialog's summary rows.
     const swapChainId = config?.chainId ?? chain?.id;
-    const selectedSwapMethod = swapChainId === 1 ? 'uniswapSdk' : 'algebra';
     const stepsData = useMemo(() => (batchSummary ? getBatchStepsData(batchSummary) : getStepsData()), [batchSummary]);
     // The swap route, quotes and token addresses all come from this market's chain
     const requiredChain = useRequiredChain(config?.chainId);
-
-    // Get currency symbol from config (no hardcoded chain-based logic)
-    const currencySymbol = config?.BASE_TOKENS_CONFIG?.currency?.symbol || 'sDAI';
 
     // Destructure config values with fallbacks only for missing configs
     const {
@@ -673,11 +338,6 @@ const ConfirmSwapModal = memo(({
         MARKET_ADDRESS, // This should come from the extracted proposal ID
         BASE_TOKENS_CONFIG = DEFAULT_BASE_TOKENS_CONFIG,
         MERGE_CONFIG, // This should come from config
-        PRECISION_CONFIG = DEFAULT_PRECISION_CONFIG,
-        POOL_CONFIG_YES, // This should come from config
-        POOL_CONFIG_NO, // This should come from config
-        // ---> Destructure network config with default <---
-        network: networkConfig = {}
     } = config || {};
 
     // Hide the "Max Approval" section when input-token allowances for the
@@ -754,73 +414,24 @@ const ConfirmSwapModal = memo(({
         return () => { cancelled = true; };
     }, [publicClient, account, transactionData?.action, transactionData?.outcome, transactionData?.swapSpender, swapChainId, config, FUTARCHY_ROUTER_ADDRESS]);
 
-    // Create a console log for debugging
-    console.log('🔄 ConfirmSwapModal config status:', {
-        loading: configLoading,
-        error: configError ? configError.message : null,
-        configLoaded: !!config,
-        futarchyRouter: FUTARCHY_ROUTER_ADDRESS,
-        marketAddress: MARKET_ADDRESS
-    });
-
-    // Use constants or fallback to defaults
-    const precisionConfig = PRECISION_CONFIG || DEFAULT_PRECISION_CONFIG;
-
-    // Add this helper function after the DEFAULT_PRECISION definition
-    const isAlmostEqual = (a, b, type = 'balance') => {
-        const tolerance = precisionConfig?.rounding?.tolerance?.[type] || 1e-15;
-        return Math.abs(a - b) < tolerance;
-    };
-
-    // Helper function to safely format numbers with fallback precision
-    const formatWithPrecision = (value, type) => {
-        if (!value) return '0';
-
-        // For very small numbers, use higher precision
-        const num = parseFloat(value);
-        if (num > 0 && num < 0.0001) {
-            return num.toFixed(precisionConfig?.display?.smallNumbers || 20).replace(/\.?0+$/, '');
-        }
-
-        const defaultDisplay = {
-            default: 2,
-            price: 4,
-            amount: 6,
-            balance: 8,
-            percentage: 2
-        };
-
-        const precision = precisionConfig?.display?.[type] || defaultDisplay[type] || defaultDisplay.default;
-        return Number(value).toFixed(precision);
-    };
-
-    // Add this helper function after the DEFAULT_PRECISION definition
+    // Amount in wei (18 decimals), exact for long decimal strings
     const safeParseToWei = (value) => {
-        console.log('=== safeParseToWei Input ===', {
-            value,
-            type: typeof value
-        });
 
         if (!value || isNaN(value)) {
-            console.log('Invalid input value:', value);
             return ethers.BigNumber.from(0);
         }
 
         try {
             // Use Decimal.js for precise conversion
             const decimalValue = new Decimal(value);
-            console.log('Decimal value:', decimalValue.toString());
 
             const weiValue = decimalValue.times(new Decimal(10).pow(18));
-            console.log('Wei value:', weiValue.toString());
 
             // Convert to string and remove any decimal part (shouldn't have any, but just in case)
             const weiString = weiValue.toFixed(0);
-            console.log('Wei string:', weiString);
 
             // Convert to BigNumber for compatibility with ethers
             const bigNumber = ethers.BigNumber.from(weiString);
-            console.log('Final BigNumber:', bigNumber.toString());
 
             return bigNumber;
         } catch (error) {
@@ -830,28 +441,6 @@ const ConfirmSwapModal = memo(({
             });
             throw new Error(`Invalid amount format: ${value}`);
         }
-    };
-
-    // Add this helper function for precise balance comparison
-    const comparePreciseBalances = (balance, required) => {
-        // Convert to BigNumber for precise comparison
-        const balanceBN = ethers.utils.parseUnits(balance.toString(), 18);
-        const requiredBN = ethers.utils.parseUnits(required.toString(), 18);
-
-        console.log('Precise balance comparison:', {
-            balanceWei: balanceBN.toString(),
-            requiredWei: requiredBN.toString(),
-            difference: balanceBN.sub(requiredBN).toString()
-        });
-
-        // If difference is less than 1000 wei (extremely small in ETH terms)
-        const difference = balanceBN.sub(requiredBN).abs();
-        const negligibleDifference = ethers.utils.parseUnits('0.000000001', 18); // 1 gwei
-
-        return {
-            hasEnough: balanceBN.gte(requiredBN) || difference.lte(negligibleDifference),
-            difference: ethers.utils.formatUnits(difference, 18)
-        };
     };
 
     const markSubstepCompleted = (step, substepId) => {
@@ -939,12 +528,10 @@ const ConfirmSwapModal = memo(({
             // Advance to next step
             setCurrentSubstep({ step: 2, substep: 1 });
             setProcessingStep(2); // Move processing to step 2
-            setExpandedSteps(prev => ({ ...prev, 1: false, 2: true })); // Expand step 2
             return true;
         } catch (error) {
             // Handle Safe transaction signal
             if (isSafeTransactionSent(error)) {
-                console.log('[ConfirmSwapModal] Safe transaction sent in collateral action - closing modal');
                 onSafeTransaction?.();
                 onClose();
                 return false; // Stop execution
@@ -955,14 +542,6 @@ const ConfirmSwapModal = memo(({
             return false;
         }
         // isProcessing stays set: handleConfirmSwap manages the overall state
-    };
-
-    // Add debug logging function
-    const logDebug = (data) => {
-        if (debugMode) {
-            setDebugData(data);
-            console.log('Debug Data:', data);
-        }
     };
 
     // Tokens this Buy/Sell swaps, on the chosen outcome's side:
@@ -1095,16 +674,6 @@ const ConfirmSwapModal = memo(({
             return;
         }
 
-        console.log('[DEBUG] handleConfirmSwap started with:', {
-            selectedSwapMethod,
-            isConnected,
-            account,
-            walletClient: !!walletClient,
-            publicClient: !!publicClient,
-            transactionType: transactionData.action,
-            eventHappens: transactionData.outcome === 'Event Will Occur'
-        });
-
         setError(null);
         setPriceMoveNotice(null);
         setIsProcessing(true);
@@ -1120,20 +689,14 @@ const ConfirmSwapModal = memo(({
 
         try {
             // Create signer
-            console.log('[DEBUG] Creating signer...');
             const signer = getEthersSigner(walletClient, publicClient);
             if (!signer) {
                 throw new Error('Failed to create signer');
             }
-            console.log('[DEBUG] Signer created successfully:', {
-                signerType: signer._isSigner ? 'custom' : 'Web3Provider',
-                hasProvider: !!signer.provider
-            });
 
-            // Test signer address retrieval
+            // A signer that cannot report its address cannot sign either
             try {
-                const signerAddress = await signer.getAddress();
-                console.log('[DEBUG] Signer address test successful:', signerAddress);
+                await signer.getAddress();
             } catch (addressError) {
                 console.error('[DEBUG] Signer address test failed:', addressError);
                 throw new Error(`Signer address retrieval failed: ${addressError.message}`);
@@ -1147,22 +710,6 @@ const ConfirmSwapModal = memo(({
                 ? ethers.BigNumber.from(transactionData.amountInRaw)
                 : safeParseToWei(amount);
             if (amountInWei.isZero()) throw new Error("Invalid amount");
-
-            console.log('[DEBUG] Amount precision:', {
-                hasRawWei: !!transactionData.amountInRaw,
-                rawWei: transactionData.amountInRaw,
-                parsedWei: safeParseToWei(amount).toString(),
-                usedWei: amountInWei.toString(),
-                difference: transactionData.amountInRaw ?
-                    ethers.BigNumber.from(transactionData.amountInRaw).sub(safeParseToWei(amount)).toString() : '0'
-            });
-
-            console.log('[DEBUG] Transaction data parsed:', {
-                amount,
-                amountInWei: amountInWei.toString(),
-                action: transactionData.action,
-                outcome: transactionData.outcome
-            });
 
             // Re-quote before any transaction (including the collateral split)
             const quotedTrade = await requoteBeforeSend(amountInWei);
@@ -1211,7 +758,6 @@ const ConfirmSwapModal = memo(({
                 setBatchSummary(`${needsCollateral ? 'Split collateral and swap' : 'Swap'} (${calls.length} calls), confirmed once`);
                 setProcessingStep(1);
                 setCurrentSubstep({ step: 1, substep: 1 });
-                setExpandedSteps({ 1: true });
                 const receipt = await sendBatch({ walletClient, account, calls });
                 if (receipt) {
                     setTransactionResultHash(receipt.transactionHash);
@@ -1226,7 +772,6 @@ const ConfirmSwapModal = memo(({
             }
 
             if (needsCollateral) {
-                console.log('[ConfirmSwapCow Debug - Toggle] Handling Collateral Step');
                 const collateralSuccess = await handleCollateralAction(collateralType, additionalCollateralNeeded);
                 if (!collateralSuccess) {
                     // Error handled within handleCollateralAction, just stop
@@ -1236,14 +781,12 @@ const ConfirmSwapModal = memo(({
                 }
                 // handleCollateralAction now sets processingStep=2, currentSubstep={2,1}
             } else {
-                console.log('[ConfirmSwapCow Debug - Toggle] Skipping Collateral Step');
                 // Skip collateral step visualization
                 markSubstepCompleted(1, 1);
                 markSubstepCompleted(1, 2);
                 setCompletedSubsteps(prev => ({ ...prev, 1: { ...prev[1], completed: true } }));
                 setProcessingStep(2); // Move processing to step 2
                 setCurrentSubstep({ step: 2, substep: 1 }); // Set substep for approval
-                setExpandedSteps(prev => ({ ...prev, 1: false, 2: true })); // Expand step 2
             }
 
             // --- Step 2: Approval & swap, one executor for both chains (@seer-pm/sdk) ---
@@ -1303,13 +846,12 @@ const ConfirmSwapModal = memo(({
         } catch (error) {
             // Handle Safe transaction signal
             if (isSafeTransactionSent(error)) {
-                console.log('[ConfirmSwapModal] Safe transaction sent in swap action - closing modal');
                 onSafeTransaction?.();
                 onClose();
                 return;
             }
 
-            console.error(`[ConfirmSwapCow Debug - Toggle] Error in handleConfirmSwap (Method: ${selectedSwapMethod}):`, error);
+            console.error(`[ConfirmSwapCow Debug - Toggle] Error in handleConfirmSwap:`, error);
 
             // Enhanced error logging for debugging
             console.error('Error details:', {
@@ -1353,18 +895,11 @@ const ConfirmSwapModal = memo(({
         }
     };
 
-    const toggleStepExpansion = (step) => {
-        setExpandedSteps(prev => ({
-            ...prev,
-            [step]: !prev[step]
-        }));
-    };
-
     // The dialog's quote. The trade panel already quoted this swap through
     // @seer-pm/sdk and passes the result; without it, quote here the same way.
     // A pre-send re-quote (requoteBeforeSend) replaces the output shown.
     useEffect(() => {
-        if (isProcessing || transactionResultHash || finalExecutedAmount) return;
+        if (isProcessing || transactionResultHash) return;
         if (!account || !transactionData?.amount || !config || !swapChainId) return;
 
         const amount = transactionData.amount.split(' ')[0];
@@ -1426,35 +961,7 @@ const ConfirmSwapModal = memo(({
                 if (!cancelled) setSwapRouteData({ isLoading: false, error: describeQuoteError(quoteError).message, data: null });
             });
         return () => { cancelled = true; };
-    }, [account, transactionData, config, swapChainId, isProcessing, transactionResultHash, finalExecutedAmount, slippageTolerance]);
-
-    // Add useEffect for auto-expanding current step
-    useEffect(() => {
-        if (isProcessing && currentSubstep.step) {
-            // Automatically expand the current step and collapse others
-            const newExpandedState = {};
-
-            // First, set all steps to collapsed
-            Object.keys(STEPS_DATA).forEach(step => {
-                newExpandedState[step] = false;
-            });
-
-            // Then, expand only the current step
-            newExpandedState[currentSubstep.step] = true;
-
-            setExpandedSteps(newExpandedState);
-        }
-    }, [isProcessing, currentSubstep.step]);
-
-    // Debug the currentSubstep state changes
-    useEffect(() => {
-        console.log('currentSubstep changed:', currentSubstep);
-    }, [currentSubstep]);
-
-    // Add isProcessing state logging
-    useEffect(() => {
-        console.log('isProcessing changed:', isProcessing);
-    }, [isProcessing]);
+    }, [account, transactionData, config, swapChainId, isProcessing, transactionResultHash, slippageTolerance]);
 
     // Monitor transaction hash and verify its status
     useEffect(() => {
@@ -1464,7 +971,6 @@ const ConfirmSwapModal = memo(({
             try {
                 const receipt = await provider.getTransactionReceipt(transactionResultHash);
                 if (receipt && receipt.status === 1) {
-                    console.log(`[ConfirmSwapModal] Transaction confirmed via monitoring: ${transactionResultHash}`);
                     // Ensure we show success state
                     if (orderStatus !== 'fulfilled') {
                         setOrderStatus('fulfilled');
@@ -1482,36 +988,17 @@ const ConfirmSwapModal = memo(({
         const interval = setInterval(checkTransactionStatus, 2000); // Check every 2 seconds
 
         return () => clearInterval(interval);
-    }, [transactionResultHash, provider, selectedSwapMethod, orderStatus]);
+    }, [transactionResultHash, provider, orderStatus]);
 
     // --> ADDED: Trigger Subgraph Refresh on Success <--
     useEffect(() => {
         if (orderStatus === 'fulfilled' && processingStep === 'completed') {
-            console.log('[ConfirmSwapModal] Transaction successful - Triggering Subgraph Refresh');
             refreshAll();
         }
     }, [orderStatus, processingStep, refreshAll]);
 
-    // Include a loading/error state handler at the beginning of the component
-    if (configLoading) {
-        // Continue with default values instead of showing loading UI
-        console.log('Using default configuration while loading...');
-    }
-
-    if (configError) {
-        console.warn('Using fallback configuration due to API error:', configError);
-        // Continue with fallback values instead of showing error UI
-        // This ensures the component still works even if the API is down
-    }
-
-    // ---> Prepare explorer config based on UI state <---
-    // Ethereum markets link to Etherscan unless the dev explorer UI overrode the default
-    const explorerConfig = (config?.chainId || chain?.id) === 1 && uiExplorerUrl === DEFAULT_EXPLORER_CONFIG.url
-        ? MAINNET_EXPLORER_CONFIG
-        : {
-            url: uiExplorerUrl,   // Use state directly
-            name: uiExplorerName // Use state directly
-        };
+    // Etherscan for Ethereum markets, GnosisScan otherwise
+    const explorerConfig = (config?.chainId || chain?.id) === 1 ? MAINNET_EXPLORER_CONFIG : DEFAULT_EXPLORER_CONFIG;
 
     // Determine if the transaction is in a final state for the main button behavior
     const isFinalStateForCloseButton = ['fulfilled', 'failed'].includes(orderStatus);
@@ -1549,852 +1036,287 @@ const ConfirmSwapModal = memo(({
         }
     })();
 
-    const modalContent = (
-        <>
-            <motion.div // This is the backdrop
-                className="fixed inset-0 bg-black/50 z-[99999]"
-                onClick={onClose}
-                variants={backdropVariants}
-                initial="hidden"
-                animate="visible"
-                exit="exit"
-            >
-                <div className="flex h-full items-center justify-center p-4">
-                    <div // This is the modal content panel
-                        className="bg-white dark:bg-futarchyDarkGray3 dark:border dark:border-futarchyGray112/20 rounded-xl max-w-md w-full relative flex flex-col max-h-[80dvh]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* All original modal content starts here */}
-                        <div className="flex shrink-0 justify-between items-center p-4 border-b border-futarchyGray6 dark:border-futarchyDarkGray6">
-                            <h2 className="text-xl font-semibold text-futarchyGray12 dark:text-futarchyGray3">
-                                {transactionData.action === 'Redeem'
-                                    ? 'Confirm Redeem'
-                                    : `Confirm ${transactionData.action}`}
-                            </h2>
-                            <button
-                                onClick={onClose}
-                                className="text-futarchyGray11 hover:text-futarchyGray12 dark:text-futarchyGray112 dark:hover:text-futarchyGray3"
-                            >
-                                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
+    const tokens = BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG;
+    const priceSymbol = tokens.currency.symbol;
+    const receiveSymbol = transactionData.receiveToken || (transactionData.action === 'Buy' ? tokens.company.symbol : priceSymbol);
+    const isPass = transactionData.outcome === 'Event Will Occur';
+    const routeName = SEER_ROUTE_NAMES[swapChainId] || 'Seer';
+    const quote = swapRouteData.data;
+    const impact = quote?.priceImpact === null || quote?.priceImpact === undefined ? null : Math.abs(quote.priceImpact);
+    const price = (v) => (Number(v) > 0 ? `${parseFloat(v).toFixed(4)} ${priceSymbol}` : null);
+    // A quoted figure: a placeholder while quoting, a dash without a quote
+    const quoted = (value) => (swapRouteData.isLoading
+        ? <span aria-label="Loading" className="inline-block h-3 w-20 animate-pulse rounded-sm bg-surface-3 align-middle" />
+        : swapRouteData.error || value === null || value === undefined ? '—' : value);
+    const expectedReceive = quote?.buyAmount
+        ? `${formatTokenAmount(ethers.utils.formatUnits(quote.buyAmount, outputDecimals))} ${receiveSymbol}`
+        : null;
+    const showCollateralRows = parseFloat(additionalCollateralNeeded) > 0
+        && (transactionData.action === 'Buy' || (checkSellCollateral && transactionData.action === 'Sell'));
+    const collateralSymbol = transactionData.action === 'Buy' ? (tokens.currency.symbol || 'CURRENCY') : (tokens.company.symbol || 'COMPANY');
 
-                        {/* Scrolls inside the dialog; the page behind never has to */}
-                        <div className="flex-1 min-h-0 overflow-y-auto">
-                        {/* SWAP ROUTE */}
-                        <div className="p-4">
-                            <span className="block text-sm font-medium text-futarchyGray11 dark:text-futarchyGray112 mb-1">Swap Route:</span>
-                            <span className="text-sm text-futarchyGray12 dark:text-futarchyGray112 font-medium">
-                                {SEER_ROUTE_NAMES[swapChainId] || 'Seer'}
-                                <span className="text-xs block text-futarchyGray9 dark:text-futarchyGray9">(Best route from the Seer Lens quoter)</span>
-                            </span>
-                        </div>
-
-                        {/* Slippage Settings */}
-                        <div className="px-4 pb-2">
-                            <div className="flex justify-between items-center">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-sm font-medium text-futarchyGray11 dark:text-futarchyGray112/80">
-                                        Slippage Tolerance: {getSafeSlippageTolerance()}%
-                                    </span>
-                                    {slippageWarning && !showSlippageSettings && (
-                                        <span className="text-xs text-futarchyOrange11 dark:text-futarchyOrangeDark11">
-                                            {slippageWarning.split(' ').slice(0, 2).join(' ')}
-                                        </span>
-                                    )}
-                                </div>
-                                <button
-                                    onClick={() => setShowSlippageSettings(!showSlippageSettings)}
-                                    className="p-1.5 rounded-lg hover:bg-futarchyGray4 dark:hover:bg-futarchyDarkGray5 transition-colors"
-                                    title="Configure slippage"
-                                >
-                                    <svg className="w-4 h-4 text-futarchyGray11 dark:text-futarchyGray112" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                </button>
-                            </div>
-
-                            {showSlippageSettings && (
-                                <div className="mt-3 p-3 bg-futarchyGray3 dark:bg-futarchyDarkGray4 rounded-lg">
-                                    <div className="flex gap-2 mb-2">
-                                        {[1.0, 3.0, 5.0].map(value => (
-                                            <button
-                                                key={value}
-                                                onClick={() => {
-                                                    setSlippageTolerance(value);
-                                                    setCustomSlippage('');
-                                                    setSlippageWarning('');
-                                                }}
-                                                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${slippageTolerance === value && !customSlippage
-                                                    ? 'bg-futarchyBlue11 text-white dark:bg-futarchyBlue11 dark:text-white'
-                                                    : 'bg-futarchyGray4 dark:bg-futarchyDarkGray4 text-futarchyGray11 dark:text-futarchyGray112 hover:bg-futarchyGray5 dark:hover:bg-futarchyDarkGray6'
-                                                    }`}
-                                            >
-                                                {value}%
-                                            </button>
-                                        ))}
-                                        <div className="flex-1 relative">
-                                            <input
-                                                type="number"
-                                                value={customSlippage}
-                                                onChange={(e) => handleSlippageChange(e.target.value)}
-                                                placeholder="Custom"
-                                                step="0.1"
-                                                min="0"
-                                                max="50"
-                                                className="w-full px-3 py-1.5 pr-8 bg-futarchyGray4 dark:bg-futarchyDarkGray4 text-futarchyGray12 dark:text-futarchyGray3 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-futarchyBlue11 dark:focus:ring-futarchyBlue9 border border-transparent dark:border-futarchyDarkGray6"
-                                            />
-                                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-futarchyGray11 dark:text-futarchyGray112 text-sm">
-                                                %
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {slippageWarning && (
-                                        <div className={`text-xs mt-2 p-2 rounded-lg ${slippageWarning.includes('High slippage')
-                                            ? 'bg-futarchyCrimson3 dark:bg-futarchyCrimsonDark3 text-futarchyCrimson11 dark:text-futarchyCrimsonDark11'
-                                            : slippageWarning.includes('Moderate slippage')
-                                                ? 'bg-futarchyOrange3 dark:bg-futarchyOrangeDark3 text-futarchyOrange11 dark:text-futarchyOrangeDark11'
-                                                : 'bg-futarchyYellow3 dark:bg-futarchyYellowDark3 text-futarchyYellow11 dark:text-futarchyYellowDark11'
-                                            }`}>
-                                            {slippageWarning}
-                                        </div>
-                                    )}
-
-                                    <div className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-2">
-                                        Your transaction will revert if the price changes unfavorably by more than {getSafeSlippageTolerance()}%
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Transaction Summary */}
-                        <div className="bg-futarchyGray4 dark:bg-futarchyDarkGray4 p-4 rounded-lg mb-4 mx-4">
-                            {/* ... all the transaction summary divs ... */}
-                            <h3 className="font-medium text-futarchyGray12 dark:text-futarchyGray112 mb-2">Transaction Summary</h3>
-                            <div className="space-y-2 text-sm">
-                                <div className="flex justify-between">
-                                    <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Outcome</span>
-                                    <span className={`font-medium ${transactionData.outcome === 'Event Will Occur'
-                                        ? 'text-futarchyGreen11 dark:text-futarchyGreenDark11'
-                                        : 'text-futarchyOrange11 dark:text-futarchyOrangeDark11'
-                                        }`}>
-                                        {transactionData.outcome}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Type</span>
-                                    <span className={`font-medium ${transactionData.action === 'Buy'
-                                        ? (transactionData.outcome === 'Event Will Occur'
-                                            ? 'text-futarchyBlue11 dark:text-futarchyBlueDark11'
-                                            : 'text-futarchyOrange11 dark:text-futarchyOrangeDark11')
-                                        : transactionData.action === 'Redeem'
-                                            ? 'text-futarchyGreen11 dark:text-futarchyGreenDark11'
-                                            : 'text-futarchyCrimson11 dark:text-futarchyCrimsonDark11'
-                                        }`}>
-                                        {transactionData.action}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Input Amount</span>
-                                    <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">{transactionData.amount}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Protocol</span>
-                                    <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                        {SEER_ROUTE_NAMES[swapChainId] || 'Seer'}
-                                    </span>
-                                </div>
-                                {/* For Uniswap SDK (Chain 1 - Ethereum), show QuoterV2-based fields */}
-                                {selectedSwapMethod === 'uniswapSdk' && transactionData.insufficientLiquidity && (
-                                    <div className="bg-futarchyOrange3 dark:bg-futarchyOrangeDark3 border border-futarchyOrange7 dark:border-futarchyOrangeDark7 rounded-lg p-3 text-center">
-                                        <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 font-medium text-sm">Insufficient liquidity in this pool</span>
-                                        <p className="text-futarchyOrange11/70 dark:text-futarchyOrangeDark11/70 text-xs mt-1">This pool does not have enough in-range liquidity to execute this trade.</p>
-                                    </div>
-                                )}
-                                {selectedSwapMethod === 'uniswapSdk' && !transactionData.insufficientLiquidity && (
-                                    <>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Expected Receive</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.buyAmount ? (
-                                                    <>
-                                                        {(() => {
-                                                            const amountFormatted = ethers.utils.formatUnits(swapRouteData.data.buyAmount, outputDecimals);
-                                                            return formatTokenAmount(amountFormatted);
-                                                        })()} {transactionData.receiveToken ||
-                                                            (transactionData.action === 'Buy'
-                                                                ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                                : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">
-                                                Min. Receive ({getSafeSlippageTolerance()}% slippage)
-                                                {transactionData.isApproximate && (
-                                                    <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 ml-1" title="Estimate based on spot price — does not account for pool fees or concentrated liquidity. Actual output may differ.">~ approx</span>
-                                                )}
-                                            </span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.buyAmount ? (
-                                                    <>
-                                                        {displayedMinReceive !== null ? formatTokenAmount(displayedMinReceive) : '-'} {transactionData.receiveToken ||
-                                                            (transactionData.action === 'Buy'
-                                                                ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                                : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Current Pool Price</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.currentPrice ? (
-                                                    swapRouteData.data.currentPrice.toFixed(4)
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Execution Price</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.executionPrice ? (
-                                                    swapRouteData.data.executionPrice.toFixed(4)
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Pool Price After</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 714 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.poolPriceAfter ? (
-                                                    swapRouteData.data.poolPriceAfter.toFixed(4)
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        {/* Show Price Impact for Uniswap SDK (has sqrtPriceX96After) */}
-                                        {(swapRouteData.data?.priceImpact !== null && swapRouteData.data?.priceImpact !== undefined) && (
-                                            <>
-                                                <div className="flex justify-between">
-                                                    <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Price Impact</span>
-                                                    <span className={`font-medium ${Math.abs(swapRouteData.data.priceImpact) > 99 ? 'text-futarchyOrange11' : Math.abs(swapRouteData.data.priceImpact) > 2 ? 'text-futarchyCrimson11' : 'text-futarchyGreen11'}`}>
-                                                        {Math.abs(swapRouteData.data.priceImpact) > 99
-                                                            ? 'Insufficient liquidity'
-                                                            : `${Math.abs(swapRouteData.data.priceImpact) < 0.01
-                                                                ? Math.abs(swapRouteData.data.priceImpact).toFixed(4)
-                                                                : Math.abs(swapRouteData.data.priceImpact).toFixed(2)}%`}
-                                                    </span>
-                                                </div>
-                                                {/* Warning for insufficient liquidity */}
-                                                {Math.abs(swapRouteData.data.priceImpact) > 99 && (
-                                                    <div className="mt-2 p-2 bg-futarchyOrange3 dark:bg-futarchyOrange11/10 border border-futarchyOrange11 rounded-lg">
-                                                        <p className="text-futarchyOrange11 font-medium text-sm">Insufficient Liquidity</p>
-                                                        <p className="text-futarchyOrange11 text-xs mt-1">
-                                                            This pool does not have enough liquidity to execute your trade. The price impact would be extreme.
-                                                        </p>
-                                                    </div>
-                                                )}
-                                                {/* Warning for high price impact (but not insufficient) */}
-                                                {Math.abs(swapRouteData.data.priceImpact) > 5 && Math.abs(swapRouteData.data.priceImpact) <= 99 && (
-                                                    <div className="mt-2 p-2 bg-futarchyCrimson3 dark:bg-futarchyCrimson11/10 border border-futarchyCrimson11 rounded-lg">
-                                                        <div className="flex-1">
-                                                            <p className="text-futarchyCrimson11 font-medium text-sm">
-                                                                High Price Impact Warning
-                                                            </p>
-                                                            <p className="text-futarchyCrimson11 text-xs mt-1">
-                                                                This trade will significantly move the pool price ({Math.abs(swapRouteData.data.priceImpact).toFixed(2)}%).
-                                                                Consider reducing trade size or splitting into multiple trades.
-                                                            </p>
-                                                        </div>
-                                                    </div>
-                                                )}
-                                            </>
-                                        )}
-                                    </>
-                                )}
-                                {/* For Algebra (Chain 100 - Gnosis), show Algebra Quoter fields */}
-                                {selectedSwapMethod === 'algebra' && transactionData.insufficientLiquidity && (
-                                    <div className="bg-futarchyOrange3 dark:bg-futarchyOrangeDark3 border border-futarchyOrange7 dark:border-futarchyOrangeDark7 rounded-lg p-3 text-center">
-                                        <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 font-medium text-sm">Insufficient liquidity in this pool</span>
-                                        <p className="text-futarchyOrange11/70 dark:text-futarchyOrangeDark11/70 text-xs mt-1">This pool does not have enough in-range liquidity to execute this trade.</p>
-                                    </div>
-                                )}
-                                {selectedSwapMethod === 'algebra' && !transactionData.insufficientLiquidity && (
-                                    <>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Expected Receive</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.buyAmount ? (
-                                                    <>
-                                                        {(() => {
-                                                            const amountFormatted = ethers.utils.formatUnits(swapRouteData.data.buyAmount, outputDecimals);
-                                                            return formatTokenAmount(amountFormatted);
-                                                        })()} {transactionData.receiveToken ||
-                                                            (transactionData.action === 'Buy'
-                                                                ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                                : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Min. Receive ({getSafeSlippageTolerance()}% slippage)</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : displayedMinReceive !== null ? (
-                                                    <>
-                                                        {formatTokenAmount(displayedMinReceive)} {transactionData.receiveToken ||
-                                                            (transactionData.action === 'Buy'
-                                                                ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                                : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Current Pool Price</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 714 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.currentPrice ? (
-                                                    <>
-                                                        {swapRouteData.data.currentPrice.toFixed(4)} {(BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Execution Price</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 714 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.displayPrice || swapRouteData.data?.invertedPrice || swapRouteData.data?.executionPrice ? (
-                                                    <>
-                                                        {parseFloat(swapRouteData.data.displayPrice || swapRouteData.data.invertedPrice || swapRouteData.data.executionPrice).toFixed(4)} {(BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Pool Price After</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {swapRouteData.isLoading ? (
-                                                    <span className="inline-flex items-center gap-1">
-                                                        <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 714 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                                        </svg>
-                                                        Loading...
-                                                    </span>
-                                                ) : swapRouteData.error ? (
-                                                    '-'
-                                                ) : swapRouteData.data?.poolPriceAfter ? (
-                                                    <>
-                                                        {parseFloat(swapRouteData.data.poolPriceAfter).toFixed(4)} {(BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol}
-                                                    </>
-                                                ) : '-'}
-                                            </span>
-                                        </div>
-                                        {(swapRouteData.data?.priceImpact !== null && swapRouteData.data?.priceImpact !== undefined) && (
-                                            <div className="flex justify-between">
-                                                <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Price Impact</span>
-                                                <span className={`font-medium ${Math.abs(swapRouteData.data.priceImpact) > 99 ? 'text-futarchyOrange11' : Math.abs(swapRouteData.data.priceImpact) > 2 ? 'text-futarchyCrimson11' : 'text-futarchyGreen11'}`}>
-                                                    {Math.abs(swapRouteData.data.priceImpact) > 99
-                                                        ? 'Insufficient liquidity'
-                                                        : `${Math.abs(swapRouteData.data.priceImpact) < 0.01
-                                                            ? Math.abs(swapRouteData.data.priceImpact).toFixed(4)
-                                                            : Math.abs(swapRouteData.data.priceImpact).toFixed(2)}%`}
-                                                </span>
-                                            </div>
-                                        )}
-                                    </>
-                                )}
-                                {/* For other methods (cowswap, sushiswap), show standard fields */}
-                                {selectedSwapMethod !== 'uniswapSdk' && selectedSwapMethod !== 'algebra' && transactionData.expectedReceiveAmount && (
-                                    <>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Expected Receive</span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {formatTokenAmount(transactionData.expectedReceiveAmount)} {transactionData.receiveToken ||
-                                                    (transactionData.action === 'Buy'
-                                                        ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                        : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                            </span>
-                                        </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-futarchyGray11 dark:text-futarchyGray112/80">
-                                                Min. Receive ({getSafeSlippageTolerance()}% slippage)
-                                                {transactionData.isApproximate && (
-                                                    <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 ml-1" title="Estimate based on spot price — does not account for pool fees or concentrated liquidity. Actual output may differ.">~ approx</span>
-                                                )}
-                                            </span>
-                                            <span className="text-futarchyGray12 dark:text-futarchyGray3 font-medium">
-                                                {formatTokenAmount(parseFloat(transactionData.expectedReceiveAmount) * (1 - getSafeSlippageTolerance() / 100))} {transactionData.receiveToken ||
-                                                    (transactionData.action === 'Buy'
-                                                        ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                        : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                            </span>
-                                        </div>
-                                    </>
-                                )}
-                                {selectedSwapMethod !== 'algebra' && selectedSwapMethod !== 'uniswapSdk' && (
-                                    <div className="flex justify-between">
-                                        <span className="text-futarchyGray11 dark:text-futarchyGray112/80">
-                                            {transactionData.action === 'Redeem' ? 'Redemption Rate' : 'Est. Price'}
-                                        </span>
-                                        <span className="text-futarchyGray12 dark:text-futarchyGray112 font-medium">
-                                            {swapRouteData.isLoading ? 'Loading...' : swapRouteData.error ? '-' : (() => {
-                                                if (!swapRouteData.data?.swapPrice || Number(swapRouteData.data.swapPrice) <= 0 || !BASE_TOKENS_CONFIG || !BASE_TOKENS_CONFIG.currency || !BASE_TOKENS_CONFIG.company) {
-                                                    return 'N/A';
-                                                }
-                                                const currencySymbol = BASE_TOKENS_CONFIG.currency.symbol;
-                                                const companySymbol = BASE_TOKENS_CONFIG.company.symbol;
-                                                const precision = precisionConfig?.display?.price || 4;
-                                                if (transactionData.action === 'Redeem') {
-                                                    return `${Number(swapRouteData.data.swapPrice).toFixed(precision)} ${currencySymbol} / Position Token`;
-                                                } else {
-                                                    const priceValue = 1 / Number(swapRouteData.data.swapPrice);
-                                                    const formattedPriceValue = priceValue.toFixed(precision);
-                                                    let numeratorSymbol;
-                                                    let denominatorSymbol;
-                                                    if (transactionData.action === 'Buy') {
-                                                        numeratorSymbol = currencySymbol;
-                                                        denominatorSymbol = companySymbol;
-                                                    } else {
-                                                        numeratorSymbol = companySymbol;
-                                                        denominatorSymbol = currencySymbol;
-                                                    }
-                                                    return `${formattedPriceValue} ${numeratorSymbol} / ${denominatorSymbol}`;
-                                                }
-                                            })()}
-                                        </span>
-                                    </div>
-                                )}
-                                {swapRouteData.data?.feeAmount && ethers.BigNumber.from(swapRouteData.data.feeAmount).gt(0) && (
-                                    <div className="flex justify-between">
-                                        <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Est. Fee {swapRouteData.data?.protocolName ? `(${swapRouteData.data.protocolName})` : '(CoW)'}</span>
-                                        <span className="text-futarchyGray12 dark:text-futarchyGray112 font-medium">
-                                            {formatBalance(
-                                                ethers.utils.formatUnits(swapRouteData.data.feeAmount, 18),
-                                                transactionData.amount.split(' ')[1]
-                                            )}
-                                        </span>
-                                    </div>
-                                )}
-                                {/* Price Impact is already shown above in the Algebra/Uniswap SDK sections */}
-                                {swapRouteData.data?.gasSpent && (
-                                    <div className="flex justify-between">
-                                        <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Est. Gas</span>
-                                        <span className="text-futarchyGray12 dark:text-futarchyGray112 font-medium">
-                                            {`~${swapRouteData.data?.gasSpent.toLocaleString()} gas`}
-                                        </span>
-                                    </div>
-                                )}
-                                {(parseFloat(additionalCollateralNeeded) > 0 &&
-                                    (transactionData.action === 'Buy' ||
-                                        (checkSellCollateral && transactionData.action === 'Sell'))) && (
-                                        <>
-                                            <div className="border-t border-futarchyGray6 dark:border-futarchyDarkGray6 my-2"></div>
-                                            <div className="flex justify-between">
-                                                <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Already Have</span>
-                                                <span className="text-futarchyGreen11 dark:text-futarchyGreenDark11 font-medium">
-                                                    {formatTokenAmount(existingBalance)} {transactionData.action === 'Buy' ? (BASE_TOKENS_CONFIG?.currency?.symbol || 'CURRENCY') : (BASE_TOKENS_CONFIG?.company?.symbol || 'COMPANY')}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between">
-                                                <span className="text-futarchyGray11 dark:text-futarchyGray112/80">Need to Add</span>
-                                                <span className="text-futarchyBlue11 dark:text-futarchyBlueDark11 font-medium">
-                                                    {formatTokenAmount(additionalCollateralNeeded)} {transactionData.action === 'Buy' ? (BASE_TOKENS_CONFIG?.currency?.symbol || 'CURRENCY') : (BASE_TOKENS_CONFIG?.company?.symbol || 'COMPANY')}
-                                                </span>
-                                            </div>
-                                        </>
-                                    )}
-                            </div>
-                        </div>
-
-                        {/* Approval Settings - Show for all swap methods on all chains.
-                            Hidden when input-token allowances for this swap's spenders are already at max. */}
-                        {!hideApprovalSection && (
-                            <div className="px-4 pb-4">
-                                <label className="flex items-start gap-3 cursor-pointer group">
-                                    <input
-                                        type="checkbox"
-                                        checked={useUnlimitedApproval}
-                                        onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
-                                        className="mt-1 w-4 h-4 text-futarchyBlue9 bg-futarchyGray3 border-futarchyGray7 rounded focus:ring-futarchyBlue9 focus:ring-2 dark:bg-futarchyDarkGray4 dark:border-futarchyGray112"
-                                    />
-                                    <div className="flex-1">
-                                        <span className="text-sm font-medium text-futarchyGray12 dark:text-futarchyGray3 group-hover:text-futarchyBlue11 dark:group-hover:text-futarchyBlue9 transition-colors">
-                                            Max Approval
-                                        </span>
-                                        <p className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-1">
-                                            Will request max allowance. Useful for saving gas on future requests.
-                                        </p>
-                                    </div>
-                                </label>
-                            </div>
+    const rows = [
+        { key: 'outcome', label: 'Outcome', value: <span className={isPass ? 'text-pass' : 'text-fail'}>{isPass ? 'Pass' : 'Fail'}</span> },
+        { key: 'amount', label: transactionData.action === 'Sell' ? 'You sell' : 'You pay', value: transactionData.amount },
+    ];
+    if (!transactionData.insufficientLiquidity) {
+        rows.push(
+            { key: 'receive', label: 'You get', value: quoted(expectedReceive) },
+            {
+                key: 'min',
+                label: (
+                    <>
+                        At least <span className="text-fg-3">({getSafeSlippageTolerance()}% slippage)</span>
+                        {transactionData.isApproximate && (
+                            <span className="ml-1 text-warn" title="Estimate based on spot price — does not account for pool fees or concentrated liquidity. Actual output may differ.">≈</span>
                         )}
+                    </>
+                ),
+                value: quoted(displayedMinReceive !== null && quote?.buyAmount ? `${formatTokenAmount(displayedMinReceive)} ${receiveSymbol}` : null),
+            },
+        );
+        if (swapRouteData.isLoading || price(quote?.currentPrice)) rows.push({ key: 'now', label: 'Pool price now', value: quoted(price(quote?.currentPrice)) });
+        rows.push({ key: 'exec', label: 'Your price', value: quoted(price(quote?.displayPrice || quote?.executionPrice)) });
+        if (swapRouteData.isLoading || price(quote?.poolPriceAfter)) rows.push({ key: 'after', label: 'Pool price after', value: quoted(price(quote?.poolPriceAfter)) });
+        if (impact !== null) {
+            rows.push({
+                key: 'impact',
+                label: 'Price impact',
+                value: (
+                    <span className={impact > 99 ? 'text-warn' : impact > 2 ? 'text-neg' : undefined}>
+                        {impact > 99 ? 'Insufficient liquidity' : `${impact < 0.01 ? impact.toFixed(4) : impact.toFixed(2)}%`}
+                    </span>
+                ),
+            });
+        }
+    }
+    if (quote?.feeAmount && ethers.BigNumber.from(quote.feeAmount).gt(0)) {
+        rows.push({ key: 'fee', label: `Fee (${quote.protocolName || 'CoW'})`, value: formatBalance(ethers.utils.formatUnits(quote.feeAmount, 18), transactionData.amount.split(' ')[1]) });
+    }
+    if (quote?.gasSpent) rows.push({ key: 'gas', label: 'Gas', value: `~${quote.gasSpent.toLocaleString()} gas` });
+    if (showCollateralRows) {
+        rows.push(
+            { key: 'have', label: 'Already split', value: `${formatTokenAmount(existingBalance)} ${collateralSymbol}` },
+            { key: 'need', label: 'Split first', value: `${formatTokenAmount(additionalCollateralNeeded)} ${collateralSymbol}` },
+        );
+    }
+    rows.push({ key: 'route', label: 'Route', value: <span title="Best route from the Seer Lens quoter">{routeName}</span> });
 
-                        {priceImpactTooHigh && (
-                            <div className="mx-4 mb-4 p-3 rounded-lg border border-futarchyCrimson7 bg-futarchyCrimson3 dark:bg-futarchyCrimson11/10">
-                                <p className="text-sm font-medium text-futarchyCrimson11">
-                                    Price impact too high — pool depth insufficient for this size
-                                </p>
-                                <label className="mt-2 flex items-center gap-2 text-xs text-futarchyCrimson11 cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={tradeAnywayAcknowledged}
-                                        onChange={(event) => setTradeAnywayAcknowledged(event.target.checked)}
-                                    />
-                                    Trade anyway
-                                </label>
-                            </div>
-                        )}
+    // Steps still to go: finished ones drop off, as a skipped split does
+    const stepState = (n) => (processingStep === 'completed' || currentSubstep.step > n ? 'done'
+        : isProcessing && currentSubstep.step === n ? 'active' : 'waiting');
+    const substepState = (n, id) => {
+        if (processingStep === 'completed' || completedSubsteps[n]?.substeps[id] || currentSubstep.step > n) return 'done';
+        if (isProcessing && currentSubstep.step === n && Number(currentSubstep.substep) === Number(id)) return 'active';
+        return 'waiting';
+    };
+    const pendingSteps = processingStep
+        ? Object.entries(stepsData)
+            .map(([n, data]) => ({ n: Number(n), data }))
+            .filter(({ n }) => stepState(n) !== 'done')
+            .map(({ n, data }) => ({
+                key: n,
+                title: data.title,
+                state: stepState(n),
+                substeps: data.substeps.map((s) => ({ key: s.id, text: s.text, state: substepState(n, s.id) })),
+            }))
+        : [];
 
-                        {requiredChain.isWrongChain && !isProcessing && !isFinalStateForCloseButton && (
-                            <div className="mb-6 p-4 bg-futarchyCrimson3 border border-futarchyCrimson5 rounded-lg text-futarchyCrimson11 text-sm">
-                                This market is on {requiredChain.requiredChainName}, but your wallet is on {requiredChain.walletChainName || 'another network'}.
-                            </div>
-                        )}
-
-                        {priceMoveNotice && (
-                            <div className="mb-6 p-4 bg-futarchyOrange3 dark:bg-futarchyOrange11/10 border border-futarchyOrange7 rounded-lg text-futarchyOrange11 text-sm">
-                                {priceMoveNotice}
-                            </div>
-                        )}
-
-                        {/* Error Display */}
-                        {error && (
-                            <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 rounded-lg text-red-700 dark:text-red-300 text-sm break-words max-h-32 overflow-y-auto">
-                                {error}
-                            </div>
-                        )}
-
-                        {/* Processing Steps Display */}
-                        {processingStep && (
-                            <div className="mb-6 relative">
-                                {/* ... step display logic ... */}
-                                <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white to-transparent dark:from-futarchyDarkGray3 dark:to-transparent pointer-events-none z-10" />
-                                <div className="max-h-[240px] overflow-y-auto pr-2 -mr-2">
-                                    {console.log("[ConfirmSwapCow Debug - Render] Rendering steps with stepsData:", stepsData)}
-                                    {Object.entries(stepsData)
-                                        .filter(([stepNum]) => {
-                                            const step = parseInt(stepNum);
-                                            const isCompleted = currentSubstep.step > step || processingStep === 'completed';
-                                            return !isCompleted;
-                                        })
-                                        .map(([step, data]) => (
-                                            <StepWithSubsteps
-                                                key={step}
-                                                step={parseInt(step)}
-                                                title={data.title}
-                                                substeps={data.substeps}
-                                                expanded={expandedSteps[step]}
-                                                onToggle={() => toggleStepExpansion(step)}
-                                                isSimulating={isProcessing}
-                                                currentSubstep={currentSubstep}
-                                                processingStep={processingStep}
-                                                transactionData={transactionData}
-                                                prices={swapRouteData.data}
-                                                completedSubsteps={completedSubsteps}
-                                            />
-                                        ))}
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Post-Trade Summary Panel — Success */}
-                        {isFinalStateForCloseButton && orderStatus === 'fulfilled' && (
-                            <div className="mx-4 mb-4 p-4 bg-futarchyGreen3 dark:bg-futarchyGreenDark3 border border-futarchyGreen7 dark:border-futarchyGreenDark7 rounded-lg space-y-2">
-                                <div className="flex items-center gap-2 mb-1">
-                                    <svg className="w-5 h-5 text-futarchyGreen11 dark:text-futarchyGreenDark11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M20 6L9 17l-5-5" />
-                                    </svg>
-                                    <span className="font-semibold text-sm text-futarchyGreen11 dark:text-futarchyGreenDark11">Trade Completed</span>
-                                </div>
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-futarchyGreen11/70 dark:text-futarchyGreenDark11/70">You sent</span>
-                                    <span className="text-futarchyGreen11 dark:text-futarchyGreenDark11 font-medium">{transactionData.amount}</span>
-                                </div>
-                                {transactionData.expectedReceiveAmount && (
-                                    <div className="flex justify-between text-sm">
-                                        <span className="text-futarchyGreen11/70 dark:text-futarchyGreenDark11/70">You received</span>
-                                        <span className="text-futarchyGreen11 dark:text-futarchyGreenDark11 font-medium">
-                                            ~{formatTokenAmount(transactionData.expectedReceiveAmount)} {transactionData.receiveToken ||
-                                                (transactionData.action === 'Buy'
-                                                    ? (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).company.symbol
-                                                    : (BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG).currency.symbol)}
-                                        </span>
-                                    </div>
-                                )}
-                                {transactionData.outcome && (
-                                    <div className="flex justify-between text-sm">
-                                        <span className="text-futarchyGreen11/70 dark:text-futarchyGreenDark11/70">Outcome</span>
-                                        <span className="text-futarchyGreen11 dark:text-futarchyGreenDark11 font-medium">{transactionData.outcome}</span>
-                                    </div>
-                                )}
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-futarchyGreen11/70 dark:text-futarchyGreenDark11/70">Protocol</span>
-                                    <span className="text-futarchyGreen11 dark:text-futarchyGreenDark11 font-medium">
-                                        {SEER_ROUTE_NAMES[swapChainId] || 'Seer'}
-                                    </span>
-                                </div>
-                                {transactionResultHash && (
-                                    <div className="pt-1 border-t border-futarchyGreen7/40 dark:border-futarchyGreenDark7/40">
-                                        <a
-                                            href={`${explorerConfig.url}${transactionResultHash}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex items-center gap-1 text-sm text-futarchyGreen11 dark:text-futarchyGreenDark11 hover:underline"
-                                        >
-                                            View on {explorerConfig.name}
-                                            <span className="font-mono">({transactionResultHash.substring(0, 10)}…{transactionResultHash.substring(transactionResultHash.length - 8)})</span>
-                                            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                                <polyline points="15 3 21 3 21 9" />
-                                                <line x1="10" y1="14" x2="21" y2="3" />
-                                            </svg>
-                                        </a>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Post-Trade Summary Panel — Failed/Expired/Cancelled */}
-                        {isFinalStateForCloseButton && orderStatus !== 'fulfilled' && (
-                            <div className="mx-4 mb-4 p-4 bg-futarchyCrimson3 dark:bg-futarchyCrimsonDark3 border border-futarchyCrimson7 dark:border-futarchyCrimsonDark7 rounded-lg space-y-2">
-                                <div className="flex items-center gap-2 mb-1">
-                                    <svg className="w-5 h-5 text-futarchyCrimson11 dark:text-futarchyCrimsonDark11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <line x1="18" y1="6" x2="6" y2="18" />
-                                        <line x1="6" y1="6" x2="18" y2="18" />
-                                    </svg>
-                                    <span className="font-semibold text-sm text-futarchyCrimson11 dark:text-futarchyCrimsonDark11">
-                                        Trade {orderStatus === 'expired' ? 'Expired' : orderStatus === 'cancelled' ? 'Cancelled' : 'Failed'}
-                                    </span>
-                                </div>
-                                {transactionResultHash && (
-                                    <a
-                                        href={`${explorerConfig.url}${transactionResultHash}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-1 text-sm text-futarchyCrimson11 dark:text-futarchyCrimsonDark11 hover:underline"
-                                    >
-                                        View on {explorerConfig.name}
-                                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                            <polyline points="15 3 21 3 21 9" />
-                                            <line x1="10" y1="14" x2="21" y2="3" />
-                                        </svg>
-                                    </a>
-                                )}
-                            </div>
-                        )}
-
-                        </div>
-
-                        {/* Main Action Button */}
-                        <div className="shrink-0 px-4 pt-3 flex items-center justify-center border-t border-futarchyGray6 dark:border-futarchyDarkGray6">
-                            {/* Show ConnectButton if wallet not connected */}
-                            {!account ? (
-                                <div className="w-full mb-4">
-                                    <ConnectButton.Custom>
-                                        {({
-                                            account,
-                                            chain,
-                                            openAccountModal,
-                                            openChainModal,
-                                            openConnectModal,
-                                            mounted,
-                                        }) => {
-                                            const ready = mounted;
-                                            const connected = ready && account && chain;
-
-                                            return (
-                                                <div
-                                                    {...(!ready && {
-                                                        'aria-hidden': true,
-                                                        'style': {
-                                                            opacity: 0,
-                                                            pointerEvents: 'none',
-                                                            userSelect: 'none',
-                                                        },
-                                                    })}
-                                                >
-                                                    {(() => {
-                                                        if (!connected) {
-                                                            return (
-                                                                <button
-                                                                    onClick={openConnectModal}
-                                                                    type="button"
-                                                                    className="w-full py-3 px-4 rounded-lg font-medium transition-colors bg-black text-white hover:bg-black/90 dark:bg-futarchyGray3 dark:text-black dark:hover:bg-futarchyGray3/80"
-                                                                >
-                                                                    Connect Wallet
-                                                                </button>
-                                                            );
-                                                        }
-                                                    })()}
-                                                </div>
-                                            );
-                                        }}
-                                    </ConnectButton.Custom>
-                                </div>
-                            ) : isFinalStateForCloseButton && orderStatus === 'fulfilled' ? (
-                                <div className="w-full mb-4 flex gap-3">
-                                    <button
-                                        onClick={onClose}
-                                        className="flex-1 py-3 px-4 rounded-lg font-medium transition-colors bg-black text-white hover:bg-black/90 dark:bg-futarchyGray3 dark:text-black dark:hover:bg-futarchyGray3/80"
-                                    >
-                                        View Positions
-                                    </button>
-                                    <button
-                                        onClick={onClose}
-                                        className="flex-1 py-3 px-4 rounded-lg font-medium transition-colors border border-futarchyGray7 dark:border-futarchyDarkGray7 text-futarchyGray11 dark:text-futarchyGray112 hover:bg-futarchyGray3 dark:hover:bg-futarchyDarkGray5"
-                                    >
-                                        Close
-                                    </button>
-                                </div>
-                            ) : requiredChain.isWrongChain && !isProcessing && !isFinalStateForCloseButton ? (
-                                <button
-                                    onClick={requiredChain.switchToRequiredChain}
-                                    disabled={requiredChain.isSwitching}
-                                    className="w-full mb-4 py-3 px-4 rounded-lg font-medium transition-colors bg-black text-white hover:bg-black/90 dark:bg-futarchyGray3 dark:text-black dark:hover:bg-futarchyGray3/80"
-                                >
-                                    {requiredChain.isSwitching ? 'Switching network...' : `Switch to ${requiredChain.requiredChainName}`}
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={
-                                        isFinalStateForCloseButton
-                                            ? onClose
-                                            : handleConfirmSwap
-                                    }
-                                    disabled={(isProcessing && !isFinalStateForCloseButton) || transactionData.insufficientLiquidity || quoteUnavailableForExecution || (priceImpactTooHigh && !tradeAnywayAcknowledged)}
-                                    className={`w-full mb-4 py-3 px-4 rounded-lg font-medium transition-colors ${transactionData.insufficientLiquidity
-                                        ? 'bg-futarchyOrange7 text-futarchyOrange11 cursor-not-allowed opacity-60'
-                                        : isFinalStateForCloseButton
-                                            ? 'bg-futarchyCrimson7 text-futarchyCrimson11 hover:bg-futarchyCrimson8 dark:bg-futarchyCrimsonDark7 dark:text-futarchyCrimsonDark11 dark:hover:bg-futarchyCrimsonDark8'
-                                        : isProcessing
-                                            ? 'bg-futarchyGray6 text-futarchyGray11 dark:bg-futarchyDarkGray6 dark:text-futarchyDarkGray11 cursor-not-allowed'
-                                            : 'bg-black text-white hover:bg-black/90 dark:bg-futarchyGray3 dark:text-black dark:hover:bg-futarchyGray3/80'
-                                        }`}
-                                >
-                                    {isFinalStateForCloseButton
-                                        ? "Transaction Finished"
-                                        : isProcessing
-                                            ? 'Processing Swap'
-                                            : transactionData.insufficientLiquidity || quoteUnavailableForExecution
-                                                ? 'Quote Unavailable'
-                                                : priceImpactTooHigh && !tradeAnywayAcknowledged
-                                                    ? 'Acknowledge High Impact'
-                                                : transactionData.action === 'Redeem'
-                                                    ? 'Confirm Redeem'
-                                                    : 'Confirm Swap'
-                                    }
-                                </button>
-                            )}
-                        </div>
-                    </div> {/* End of modal content panel div */}
-                </div> {/* End of centering wrapper div */}
-            </motion.div> {/* End of backdrop motion.div */}
-            {debugMode && <DebugToast debugData={debugData} />}
-        </>
+    const explorerLink = transactionResultHash && (
+        <a href={`${explorerConfig.url}${transactionResultHash}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-link underline-offset-3 hover:underline">
+            View on {explorerConfig.name}
+            <span className="font-mono text-xs">({transactionResultHash.substring(0, 10)}…{transactionResultHash.substring(transactionResultHash.length - 8)})</span>
+            <Icon name="external-link" size={14} />
+        </a>
     );
 
-    // Return portal or null if no portal root
-    if (typeof document === 'undefined') return null;
-    const portalRoot = document.getElementById('modal-root');
-    if (!portalRoot) return null;
+    const mainLabel = isFinalStateForCloseButton
+        ? 'Close'
+        : isProcessing
+            ? 'Processing swap'
+            : transactionData.insufficientLiquidity || quoteUnavailableForExecution
+                ? 'Quote unavailable'
+                : priceImpactTooHigh && !tradeAnywayAcknowledged
+                    ? 'Acknowledge the price impact'
+                    : transactionData.action === 'Redeem'
+                        ? 'Confirm redeem'
+                        : 'Confirm swap';
 
-    return ReactDOM.createPortal(modalContent, portalRoot);
+    return (
+        <>
+            <Sheet
+                open
+                onClose={onClose}
+                title={transactionData.action === 'Redeem' ? 'Confirm redeem' : `${transactionData.action} ${isPass ? 'pass' : 'fail'}`}
+            >
+                <DetailList rows={rows} />
+
+                {transactionData.insufficientLiquidity && (
+                    <Notice tone="warn" title="Insufficient liquidity in this pool" className="mt-4">
+                        This pool does not have enough in-range liquidity to execute this trade.
+                    </Notice>
+                )}
+
+                {/* Slippage */}
+                <div className="mt-4 border-t border-line pt-4">
+                    <div className="flex items-center justify-between gap-3 text-ui">
+                        <span className="text-fg-2">
+                            Slippage tolerance
+                            {slippageWarning && !showSlippageSettings && (
+                                <span className="ml-2 text-caption text-warn">{slippageWarning.split(' ').slice(0, 2).join(' ')}</span>
+                            )}
+                        </span>
+                        <span className="flex items-center gap-2">
+                            <b className="font-mono font-normal tabular-nums">{getSafeSlippageTolerance()}%</b>
+                            <Button small variant="ghost" className="-mr-3" aria-expanded={showSlippageSettings} onClick={() => setShowSlippageSettings(!showSlippageSettings)}>
+                                {showSlippageSettings ? 'Done' : 'Change'}
+                            </Button>
+                        </span>
+                    </div>
+                    {showSlippageSettings && (
+                        <div className="mt-3 grid gap-2 rounded-row bg-surface-2 p-3">
+                            <div className="flex gap-2">
+                                {[1.0, 3.0, 5.0].map(value => {
+                                    const on = slippageTolerance === value && !customSlippage;
+                                    return (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            aria-pressed={on}
+                                            onClick={() => {
+                                                setSlippageTolerance(value);
+                                                setCustomSlippage('');
+                                                setSlippageWarning('');
+                                            }}
+                                            className={cn('h-9 rounded-row px-3 font-mono text-caption tabular-nums transition-colors', on ? 'bg-violet text-on-violet' : 'bg-surface text-fg-2 hover:text-fg')}
+                                        >
+                                            {value}%
+                                        </button>
+                                    );
+                                })}
+                                <label className="relative min-w-0 flex-1">
+                                    <span className="sr-only">Custom slippage, percent</span>
+                                    <input
+                                        type="number"
+                                        value={customSlippage}
+                                        onChange={(e) => handleSlippageChange(e.target.value)}
+                                        placeholder="Custom"
+                                        step="0.1"
+                                        min="0"
+                                        max="50"
+                                        className="h-9 w-full rounded-row bg-surface px-3 pr-7 font-mono text-caption text-fg tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                                    />
+                                    <span aria-hidden className="absolute top-1/2 right-3 -translate-y-1/2 text-caption text-fg-2">%</span>
+                                </label>
+                            </div>
+                            {slippageWarning && (
+                                <Notice tone={slippageWarning.includes('High slippage') ? 'neg' : 'warn'} className="bg-surface">
+                                    {slippageWarning}
+                                </Notice>
+                            )}
+                            <p className="text-xs text-fg-2">
+                                The transaction reverts if the price moves against you by more than {getSafeSlippageTolerance()}%.
+                            </p>
+                        </div>
+                    )}
+                </div>
+
+                {/* Hidden when the allowances for this swap are already at max */}
+                {!hideApprovalSection && (
+                    <label className="mt-4 flex cursor-pointer items-start gap-3">
+                        <input
+                            type="checkbox"
+                            checked={useUnlimitedApproval}
+                            onChange={(e) => setUseUnlimitedApproval(e.target.checked)}
+                            className="mt-0.5 size-4 shrink-0"
+                        />
+                        <span>
+                            <span className="block text-ui font-medium">Unlimited approval</span>
+                            <span className="block text-caption text-fg-2">Approve the maximum so later trades skip this step. Off, only this amount is approved.</span>
+                        </span>
+                    </label>
+                )}
+
+                <div className="mt-4 grid gap-3 empty:hidden">
+                    {impact !== null && impact > 5 && !priceImpactTooHigh && (
+                        <Notice tone="warn" title="High price impact">
+                            This trade moves the pool price by {impact.toFixed(2)}%. A smaller trade, or several, moves it less.
+                        </Notice>
+                    )}
+                    {priceImpactTooHigh && (
+                        <Notice tone="neg" title={impact > 99 ? 'Not enough liquidity' : 'Price impact too high'}>
+                            The pool is not deep enough for this size.
+                            <label className="mt-2 flex cursor-pointer items-center gap-2 font-medium">
+                                <input
+                                    type="checkbox"
+                                    checked={tradeAnywayAcknowledged}
+                                    onChange={(event) => setTradeAnywayAcknowledged(event.target.checked)}
+                                    className="size-4"
+                                />
+                                Trade anyway
+                            </label>
+                        </Notice>
+                    )}
+                    {requiredChain.isWrongChain && !isProcessing && !isFinalStateForCloseButton && (
+                        <Notice tone="neg">
+                            This market is on {requiredChain.requiredChainName}, but your wallet is on {requiredChain.walletChainName || 'another network'}.
+                        </Notice>
+                    )}
+                    {priceMoveNotice && <Notice tone="warn">{priceMoveNotice}</Notice>}
+                    {error && <Notice tone="neg" className="max-h-32 overflow-y-auto">{error}</Notice>}
+                    {pendingSteps.length > 0 && <TxSteps steps={pendingSteps} className="rounded-row bg-surface-2 p-4" />}
+
+                    {isFinalStateForCloseButton && orderStatus === 'fulfilled' && (
+                        <Notice tone="pos" title="Trade completed">
+                            <DetailList
+                                className="mt-2 text-caption"
+                                rows={[
+                                    { key: 'sent', label: 'You sent', value: transactionData.amount },
+                                    ...(transactionData.expectedReceiveAmount
+                                        ? [{ key: 'got', label: 'You received', value: `~${formatTokenAmount(transactionData.expectedReceiveAmount)} ${receiveSymbol}` }]
+                                        : []),
+                                    { key: 'outcome', label: 'Outcome', value: isPass ? 'Pass' : 'Fail' },
+                                    { key: 'route', label: 'Route', value: routeName },
+                                ]}
+                            />
+                            {explorerLink}
+                        </Notice>
+                    )}
+                    {isFinalStateForCloseButton && orderStatus !== 'fulfilled' && (
+                        <Notice tone="neg" title={`Trade ${orderStatus === 'expired' ? 'expired' : orderStatus === 'cancelled' ? 'cancelled' : 'failed'}`}>
+                            {explorerLink}
+                        </Notice>
+                    )}
+                </div>
+
+                <div className="mt-6 grid auto-cols-fr grid-flow-col gap-3">
+                    {!account ? (
+                        // RainbowKit's dialog cannot open above this one
+                        <Button variant="primary" block onClick={() => { onClose(); openConnectModal?.(); }}>Connect wallet</Button>
+                    ) : isFinalStateForCloseButton && orderStatus === 'fulfilled' ? (
+                        <>
+                            <Button variant="primary" block onClick={onClose}>View positions</Button>
+                            <Button variant="secondary" block onClick={onClose}>Close</Button>
+                        </>
+                    ) : requiredChain.isWrongChain && !isProcessing && !isFinalStateForCloseButton ? (
+                        <Button variant="primary" block onClick={requiredChain.switchToRequiredChain} disabled={requiredChain.isSwitching}>
+                            {requiredChain.isSwitching ? 'Switching network…' : `Switch to ${requiredChain.requiredChainName}`}
+                        </Button>
+                    ) : (
+                        <Button
+                            variant={isFinalStateForCloseButton ? 'neutral' : 'primary'}
+                            block
+                            onClick={isFinalStateForCloseButton ? onClose : handleConfirmSwap}
+                            disabled={(isProcessing && !isFinalStateForCloseButton) || transactionData.insufficientLiquidity || quoteUnavailableForExecution || (priceImpactTooHigh && !tradeAnywayAcknowledged)}
+                        >
+                            {isProcessing && !isFinalStateForCloseButton && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
+                            {mainLabel}
+                        </Button>
+                    )}
+                </div>
+            </Sheet>
+        </>
+    );
 });
 
 ConfirmSwapModal.displayName = 'ConfirmSwapModal';

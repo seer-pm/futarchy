@@ -36,11 +36,11 @@ export const EventsCard = ({
 
   return (
     <a href={getMarketUrl(eventID)} className="block hover:opacity-90 transition-opacity">
-      <div className="flex flex-col bg-futarchyGray2 dark:bg-transparent border-2 border-futarchyGray3 dark:border-futarchyGray112/40 rounded-2xl group relative cursor-pointer w-[392px] h-full shadow-sm hover:shadow-xl transition-all duration-300">
+      <div className="flex flex-col bg-futarchyGray2 dark:bg-transparent border-2 border-futarchyGray3 dark:border-futarchyGray112/40 rounded-2xl group relative cursor-pointer w-[392px] h-full shadow-xs hover:shadow-xl transition-all duration-300">
         {/* Top section with image */}
         <div className="bg-lightGray dark:bg-transparent flex flex-col justify-center relative rounded-t-xl w-[388px] h-[180px]">
-          <div className={`absolute inset-0 opacity-100 transition-opacity duration-300 bg-gradient-to-r ${currentGradient.gradient} rounded-t-xl`} />
-          <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-gradient-to-r ${currentGradient.hoverGradient} rounded-t-xl`} />
+          <div className={`absolute inset-0 opacity-100 transition-opacity duration-300 bg-linear-to-r ${currentGradient.gradient} rounded-t-xl`} />
+          <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-linear-to-r ${currentGradient.hoverGradient} rounded-t-xl`} />
           {image && (
             <div className="absolute inset-0 rounded-t-xl overflow-hidden" style={{ backgroundColor: "#151411" }}>
               <div className="w-full h-full scale-90">
@@ -123,11 +123,11 @@ export const MobileEventsCard = ({
 
   return (
     <a href={getMarketUrl(eventID)} className="block w-full hover:opacity-90 transition-opacity">
-      <div className="flex flex-col bg-futarchyGray2 dark:bg-transparent border-2 border-futarchyGray3 dark:border-futarchyGray112/40 rounded-2xl group relative w-full shadow-sm hover:shadow-xl transition-all duration-300">
+      <div className="flex flex-col bg-futarchyGray2 dark:bg-transparent border-2 border-futarchyGray3 dark:border-futarchyGray112/40 rounded-2xl group relative w-full shadow-xs hover:shadow-xl transition-all duration-300">
         {/* Top section with image */}
         <div className="bg-lightGray dark:bg-transparent flex flex-col justify-center relative rounded-t-xl h-[120px]">
-          <div className={`absolute inset-0 opacity-100 transition-opacity duration-300 bg-gradient-to-r ${currentGradient.gradient} rounded-t-xl`} />
-          <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-gradient-to-r ${currentGradient.hoverGradient} rounded-t-xl`} />
+          <div className={`absolute inset-0 opacity-100 transition-opacity duration-300 bg-linear-to-r ${currentGradient.gradient} rounded-t-xl`} />
+          <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 bg-linear-to-r ${currentGradient.hoverGradient} rounded-t-xl`} />
           {image && (
             <div className="absolute inset-0 rounded-t-xl overflow-hidden" style={{ backgroundColor: "#151411" }}>
               <div className="w-full h-full scale-90">

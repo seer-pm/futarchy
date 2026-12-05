@@ -530,7 +530,7 @@ export default function CreateOrganizationModal({ isOpen, onClose }) {
                                         type="color"
                                         value={primaryColor}
                                         onChange={(e) => setPrimaryColor(e.target.value)}
-                                        className="w-10 h-10 rounded cursor-pointer"
+                                        className="w-10 h-10 rounded-sm cursor-pointer"
                                     />
                                     <input
                                         type="text"
@@ -546,7 +546,7 @@ export default function CreateOrganizationModal({ isOpen, onClose }) {
                                     type="checkbox"
                                     checked={linkAfterCreate}
                                     onChange={(e) => setLinkAfterCreate(e.target.checked)}
-                                    className="rounded"
+                                    className="rounded-sm"
                                 />
                                 Link to Aggregator after creation
                             </label>

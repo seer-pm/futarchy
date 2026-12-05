@@ -272,12 +272,8 @@ test('every status call site derives it from resolveMarketStatus', async () => {
     const callSites = [
         'hooks/useAggregatorProposals.js',
         'hooks/useContractConfig.js',
-        'components/futarchyFi/companyList/page/EventsHighlightDataTransformer.jsx',
-        'components/futarchyFi/companyList/page/ResolvedEventsDataTransformer.jsx',
-        'components/futarchyFi/companyList/cards/highlightCards/EventHighlightCard.jsx',
         'components/futarchyFi/proposalsList/page/proposalsPage/ProposalsPage.jsx',
-        'components/futarchyFi/marketPage/showcase/MarketHero.jsx',
-        'components/futarchyFi/marketPage/showcase/MarketChartSection.jsx',
+        'components/futarchyFi/marketPage/showcase/useProposalStatus.js',
         'components/chart/SubgraphChart.jsx',
     ];
     for (const path of callSites) {
@@ -296,12 +292,7 @@ test('the market page config builds resolved / finalOutcome from the resolver, I
     assert.doesNotMatch(source, /metadataResolved/);
 });
 
-test('the hero, the cards and the milestone badge print the resolver\'s wording', async () => {
-    const hero = await read('components/futarchyFi/marketPage/showcase/MarketHero.jsx');
-    assert.match(hero, /label="Status"\s+value=\{marketStatus\.shortLabel\}/);
-    assert.match(hero, /text: marketStatus\.labelWithOutcome/);
-    assert.doesNotMatch(hero, /'Active'|'Resolved'|Resolved: /);
-
+test('the chart, the cards and the milestone badge print the resolver\'s wording', async () => {
     const chart = await read('components/chart/SubgraphChart.jsx');
     assert.doesNotMatch(chart, /Market Closed/);
     // The spot line and the Spot / Status cell follow the resolver's state,
@@ -312,10 +303,6 @@ test('the hero, the cards and the milestone badge print the resolver\'s wording'
     const tradePanel = await read('components/futarchyFi/marketPage/ShowcaseSwapComponent.jsx');
     assert.match(tradePanel, /resolveMarketStatus\(config\?\.marketInfo\)\.labelWithOutcome/);
     assert.doesNotMatch(tradePanel, /Market Closed/);
-
-    const closedCard = await read('components/futarchyFi/companyList/cards/highlightCards/HighlightCards.jsx');
-    assert.match(closedCard, /marketStatus\.outcomeLabel \|\| marketStatus\.shortLabel/);
-    assert.doesNotMatch(closedCard, /'Closed'|'Resolved'/);
 
     const milestoneCard = await read('components/futarchyFi/proposalsList/cards/ProposalsCard.jsx');
     assert.match(milestoneCard, /\{marketStatus\?\.labelWithOutcome \|\| statusText\}/);

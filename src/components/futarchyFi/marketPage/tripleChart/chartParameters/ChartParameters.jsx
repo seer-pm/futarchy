@@ -43,7 +43,7 @@ const ClickableParameterCard = ({ label, value, link }) => {
     hoverShadowClass = 'hover:shadow-[inset_0_0_0_2px_rgba(59,130,246,0.5)]'; // Blue
     labelHoverColorClass = 'group-hover:text-futarchyBlue9 dark:group-hover:text-futarchyBlue8';
   } else if (lowerCaseValue === 'no') {
-    valueColorClass = '!text-yellow-500 dark:!text-yellow-400';
+    valueColorClass = 'text-yellow-500! dark:text-yellow-400!';
     hoverShadowClass = 'hover:shadow-[inset_0_0_0_2px_rgba(234,179,8,0.5)]'; // Gold
     labelHoverColorClass = 'group-hover:text-yellow-500 dark:group-hover:text-yellow-400';
   }
@@ -107,7 +107,7 @@ const ChartParameters = ({
       <ParameterCard
         label="Yes Price"
         value={yesPrice === null ? <LoadingSpinner /> : `${formatWith(yesPrice, 'price', precisionConfig)} ${currency}`}
-        valueClassName={`!text-futarchyBlue9 dark:!text-futarchyBlue8 ${!chartFilters.yes ? '!opacity-50' : ''}`}
+        valueClassName={`!text-futarchyBlue9 dark:!text-futarchyBlue8 ${!chartFilters.yes ? 'opacity-50!' : ''}`}
         isClickable={true}
         isDisabled={!chartFilters.yes}
         onClick={() => onFilterClick && onFilterClick('yes')}
@@ -115,7 +115,7 @@ const ChartParameters = ({
       <ParameterCard
         label="No Price"
         value={noPrice === null ? <LoadingSpinner /> : `${formatWith(noPrice, 'price', precisionConfig)} ${currency}`}
-        valueClassName={`!text-yellow-500 dark:!text-yellow-400 ${!chartFilters.no ? '!opacity-50' : ''}`}
+        valueClassName={`text-yellow-500! dark:text-yellow-400! ${!chartFilters.no ? 'opacity-50!' : ''}`}
         isClickable={true}
         isDisabled={!chartFilters.no}
         onClick={() => onFilterClick && onFilterClick('no')}

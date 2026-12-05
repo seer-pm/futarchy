@@ -11,7 +11,7 @@ export const MobileTradeCard = ({ trade }) => {
   const { outcome, side, amountOut, amountIn, price, date } = trade;
 
   return (
-    <div className="flex-shrink-0 w-full h-full bg-futarchyGray2 dark:bg-futarchyDarkGray2 rounded-xl p-4 flex flex-col justify-between border-2 border-futarchyGray62 dark:border-futarchyGray11/70 text-futarchyDarkGray1 dark:text-white">
+    <div className="shrink-0 w-full h-full bg-futarchyGray2 dark:bg-futarchyDarkGray2 rounded-xl p-4 flex flex-col justify-between border-2 border-futarchyGray62 dark:border-futarchyGray11/70 text-futarchyDarkGray1 dark:text-white">
       {/* Top Row: Action & Price */}
       <div className="flex justify-between items-start w-full">
         <div className="flex space-x-4">

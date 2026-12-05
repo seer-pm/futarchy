@@ -39,6 +39,8 @@ import { executionPriceFor, exceedsAvailable } from '../../../utils/swapQuoteMat
 import { quoteSeerSwap } from '../../../utils/seerSwap';
 import { formatUnits } from 'viem';
 import { resolveMarketStatus } from '../../../utils/proposalLifecycle';
+import { Button, ChainDot, Icon, Segmented, cn } from '@seer-pm/ui-kit';
+import { formatPrice } from '../home/parts';
 
 // Opens only from the native-swap action — load it on demand.
 
@@ -103,7 +105,11 @@ const FUTARCHY_ROUTER_ABI = [
   }
 ];
 
-const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBalances, account, isConnected, onConnectWallet, proposalId, marketHasClosed, refetchBalances }) => {
+/**
+ * @param choose  { side: 'approved'|'reproved', at } from the page's Buy pass / Buy fail
+ *   buttons: selects that side to buy; `at` makes a repeated click count again
+ */
+const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBalances, account, isConnected, onConnectWallet, proposalId, marketHasClosed, refetchBalances, choose = null }) => {
   // Use contract config for dynamic token symbols
   const { config } = useContractConfig(proposalId);
 
@@ -148,7 +154,6 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
     executionPrice: null,
     error: null
   });
-  const [showPriceInfo, setShowPriceInfo] = useState(false);
   // Id of the latest quote request; a response for an older one is dropped
   const quoteRequestIdRef = useRef(0);
   const [tradeAnywayAcknowledged, setTradeAnywayAcknowledged] = useState(false);
@@ -187,6 +192,12 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
       borderColor: 'border-futarchyOrange6'
     }
   };
+
+  useEffect(() => {
+    if (!choose) return;
+    setSelectedOutcome(choose.side);
+    setSelectedAction('Buy');
+  }, [choose]);
 
   // Handler for outcome selection (Event Occurs/Doesn't Occur)
   const handleOutcomeSelect = useCallback((outcome) => {
@@ -932,498 +943,191 @@ const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBal
   const priceImpactTooHigh = hasPriceImpact && displayedPriceImpact > 15;
   const quoteUnavailable = (chainId === 1 || chainId === 100) && (quoterPreview.quotedAmountIn !== amount || !quoterPreview.amountOut);
 
+  // "Available" = wallet balance + the selected side's conditional tokens;
+  // the breakdown shows both parts so the sum isn't a silent surprise.
+  const availableBreakdown = (() => {
+    if (!account || !positions || isLoadingBalances) return null;
+    const outcomePrefix = selectedOutcome === 'approved' ? 'YES' : 'NO';
+    let baseBalance, outcomeBalance = '0', symbol, outcomeSymbol;
+    if (selectedAction === 'Buy') {
+      const currencyOutcome = (selectedOutcome === 'approved' ? positions?.currencyYes?.total : positions?.currencyNo?.total) || '0';
+      outcomeSymbol = `${outcomePrefix}_${getCurrencySymbol()}`;
+      if (selectedCurrency === getCurrencySymbol() || (selectedCurrency === 'WXDAI' && redirectToCOW)) {
+        baseBalance = balances?.sdaiBalance || '0';
+        outcomeBalance = currencyOutcome;
+        symbol = getCurrencySymbol();
+      } else if (selectedCurrency === 'WXDAI') {
+        // Native xDAI only (no position tokens)
+        return null;
+      } else {
+        baseBalance = positions?.wxdai || '0';
+        outcomeBalance = currencyOutcome;
+        symbol = 'WXDAI';
+      }
+    } else {
+      baseBalance = positions?.faot || '0';
+      outcomeBalance = (selectedOutcome === 'approved' ? positions?.companyYes?.total : positions?.companyNo?.total) || '0';
+      symbol = getCompanySymbol();
+      outcomeSymbol = `${outcomePrefix}_${getCompanySymbol()}`;
+    }
+    if (!(parseFloat(outcomeBalance) > 0)) return null;
+    return `${formatWith(parseFloat(baseBalance), 'balance')} ${symbol} + ${formatWith(parseFloat(outcomeBalance), 'balance')} ${outcomeSymbol}`;
+  })();
+
+  // The quote: what the trade gets at the quoted route, else an estimate at the pool price
+  const quoteRows = (() => {
+    const quoted = chainId === 1 || chainId === 100;
+    const outSymbol = selectedAction === 'Buy' ? getCompanySymbol() : getCurrencySymbol();
+    const inSymbol = selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol();
+    const sidePrice = Number(selectedOutcome === 'approved' ? prices?.yesPrice : prices?.noPrice);
+    const inputAmount = parseFloat(amount) || 0;
+    const rows = [['Price', Number.isFinite(sidePrice) && sidePrice > 0 ? `${formatPrice(sidePrice)} ${getCurrencySymbol()}` : '—']];
+    const getLabel = selectedAction === 'Buy' ? 'You get' : 'You receive';
+    if (quoted && quoterPreview.isLoading) rows.push([getLabel, 'Calculating…']);
+    else if (quoted && quoterPreview.insufficientLiquidity) rows.push([getLabel, 'Insufficient liquidity', 'text-neg']);
+    else if (quoted && quoterPreview.error) rows.push([getLabel, quoterPreview.error, 'text-neg font-sans']);
+    else if (quoted && quoterPreview.amountOut) {
+      const out = Number(quoterPreview.amountOut);
+      rows.push([getLabel, `${formatTokenAmount(quoterPreview.amountOut)} ${outSymbol}`]);
+      if (out > 0 && inputAmount > 0) rows.push(['Avg price', `${formatWith(selectedAction === 'Buy' ? inputAmount / out : out / inputAmount, 'price')} ${getCurrencySymbol()}`]);
+      const after = quoterPreview.priceAfter || quoterPreview.executionPrice;
+      if (after) rows.push(['Price after', formatWith(parseFloat(after), 'price')]);
+      if (hasPriceImpact) rows.push(['Price impact', `${displayedPriceImpact < 0.01 ? displayedPriceImpact.toFixed(4) : displayedPriceImpact.toFixed(2)}%`, displayedPriceImpact > 1 ? 'text-neg' : '']);
+    } else if (Number.isFinite(sidePrice) && sidePrice > 0) {
+      rows.push([getLabel, `${formatTokenAmount(selectedAction === 'Buy' ? inputAmount / sidePrice : inputAmount * sidePrice)} ${outSymbol} (estimate)`]);
+    }
+    rows.push([`If it ${selectedOutcome === 'approved' ? 'fails' : 'passes'}`, `${formatTokenAmount(inputAmount)} ${inSymbol} back`]);
+    return rows;
+  })();
+
   return (
     <>
-      <div className="relative flex flex-col bg-futarchyGray3 dark:bg-futarchyDarkGray3 rounded-3xl border-2 border-futarchyGray62 dark:border-futarchyGray11/70 overflow-hidden">
-        {marketHasClosed && (
-          <div className="absolute inset-0 bg-black/20 backdrop-blur-sm z-10 flex items-center justify-center">
-            <span className="text-white text-2xl font-bold bg-black/50 px-6 py-3 rounded-lg">
-              {resolveMarketStatus(config?.marketInfo).labelWithOutcome}
-            </span>
-          </div>
-        )}
-        {/* Add connection status display */}
-        {connectionError && (
-          <div className="p-4 bg-red-100 text-red-700 text-sm">
-            {connectionError}
-          </div>
-        )}
-
-        {isConnecting && (
-          <div className="p-4 bg-blue-100 text-blue-700 text-sm">
-            Connecting to MetaMask...
-          </div>
-        )}
-
-        {/* Add error display */}
-        {error && (
-          <div className="p-4 bg-red-100 dark:bg-red-900/20 border border-red-200 dark:border-red-900/30 text-red-700 dark:text-red-300 text-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Yes/No Selector as Tabs */}
-        <div className="h-16 px-4 pt-4 border-b-2 border-futarchyGray62 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2">
-          <div className="grid grid-cols-2 gap-3 -mb-px">
-            <button
-              onClick={() => handleOutcomeSelect('approved')}
-              className={`group relative overflow-hidden flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold transition-colors duration-200 ease-in-out rounded-t-2xl ${selectedOutcome === 'approved'
-                ? 'bg-futarchyBlue3 dark:bg-futarchyBlue6/40 text-futarchyBlue11 dark:text-futarchyBlue6 border-2 border-b-0 border-futarchyBlue7'
-                : 'bg-transparent text-futarchyGray11 border-2 border-transparent'
-                }`}
-            >
-              <svg
-                className="w-5 h-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span>If Yes</span>
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedOutcome === 'approved' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
-            </button>
-
-            <button
-              onClick={() => handleOutcomeSelect('reproved')}
-              className={`group relative overflow-hidden flex items-center justify-center gap-2 py-3 px-4 text-sm font-semibold transition-colors duration-200 ease-in-out rounded-t-2xl ${selectedOutcome === 'reproved'
-                ? 'bg-futarchyGold3 dark:bg-futarchyGold6/30 text-futarchyGold11 dark:text-futarchyGold6 border-2 border-b-0 border-futarchyGold9'
-                : 'bg-transparent text-futarchyGray11 border-2 border-transparent'
-                }`}
-            >
-              <svg
-                className="w-5 h-5"
-                viewBox="0 0 20 20"
-                fill="currentColor"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span>If No</span>
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedOutcome === 'reproved' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
-            </button>
-          </div>
+      <section aria-labelledby="sa-trade-h" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="sa-trade-h" className="text-lead font-medium">Trade</h2>
+          <span className="flex items-center gap-1.5 text-xs text-fg-2">{getCurrencySymbol()} · <ChainDot chainId={Number(chainId) || 100} /></span>
         </div>
 
-        <div className="p-4 space-y-3">
-          {/* Buy/Sell Buttons */}
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              onClick={() => handleActionSelect('Buy')}
-              className={`group relative overflow-hidden py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 ease-in-out border-2 ${selectedAction === 'Buy'
-                ? 'bg-futarchyTeal4 text-futarchyTeal11 border-futarchyTeal7 dark:bg-futarchyTeal6/50 dark:text-futarchyTeal4 dark:border-futarchyTeal6'
-                : 'bg-futarchyGray2 text-futarchyGray11 border-futarchyGray62 dark:bg-futarchyDarkGray2 dark:text-futarchyGray112 dark:border-futarchyGray112/40'
-                }`}
-            >
-              Buy
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedAction === 'Buy' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
-            </button>
-            <button
-              onClick={() => handleActionSelect('Sell')}
-              className={`group relative overflow-hidden py-3 px-4 rounded-xl text-sm font-semibold transition-all duration-200 ease-in-out border-2 ${selectedAction === 'Sell'
-                ? 'bg-futarchyCrimson4 text-futarchyCrimson11 border-futarchyCrimson9 dark:bg-futarchyCrimson9/60 dark:text-futarchyCrimson7 dark:border-futarchyCrimson9'
-                : 'bg-futarchyGray2 text-futarchyGray11 border-futarchyGray62 dark:bg-futarchyDarkGray2 dark:text-futarchyGray112 dark:border-futarchyGray112/40'
-                }`}
-            >
-              Sell
-              <div className={`absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent ${selectedAction === 'Sell' ? 'via-white/20' : 'via-black/10'} dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none`}></div>
-            </button>
-          </div>
+        {/* Failures and wallet prompts keep their own notice */}
+        {[connectionError, isConnecting && 'Connecting to your wallet…', error].filter(Boolean).map((text) => (
+          <p key={text} role="alert" className="flex items-start gap-2 rounded-card bg-surface-2 p-3 text-caption leading-snug text-fg-2">
+            <Icon name="info" size={14} className="mt-0.5" /><span>{text}</span>
+          </p>
+        ))}
 
-          {/* Amount Input */}
-          <div>
-            <label className="text-futarchyGray12 dark:text-futarchyGray3 text-xs font-semibold mb-1 block">
-              Amount ({selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol()})
-            </label>
-            <div className="relative">
-              <div className="flex items-center border-2 border-futarchyGray62 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2 rounded-xl h-12">
+        {marketHasClosed ? (
+          <p className="flex items-start gap-2 rounded-card bg-surface-2 p-3 text-caption leading-snug">
+            <Icon name="check" size={16} className="mt-0.5 text-pass" />
+            <span>{resolveMarketStatus(config?.marketInfo).labelWithOutcome}. Trading has ended; winning tokens redeem below.</span>
+          </p>
+        ) : (
+          <>
+            <Segmented
+              label="Buy or sell"
+              block
+              value={selectedAction}
+              onChange={handleActionSelect}
+              options={[{ value: 'Buy', label: 'Buy' }, { value: 'Sell', label: 'Sell' }]}
+            />
+
+            <div role="radiogroup" aria-label="Side of the proposal" className="grid gap-2">
+              <span className="text-caption font-medium">Outcome</span>
+              {[['approved', 'Pass', prices?.yesPrice, 'bg-pass'], ['reproved', 'Fail', prices?.noPrice, 'bg-fail']].map(([side, word, price, dot]) => (
+                <button
+                  key={side}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedOutcome === side}
+                  onClick={() => handleOutcomeSelect(side)}
+                  className={cn(
+                    'flex h-14 cursor-pointer items-center gap-2.5 rounded-card bg-surface-2 px-4 text-left text-ui transition-shadow duration-150',
+                    selectedOutcome === side ? 'bg-violet-soft shadow-[inset_0_0_0_2px_var(--violet)]' : 'hover:shadow-[inset_0_0_0_1px_var(--text-2)]',
+                  )}
+                >
+                  <i aria-hidden className={cn('size-2 rounded-full', dot)} />
+                  <span>{word}</span>
+                  <b className="ml-auto font-mono font-normal tabular-nums">
+                    {prices?.isLoading ? '…' : Number.isFinite(Number(price)) && price !== null ? formatPrice(Number(price)) : '—'}
+                  </b>
+                </button>
+              ))}
+            </div>
+
+            <div className="grid gap-2">
+              <label htmlFor="sa-trade-amount" className="text-caption font-medium">Amount</label>
+              <div className="flex h-12 items-center gap-2 rounded-card bg-surface-2 px-4 shadow-[inset_0_0_0_1px_var(--input-border)] focus-within:shadow-[inset_0_0_0_2px_var(--focus)]">
                 <input
+                  id="sa-trade-amount"
                   type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
                   value={amount}
                   onChange={handleAmountChange}
-                  className="flex-1 h-full px-4 bg-transparent text-futarchyGray12 dark:text-futarchyGray3 focus:outline-none rounded-xl"
+                  className="h-full w-0 min-w-0 flex-1 bg-transparent font-mono text-body outline-none"
                   placeholder="0.00"
                 />
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center">
-                  <button
-                    onClick={account ? handleMaxClick : undefined}
-                    className={`px-2 py-1 bg-futarchyGray4 dark:bg-transparent text-futarchyGray11 rounded text-xs font-medium hover:bg-futarchyGray5 transition-colors ${!account ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
-                  >
-                    Max
-                  </button>
-                </div>
+                <span className="text-caption text-fg-2">{selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol()}</span>
               </div>
-            </div>
-          </div>
-
-          {/* Balance Section */}
-          {(() => {
-            // "Available" = wallet balance + the selected side's conditional
-            // tokens. Show both parts so the sum isn't a silent surprise.
-            const outcomePrefix = selectedOutcome === 'approved' ? 'YES' : 'NO';
-            let baseBalance = '0';
-            let outcomeBalance = '0';
-            let symbol;
-            let outcomeSymbol;
-
-            if (selectedAction === 'Buy') {
-              const currencyOutcome = (selectedOutcome === 'approved'
-                ? positions?.currencyYes?.total
-                : positions?.currencyNo?.total) || '0';
-              outcomeSymbol = `${outcomePrefix}_${getCurrencySymbol()}`;
-              if (selectedCurrency === getCurrencySymbol() || (selectedCurrency === 'WXDAI' && redirectToCOW)) {
-                // Currency mode (or WXDAI routed through CoW): currency + position tokens
-                baseBalance = balances?.sdaiBalance || '0';
-                outcomeBalance = currencyOutcome;
-                symbol = getCurrencySymbol();
-              } else if (selectedCurrency === 'WXDAI') {
-                // Native xDAI only (no position tokens)
-                baseBalance = balances?.nativeBalance || '0';
-                symbol = 'xDAI';
-              } else {
-                // Fallback mode: WXDAI + position tokens
-                baseBalance = positions?.wxdai || '0';
-                outcomeBalance = currencyOutcome;
-                symbol = 'WXDAI';
-              }
-            } else {
-              // Sell: company token + position tokens
-              baseBalance = positions?.faot || '0';
-              outcomeBalance = (selectedOutcome === 'approved'
-                ? positions?.companyYes?.total
-                : positions?.companyNo?.total) || '0';
-              symbol = getCompanySymbol();
-              outcomeSymbol = `${outcomePrefix}_${getCompanySymbol()}`;
-            }
-
-            // The total shown is availableBalance.display, the same value the
-            // insufficient-balance check reads; only the breakdown is computed here.
-            let breakdownText = null;
-            if (account && positions && !isLoadingBalances && parseFloat(outcomeBalance) > 0) {
-              breakdownText = `${formatWith(parseFloat(baseBalance), 'balance')} ${symbol} + ${formatWith(parseFloat(outcomeBalance), 'balance')} ${outcomeSymbol}`;
-            }
-
-            return (
-              <div className="mt-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-futarchyGray11 dark:text-futarchyGray112">Available</span>
-                  <span
-                    onClick={account ? handleMaxClick : undefined}
-                    title={breakdownText ? `Wallet ${symbol} + ${outcomeSymbol} you already hold: ${breakdownText}` : undefined}
-                    className={`text-futarchyGray12 dark:text-futarchyGray112 font-medium ${account ? 'cursor-pointer hover:text-futarchyGray11 transition-colors' : ''}`}
-                  >
-                    {availableBalance.display}
-                  </span>
-                </div>
-                {breakdownText && (
-                  <div className="flex justify-end text-[10px] text-futarchyGray11 dark:text-futarchyGray112">
-                    {breakdownText}
-                  </div>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                {['10', '50', '100'].map((v) => (
+                  <button key={v} type="button" onClick={() => handleAmountChange({ target: { value: v } })} className="h-8 cursor-pointer rounded-full bg-surface-2 px-3 font-mono text-caption hover:bg-surface-3">{v}</button>
+                ))}
+                <button type="button" disabled={!account} onClick={handleMaxClick} className="h-8 cursor-pointer rounded-full bg-surface-2 px-3 text-caption hover:bg-surface-3 disabled:cursor-not-allowed disabled:opacity-50">Max</button>
               </div>
-            );
-          })()}
-
-          {/* GET MORE SDAI Button - Show when redirectToCOW is true, in WXDAI mode, and in Buy mode */}
-          {redirectToCOW && selectedCurrency === 'WXDAI' && selectedAction === 'Buy' && (
-            <div className="flex justify-end">
-              <a
-                href={`https://swap.cow.fi/#/${config?.chainId || 100}/swap/_/${config?.BASE_TOKENS_CONFIG?.currency?.address}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs font-medium text-futarchyBlue11 dark:text-futarchyBlue9 hover:text-futarchyBlue9 dark:hover:text-futarchyBlue7 underline cursor-pointer"
-                title={`Get ${getCurrencySymbol()}`}
-              >
-                Get {getCurrencySymbol()}
-              </a>
-            </div>
-          )}
-
-          {/* Outcomes Section */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <h3 className="text-futarchyGray12 dark:text-futarchyGray3 text-xs font-semibold">
-                Outcomes
-              </h3>
-              {/* Show toggle on Ethereum mainnet and Gnosis Chain when quote data is available */}
-              {(chainId === 1 || chainId === 100) && quoterPreview.currentPrice && (
-                <button
-                  onClick={() => setShowPriceInfo(!showPriceInfo)}
-                  className="flex items-center gap-1 text-[10px] text-futarchyGray11 dark:text-futarchyGray8 hover:text-futarchyGray12 dark:hover:text-futarchyGray3 transition-colors"
-                  title={showPriceInfo ? "Hide price details" : "Show price details"}
+              <p className="flex justify-between gap-3 text-xs text-fg-2" title={availableBreakdown ? `Wallet + tokens you already hold: ${availableBreakdown}` : undefined}>
+                <span>Available</span>
+                <span className="font-mono tabular-nums text-fg">{availableBalance.display}</span>
+              </p>
+              {availableBreakdown && <p className="text-right text-[11px] text-fg-2">{availableBreakdown}</p>}
+              {/* GET MORE SDAI - when redirectToCOW is on, in WXDAI mode, buying */}
+              {redirectToCOW && selectedCurrency === 'WXDAI' && selectedAction === 'Buy' && (
+                <a
+                  href={`https://swap.cow.fi/#/${config?.chainId || 100}/swap/_/${config?.BASE_TOKENS_CONFIG?.currency?.address}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="justify-self-end text-xs text-link"
                 >
-                  <span>More info</span>
-                  <svg
-                    className={`w-3 h-3 transition-transform ${showPriceInfo ? 'rotate-180' : ''}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
+                  Get {getCurrencySymbol()} ↗
+                </a>
               )}
             </div>
-            <div className="flex rounded-2xl border-2 border-futarchyGray62 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2 overflow-hidden">
-              {selectedOutcome === 'reproved' ? (
-                <>
-                  <div className="flex-1 flex flex-col items-center p-3 border-r-2 border-futarchyGray62 dark:border-futarchyGray112/40">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-futarchyGold7 animate-pulse"></div>
-                      <span className="text-sm text-futarchyGray11 dark:text-white/70 font-medium">If No</span>
-                    </div>
-                    <span className="text-sm font-semibold h-6 flex items-center text-futarchyGold9">
-                      {(() => {
-                        // Show quoter preview on Ethereum and Gnosis Chain
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.isLoading) {
-                          return (
-                            <span className="inline-flex items-center gap-1">
-                              <svg className="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                              </svg>
-                              <span className="text-xs">Loading...</span>
-                            </span>
-                          );
-                        }
 
-                        // Insufficient liquidity check — covers both quoter success (extreme impact) and failure (no liquidity)
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.insufficientLiquidity) {
-                          return <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 text-[10px]" title={quoterPreview.error || undefined}>Insufficient liquidity</span>;
-                        }
-
-                        // Any other quote failure: show its reason, not a spot-price estimate
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.error) {
-                          return <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 text-[10px] leading-tight text-center" title={quoterPreview.error}>{quoterPreview.error}</span>;
-                        }
-
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.amountOut) {
-                          const symbol = selectedAction === 'Buy' ? getCompanySymbol() : getCurrencySymbol();
-                          return `${formatTokenAmount(quoterPreview.amountOut)} ${symbol}`;
-                        }
-
-                        // Fallback to price calculation
-                        const inputAmount = parseFloat(amount) || 0;
-                        const noPrice = prices?.noPrice;
-                        if (!noPrice) return '0.00';
-
-                        const value = selectedAction === 'Buy'
-                          ? inputAmount / noPrice
-                          : inputAmount * noPrice;
-                        const symbol = selectedAction === 'Buy' ? getCompanySymbol() : getCurrencySymbol();
-                        return `${formatTokenAmount(value)} ${symbol} (estimate)`;
-                      })()}
-                    </span>
-                    <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">
-                      {chainId === 1 && quoterPreview.amountOut ? 'Receive' : 'Receive'}
-                    </span>
-                    {/* Price info - on Ethereum mainnet and Gnosis Chain when we have quote data */}
-                    {(chainId === 1 || chainId === 100) && quoterPreview.currentPrice && showPriceInfo && (
-                      <div className="mt-2 pt-2 border-t border-futarchyGold6 dark:border-futarchyGold6/30 w-full space-y-1">
-                        <div className="flex justify-between items-center text-[10px]">
-                          <span className="text-futarchyGray11 dark:text-white/50">Price Now</span>
-                          <span className="text-futarchyGold11 dark:text-futarchyGold9 font-mono">{parseFloat(quoterPreview.currentPrice).toFixed(4)}</span>
-                        </div>
-                        {(() => {
-                          const afterPrice = quoterPreview.priceAfter || quoterPreview.executionPrice;
-                          const val = Number(quoterPreview.priceImpactPct);
-                          if (!afterPrice || !Number.isFinite(val)) {
-                            return (
-                              <div className="flex justify-between items-center text-[10px]">
-                                <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 text-[9px]">Insufficient liquidity</span>
-                              </div>
-                            );
-                          }
-                          return (
-                            <>
-                              <div className="flex justify-between items-center text-[10px]">
-                                <span className="text-futarchyGray11 dark:text-white/50">After Swap</span>
-                                <span className="text-futarchyGold11 dark:text-futarchyGold9 font-mono">{parseFloat(afterPrice).toFixed(4)}</span>
-                              </div>
-                              <div className="flex justify-between items-center text-[10px]">
-                                <span className="text-futarchyGray11 dark:text-white/50">
-                                  Price Impact
-                                </span>
-                                <span className={`font-medium ${val > 1 ? 'text-futarchyCrimson9' : 'text-futarchyGreen9'}`}>
-                                  {val < 0.01 ? val.toFixed(4) : val.toFixed(2)}%
-                                </span>
-                              </div>
-                            </>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 flex flex-col items-center p-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-futarchyBlue9 animate-pulse"></div>
-                      <span className="text-sm text-futarchyGray11 dark:text-white/70 font-medium">If Yes</span>
-                    </div>
-                    <span className="text-sm font-semibold h-6 flex items-center text-futarchyBlue9">
-                      {(() => {
-                        const value = parseFloat(amount) || 0;
-                        const symbol = selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol();
-                        return `${formatTokenAmount(value)} ${symbol} (estimate)`;
-                      })()}
-                    </span>
-                    <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">Recover</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex-1 flex flex-col items-center p-3 border-r-2 border-futarchyGray62 dark:border-futarchyGray112/40">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-futarchyBlue9 animate-pulse"></div>
-                      <span className="text-sm text-futarchyGray11 dark:text-white/70 font-medium">If Yes</span>
-                    </div>
-                    <span className="text-sm font-semibold h-6 flex items-center text-futarchyBlue9">
-                      {(() => {
-                        // Show quoter preview on Ethereum and Gnosis Chain
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.isLoading) {
-                          return (
-                            <span className="inline-flex items-center gap-1">
-                              <svg className="animate-spin h-3 w-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                              </svg>
-                              <span className="text-xs">Loading...</span>
-                            </span>
-                          );
-                        }
-
-                        // Insufficient liquidity check — covers both quoter success (extreme impact) and failure (no liquidity)
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.insufficientLiquidity) {
-                          return <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 text-[10px]" title={quoterPreview.error || undefined}>Insufficient liquidity</span>;
-                        }
-
-                        // Any other quote failure: show its reason, not a spot-price estimate
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.error) {
-                          return <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 text-[10px] leading-tight text-center" title={quoterPreview.error}>{quoterPreview.error}</span>;
-                        }
-
-                        if ((chainId === 1 || chainId === 100) && quoterPreview.amountOut) {
-                          const symbol = selectedAction === 'Buy' ? getCompanySymbol() : getCurrencySymbol();
-                          return `${formatTokenAmount(quoterPreview.amountOut)} ${symbol}`;
-                        }
-
-                        // Fallback to price calculation
-                        const inputAmount = parseFloat(amount) || 0;
-                        const yesPrice = prices?.yesPrice;
-                        if (!yesPrice) return '0.00';
-
-                        const value = selectedAction === 'Buy'
-                          ? inputAmount / yesPrice
-                          : inputAmount * yesPrice;
-                        const symbol = selectedAction === 'Buy' ? getCompanySymbol() : getCurrencySymbol();
-                        return `${formatTokenAmount(value)} ${symbol}`;
-                      })()}
-                    </span>
-                    <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">
-                      {chainId === 1 && quoterPreview.amountOut ? 'Receive' : 'Receive'}
-                    </span>
-                    {/* Price info - on Ethereum mainnet and Gnosis Chain when we have quote data */}
-                    {(chainId === 1 || chainId === 100) && quoterPreview.currentPrice && showPriceInfo && (
-                      <div className="mt-2 pt-2 border-t border-futarchyBlue6 dark:border-futarchyBlue6/30 w-full space-y-1">
-                        <div className="flex justify-between items-center text-[10px]">
-                          <span className="text-futarchyGray11 dark:text-white/50">Price Now</span>
-                          <span className="text-futarchyBlue11 dark:text-futarchyBlue9 font-mono">{parseFloat(quoterPreview.currentPrice).toFixed(4)}</span>
-                        </div>
-                        {(() => {
-                          const afterPrice = quoterPreview.priceAfter || quoterPreview.executionPrice;
-                          const val = Number(quoterPreview.priceImpactPct);
-                          if (!afterPrice || !Number.isFinite(val)) {
-                            return (
-                              <div className="flex justify-between items-center text-[10px]">
-                                <span className="text-futarchyOrange11 dark:text-futarchyOrangeDark11 text-[9px]">Insufficient liquidity</span>
-                              </div>
-                            );
-                          }
-                          return (
-                            <>
-                              <div className="flex justify-between items-center text-[10px]">
-                                <span className="text-futarchyGray11 dark:text-white/50">After Swap</span>
-                                <span className="text-futarchyBlue11 dark:text-futarchyBlue9 font-mono">{parseFloat(afterPrice).toFixed(4)}</span>
-                              </div>
-                              <div className="flex justify-between items-center text-[10px]">
-                                <span className="text-futarchyGray11 dark:text-white/50">
-                                  Price Impact
-                                </span>
-                                <span className={`font-medium ${val > 1 ? 'text-futarchyCrimson9' : 'text-futarchyGreen9'}`}>
-                                  {val < 0.01 ? val.toFixed(4) : val.toFixed(2)}%
-                                </span>
-                              </div>
-                            </>
-                          );
-                        })()}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 flex flex-col items-center p-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full bg-futarchyGold7 animate-pulse"></div>
-                      <span className="text-sm text-futarchyGray11 dark:text-white/70 font-medium">If No</span>
-                    </div>
-                    <span className="text-sm font-semibold h-6 flex items-center text-futarchyGold9">
-                      {(() => {
-                        const value = parseFloat(amount) || 0;
-                        const symbol = selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol();
-                        return `${formatTokenAmount(value)} ${symbol}`;
-                      })()}
-                    </span>
-                    <span className="text-xs text-futarchyGray11 dark:text-futarchyGray112">Recover</span>
-                  </div>
-                </>
-              )}
-            </div>
-            {quoterPreview.amountOut && hasPriceImpact && displayedPriceImpact > 1 && (
-              <div className={`mt-2 text-xs ${priceImpactTooHigh ? 'text-futarchyCrimson11' : 'text-futarchyOrange11'}`}>
-                Price impact {displayedPriceImpact.toFixed(2)}%
-              </div>
-            )}
+            <dl aria-live="polite" className="grid gap-2 rounded-card bg-surface-2 p-4 text-caption">
+              {quoteRows.map(([label, value, tone]) => (
+                <div key={label} className="flex justify-between gap-3">
+                  <dt className="text-fg-2">{label}</dt>
+                  <dd className={cn('text-right font-mono tabular-nums', tone)}>{value}</dd>
+                </div>
+              ))}
+            </dl>
             {priceImpactTooHigh && (
-              <label className="mt-2 flex items-start gap-2 text-xs text-futarchyCrimson11 cursor-pointer">
+              <label className="flex cursor-pointer items-start gap-2 text-xs text-neg">
                 <input
                   type="checkbox"
                   checked={tradeAnywayAcknowledged}
                   onChange={(event) => setTradeAnywayAcknowledged(event.target.checked)}
                   className="mt-0.5"
                 />
-                <span>
-                  Price impact too high — pool depth insufficient for this size. Trade anyway.
-                </span>
+                <span>Price impact too high — pool depth insufficient for this size. Trade anyway.</span>
               </label>
             )}
-          </div>
 
-          {/* Confirm Transaction Button */}
-          {account ? (
-            <button
-              onClick={handleConfirmClick}
-              className="group relative overflow-hidden w-full py-3 px-4 rounded-xl font-semibold transition-colors text-sm bg-futarchyGray2 dark:bg-futarchyDarkGray2 border-2 border-futarchyGray62 dark:border-futarchyGray112/40 text-black dark:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!amount || parseFloat(amount) <= 0 || marketHasClosed || insufficientBalance || quoterPreview.isLoading || quoteUnavailable || quoterPreview.insufficientLiquidity || (priceImpactTooHigh && !tradeAnywayAcknowledged)}
-            >
-              <span className="relative z-10">{insufficientBalance ? 'Insufficient balance' : quoterPreview.isLoading ? 'Calculating...' : quoterPreview.insufficientLiquidity || quoteUnavailable ? 'Quote Unavailable' : priceImpactTooHigh && !tradeAnywayAcknowledged ? 'Acknowledge High Impact' : 'Confirm Swap'}</span>
-              {(amount && parseFloat(amount) > 0 && !marketHasClosed) && (
-                <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
-              )}
-            </button>
-          ) : (
-            <button
-              onClick={onConnectWallet}
-              className="group relative overflow-hidden w-full py-3 px-4 rounded-xl font-semibold transition-colors text-sm bg-futarchyGray2 dark:bg-futarchyDarkGray2 border-2 border-futarchyGray62 dark:border-futarchyGray112/40 text-black dark:text-white"
-            >
-              <span className="relative z-10">Connect Wallet</span>
-              <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/20 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
-            </button>
-          )}
-        </div>
-      </div>
+            {account ? (
+              <Button
+                variant="primary"
+                block
+                onClick={handleConfirmClick}
+                disabled={!amount || parseFloat(amount) <= 0 || marketHasClosed || insufficientBalance || quoterPreview.isLoading || quoteUnavailable || quoterPreview.insufficientLiquidity || (priceImpactTooHigh && !tradeAnywayAcknowledged)}
+              >
+                {insufficientBalance ? 'Insufficient balance' : quoterPreview.isLoading ? 'Calculating…' : quoterPreview.insufficientLiquidity || quoteUnavailable ? 'Quote unavailable' : priceImpactTooHigh && !tradeAnywayAcknowledged ? 'Acknowledge high impact' : `${selectedAction} ${selectedOutcome === 'approved' ? 'pass' : 'fail'} ${getCompanySymbol()}`}
+              </Button>
+            ) : (
+              <Button variant="primary" block onClick={onConnectWallet}>Connect wallet</Button>
+            )}
+          </>
+        )}
+        <p className="text-xs text-fg-2">{getCurrencySymbol()} on <ChainDot chainId={Number(chainId) || 100} className="align-middle" /> · prices are raw pool prices</p>
+      </section>
 
       {isConfirmModalOpen && (
         <ConfirmSwapModal

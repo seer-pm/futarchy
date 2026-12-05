@@ -1,5 +1,6 @@
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
+import { PageNotFound } from '../../components/site/PageStates';
 import {
   getStaticMarketAddresses, 
   getMarketConfig, 
@@ -15,14 +16,7 @@ const MarketPageShowcase = dynamic(
 export default function DynamicMarketPage({ address, seoData, marketConfig }) {
   // If no config exists, show 404 or redirect
   if (!marketConfig) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-white">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-800 mb-4">Market Not Found</h1>
-          <p className="text-gray-600">The market address {address} is not configured.</p>
-        </div>
-      </div>
-    );
+    return <PageNotFound title="Market not found" lead={`The market address ${address} is not configured.`} />;
   }
 
   return (

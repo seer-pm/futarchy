@@ -61,7 +61,7 @@ npm run merge <proposalAddr>                # Merge conditional tokens back to c
 src/
 ├── pages/              # Next.js pages (routing); markets/[address].js is the market page
 ├── components/
-│   └── futarchyFi/    # Main app components (marketPage/, companyList/, ...)
+│   └── futarchyFi/    # Main app components (home/, organization/, marketPage/, ...)
 ├── hooks/             # Custom React hooks (useContractConfig, usePoolData, ...)
 ├── adapters/          # Registry / subgraph -> app config adapters
 ├── services/          # Shared GraphQL fetchers + request dedup (requestCache.js)
@@ -140,8 +140,7 @@ docs/                  # Notes and integration write-ups; docs/archive/ holds ol
 4. **RPC Resilience**
    - Endpoint list in `config/rpcEndpoints.js`; endpoint choice is viem's `fallback`
      transport from `utils/rpcClient.js`, used by wagmi, the viem clients and the ethers
-     provider. Nothing rotates endpoints by hand (`activeMarketLiquidity.js` posts
-     batched eth_calls to the primary only)
+     provider. Nothing rotates endpoints by hand
    - Each request starts at the configured endpoint; a transient failure moves only that
      request on. Contract errors (reverts) are answers and never switch endpoints
    - `utils/retryWithBackoff.js` exists but nothing in `src/` imports it
