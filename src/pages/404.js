@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Head from 'next/head';
-import Link from 'next/link';
+import { PageLoading, PageNotFound } from '../components/site/PageStates';
 
 // Match /market/<addr>, /markets/<addr>, /market/<addr>/, optional trailing slash
 // and preserve any query string / hash.
@@ -37,19 +37,7 @@ export default function Custom404() {
         <title>{redirecting ? 'Loading market…' : 'Page not found'} — Futarchy</title>
         <meta name="robots" content="noindex" />
       </Head>
-      <div className="flex flex-col items-center justify-center min-h-screen bg-white text-gray-800 px-6">
-        {redirecting ? (
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-futarchyLavender" />
-        ) : (
-          <div className="text-center max-w-md">
-            <h1 className="text-3xl font-bold mb-3">Page not found</h1>
-            <p className="text-gray-600 mb-6">
-              We couldn&apos;t find what you were looking for.
-            </p>
-            <Link href="/" className="text-futarchyBlue9 underline">Back to home</Link>
-          </div>
-        )}
-      </div>
+      {redirecting ? <PageLoading label="Loading…" /> : <PageNotFound />}
     </>
   );
 }

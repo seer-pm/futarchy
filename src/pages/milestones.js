@@ -4,16 +4,13 @@ import { useEffect, useState } from "react";
 import Router, { useRouter } from "next/router";
 import OrganizationPage from "../components/futarchyFi/organization/OrganizationPage";
 import dynamic from 'next/dynamic';
+import { PageLoading } from "../components/site/PageStates";
 
 // Import MarketPageShowcase with no SSR
 const MarketPageShowcase = dynamic(
   () => import("../components/futarchyFi/marketPage/MarketPageShowcase"),
   {
-    ssr: false, loading: () => (
-      <div className="flex justify-center items-center min-h-screen bg-white dark:bg-futarchyDarkGray2">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-futarchyLavender"></div>
-      </div>
-    )
+    ssr: false, loading: () => <PageLoading />
   }
 );
 
@@ -122,11 +119,7 @@ export default function MilestonesPage() {
 
   // Show loading state initially or while router is not ready
   if (isLoading || !router.isReady) {
-    return (
-      <div className="flex justify-center items-center min-h-screen bg-bg">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet"></div>
-      </div>
-    );
+    return <PageLoading />;
   }
 
   // The hash decides between a proposal's market and its organization

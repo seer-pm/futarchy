@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import { STATIC_MARKET_ADDRESSES } from '../config/marketAddresses';
+import { PageLoading } from '../components/site/PageStates';
 
 // This route almost always redirects to /markets/:address — it only renders
 // the showcase for a market that is not in the static config. Loading the
@@ -118,9 +119,7 @@ const MarketPage = () => {
     return (
       <>
         {head}
-        <div className="flex justify-center items-center min-h-screen bg-white">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-futarchyLavender"></div>
-        </div>
+        <PageLoading />
       </>
     );
   }
