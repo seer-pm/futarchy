@@ -1,17 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
-import { ConnectButton } from '@rainbow-me/rainbowkit';
+import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { useAccount } from 'wagmi';
 import { ethers } from 'ethers';
 import {
-  ArrowPathIcon,
-  ArrowTopRightOnSquareIcon,
-  BanknotesIcon,
-  CheckCircleIcon,
-} from '@heroicons/react/24/outline';
+  AppShell,
+  Badge,
+  Breadcrumbs,
+  Button,
+  ChainDot,
+  DetailList,
+  DisclosureButton,
+  Icon,
+  MoreArrow,
+  Notice,
+  PageTitle,
+  SectionHeader,
+  Segmented,
+  cn,
+  moreLinkClass,
+} from '@seer-pm/ui-kit';
 
-import { LegacySiteHeader } from '../../components/site/siteHeader';
+import QuietLinks from '../../components/site/QuietLinks';
+import { useSiteHeader } from '../../components/site/siteHeader';
+import { formatDate } from '../../components/futarchyFi/home/parts';
+import { getMarketUrl } from '../../utils/urlUtils';
 import {
   ERC20_ABI,
   FLM_MANAGER_ABI,
@@ -34,18 +48,23 @@ import {
 
 const DEFAULT_DEADLINE_SECONDS = 1800;
 const ZERO = ethers.constants.Zero;
+const GNOSIS = 100;
+
+const fieldClass = 'h-12 w-full rounded-card bg-surface-2 px-4 font-mono text-ui text-fg shadow-[inset_0_0_0_1px_var(--input-border)] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--focus)] disabled:opacity-60';
 
 function nextDeadline() {
   return String(Math.floor(Date.now() / 1000) + DEFAULT_DEADLINE_SECONDS);
 }
 
-function formatUtcTime(timestamp) {
-  if (!timestamp) return 'Pending';
-  return `${new Date(timestamp * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+// Pool liquidity is the raw Uniswap-style L, not a token amount
+function formatLiquidity(value) {
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-function formatLpShares(value, decimals) {
-  return `${formatTokenAmount(value, decimals)} LP shares`;
+function formatShare(part, total) {
+  if (!total.gt(0) || !part.gt(0)) return null;
+  const bps = part.mul(10000).div(total).toNumber();
+  return bps < 1 ? '<0.01%' : `${(bps / 100).toFixed(2)}%`;
 }
 
 async function readOr(contractCall, fallback) {
@@ -64,66 +83,88 @@ function safeParseAmount(value, decimals) {
   }
 }
 
-function FormInput({
-  label,
-  value,
-  onChange,
-  placeholder = '0',
-  inputMode = 'decimal',
-}) {
+/** An amount field with its unit inside, and the wallet's balance with Max below */
+function AmountField({ label, unit, value, onChange, available, onMax }) {
+  const id = useId();
   return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-futarchyGray11">
-        {label}
-      </span>
+    <div className="grid gap-2">
+      <label htmlFor={id} className="text-caption font-medium">{label}</label>
+      <div className="flex h-12 items-center gap-2 rounded-card bg-surface-2 px-4 shadow-[inset_0_0_0_1px_var(--input-border)] focus-within:shadow-[inset_0_0_0_2px_var(--focus)]">
+        <input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder="0.00"
+          className="h-full w-0 min-w-0 flex-1 bg-transparent font-mono text-body outline-none"
+        />
+        <span className="text-caption text-fg-2">{unit}</span>
+      </div>
+      {available !== undefined && (
+        <p className="flex items-center justify-between gap-3 text-xs text-fg-2">
+          <span>In wallet <span className="font-mono tabular-nums text-fg">{available}</span></span>
+          {onMax && (
+            <button type="button" onClick={onMax} className="h-8 cursor-pointer rounded-full bg-surface-2 px-3 text-caption text-fg hover:bg-surface-3">Max</button>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A plain field for the advanced settings */
+function Field({ label, value, onChange, placeholder = '0', inputMode = 'decimal' }) {
+  const id = useId();
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <label htmlFor={id} className="text-caption text-fg-2">{label}</label>
       <input
+        id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         inputMode={inputMode}
-        className="h-11 w-full rounded-lg border border-futarchyGray5 bg-white px-3 text-sm text-futarchyGray12 outline-hidden transition-colors placeholder:text-futarchyGray10 focus:border-futarchyViolet7"
+        autoComplete="off"
+        className={fieldClass}
       />
-    </label>
+    </div>
   );
 }
 
-function Section({ title, action, children }) {
+/** Settings most deposits and withdrawals leave alone, folded away */
+function Advanced({ children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
   return (
-    <section className="rounded-lg border border-futarchyGray5 bg-white p-4 shadow-xs">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-semibold text-futarchyGray12">{title}</h2>
-        {action}
+    <div>
+      <DisclosureButton open={open} onToggle={() => setOpen(!open)} controls={id}>Advanced settings</DisclosureButton>
+      <div id={id} hidden={!open} className="mt-2 grid grid-cols-2 gap-3">
+        {children}
       </div>
-      {children}
-    </section>
+    </div>
   );
 }
 
-function Metric({ label, value, tone = 'default' }) {
-  const toneClass = tone === 'accent' ? 'text-futarchyTeal9' : 'text-futarchyGray12';
+/** A figure with its label above, as in the proposal's read */
+function Stat({ label, value }) {
   return (
-    <div className="border-b border-futarchyGray4 pb-3">
-      <div className="text-xs font-semibold uppercase tracking-wide text-futarchyGray11">{label}</div>
-      <div className={`mt-1 wrap-break-word text-base font-semibold ${toneClass}`}>{value}</div>
+    <div className="grid content-start gap-1">
+      <dt className="text-caption text-fg-2">{label}</dt>
+      <dd className="m-0 font-mono text-lead tabular-nums [overflow-wrap:anywhere]">{value}</dd>
     </div>
   );
 }
 
 function AddressLink({ address }) {
   const href = getGnosisExplorerAddressUrl(address);
-  if (!href) {
-    return <span className="text-futarchyGray11">Pending</span>;
-  }
+  if (!href) return <span className="text-fg-2">Not set</span>;
 
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center gap-1 text-futarchyBlue11 hover:text-futarchyBlue9"
-    >
-      <span>{shortAddress(address)}</span>
-      <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono text-link no-underline hover:underline">
+      {shortAddress(address)}
+      <Icon name="external-link" size={14} />
     </a>
   );
 }
@@ -132,59 +173,30 @@ function TxStatus({ status }) {
   if (!status.message) return null;
 
   const href = getGnosisExplorerTxUrl(status.hash);
-  const tone = status.type === 'error'
-    ? 'border-futarchyCrimson5 bg-futarchyCrimson3 text-futarchyCrimson11'
-    : 'border-futarchyTeal4 bg-futarchyTeal3 text-futarchyTeal11';
+  const tone = { error: 'neg', success: 'pos' }[status.type] || 'info';
 
   return (
-    <div className={`rounded-lg border px-3 py-2 text-sm ${tone}`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span>{status.message}</span>
-        {href && (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 font-semibold"
-          >
-            Transaction
-            <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-          </a>
-        )}
-      </div>
-    </div>
+    <Notice tone={tone}>
+      {status.message}
+      {href && (
+        <>
+          {' '}
+          <a href={href} target="_blank" rel="noreferrer" className="font-medium text-link">View transaction ↗</a>
+        </>
+      )}
+    </Notice>
   );
 }
 
-function ActionButton({
-  children,
-  disabled = false,
-  icon: Icon,
-  onClick,
-  variant = 'primary',
-}) {
-  const base = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50';
-  const variants = {
-    primary: 'bg-futarchyGray12 text-white hover:bg-futarchyGray11',
-    secondary: 'border border-futarchyGray5 bg-white text-futarchyGray12 hover:bg-futarchyGray3',
-    accent: 'bg-futarchyTeal9 text-white hover:bg-futarchyTeal10',
-  };
-
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className={`${base} ${variants[variant]}`}
-    >
-      {Icon && <Icon className="h-4 w-4" />}
-      <span>{children}</span>
-    </button>
-  );
-}
+const panelClass = 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1';
 
 export default function FlmPage({ config }) {
   const { address } = useAccount();
+  const header = useSiteHeader();
+  const { openConnectModal } = useConnectModal();
+  const [tab, setTab] = useState('add');
+  // Set after mount, so the static page and the first render agree
+  const [now, setNow] = useState(null);
   const managerConfigured = isConfiguredAddress(config.managerAddress);
   const proposalSourceConfigured = isConfiguredAddress(config.proposalSourceAddress);
 
@@ -251,6 +263,7 @@ export default function FlmPage({ config }) {
   }, [address]);
 
   useEffect(() => {
+    setNow(Math.floor(Date.now() / 1000));
     const deadline = nextDeadline();
     setDeposit((current) => current.deadline !== '0' ? current : { ...current, deadline });
     setRedeem((current) => {
@@ -388,6 +401,8 @@ export default function FlmPage({ config }) {
     || !address
     || Boolean(pendingAction)
     || !amountChecks.hasDepositAmount
+    || amountChecks.needsCompanyApproval
+    || amountChecks.needsCollateralApproval
     || depositsDisabledInConditionalMode;
   const approvalActionDisabled = !managerConfigured
     || !address
@@ -500,13 +515,20 @@ export default function FlmPage({ config }) {
     });
   };
 
-  const disabledReason = !managerConfigured ? 'Pending deployment' : (!address ? 'Connect wallet' : '');
   const proposal = config.activeProposal;
+  const { manager, token, collateral } = readState;
+  const configured = managerConfigured && proposalSourceConfigured;
+  const status = config.status.charAt(0).toUpperCase() + config.status.slice(1);
+  const walletShare = formatShare(manager.walletShares, manager.totalSupply);
+  // flm.json lists the futarchy.fi organization first and Seer's copy, the one the site shows, last
+  const orgHref = `/milestones?company_id=${config.organizationAddresses[config.organizationAddresses.length - 1]}`;
+  const closed = now !== null && proposal.closeTimestamp < now;
+  const connect = openConnectModal && <Button variant="primary" block onClick={openConnectModal}>Connect wallet</Button>;
 
   return (
-    <>
+    <AppShell header={header}>
       <Head>
-        <title>{config.organizationName} Liquidity Manager | Futarchy</title>
+        <title>{`${config.organizationName} Liquidity Manager | Futarchy`}</title>
         <meta
           name="description"
           content={`${config.organizationName} liquidity manager for the ${config.pair} futarchy market pair.`}
@@ -514,311 +536,258 @@ export default function FlmPage({ config }) {
         <meta name="robots" content="noindex,nofollow" />
       </Head>
 
-      <LegacySiteHeader />
+      <Breadcrumbs
+        Link={Link}
+        items={[
+          { label: 'Organizations', href: '/' },
+          { label: config.organizationName, href: orgHref },
+          { label: 'Liquidity manager' },
+        ]}
+      />
 
-      <main className="min-h-screen bg-futarchyGray2 px-4 pb-16 pt-28 text-futarchyGray12">
-        <div className="mx-auto max-w-6xl space-y-6">
-          <section className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-wide text-futarchyGray11">
-                {config.organizationName} Liquidity Manager
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-normal text-futarchyGray12 md:text-4xl">
-                {config.pair} Liquidity
-              </h1>
-              <p className="mt-3 max-w-3xl text-sm leading-6 text-futarchyGray11">
-                FLM means Futarchy Liquidity Manager. It is the LP tool for this pair:
-                deposit liquidity, receive LP shares, and let the manager keep liquidity
-                available for the spot market or the YES/NO markets when an official
-                proposal is active.
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-                <span className="rounded-lg border border-futarchyGray5 bg-white px-3 py-1 font-medium text-futarchyGray11">
-                  Gnosis Chain
-                </span>
-                <span className="rounded-lg border border-futarchyGray5 bg-white px-3 py-1 font-medium text-futarchyGray11">
-                  {config.status}
-                </span>
-                {disabledReason && (
-                  <span className="rounded-lg border border-futarchyGold5 bg-futarchyGold3 px-3 py-1 font-medium text-futarchyGold11">
-                    {disabledReason}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="rounded-lg border border-futarchyGray5 bg-white p-3 shadow-xs">
-              <ConnectButton />
+      <header className="mb-8">
+        <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-fg-2">
+          <b className="font-mono text-ui font-medium text-fg">FLM</b>
+          <Badge tone={manager.inConditionalMode ? 'violet' : 'neutral'}>
+            {manager.inConditionalMode ? 'Conditional mode' : 'Spot mode'}
+          </Badge>
+          <ChainDot chainId={GNOSIS} />
+          <span>{config.pair}</span>
+        </p>
+        <PageTitle
+          title={`${config.pair} liquidity`}
+          lead={`The Futarchy Liquidity Manager keeps ${config.organizationName}'s ${config.pair} liquidity in the spot pool, and moves it into the pass and fail pools while an official proposal trades. Deposit both tokens for LP shares; redeem the shares to withdraw.`}
+        />
+      </header>
+
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+        <div className="grid min-w-0 gap-12">
+          <section aria-labelledby="flm-pool">
+            <SectionHeader
+              id="flm-pool"
+              title="Pool"
+              aside={(
+                <Button small variant="ghost" onClick={refreshPositions} disabled={!managerConfigured || readState.loading}>
+                  {readState.loading ? 'Refreshing…' : 'Refresh'}
+                </Button>
+              )}
+            />
+            <div className="grid gap-4 rounded-card bg-surface p-6 shadow-elev-1">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4">
+                <Stat label="Total LP shares" value={formatTokenAmount(manager.totalSupply, manager.shareDecimals)} />
+                <Stat label="Spot liquidity" value={formatLiquidity(manager.spotLiquidity)} />
+                <Stat label="Pass liquidity" value={formatLiquidity(manager.conditionalYesLiquidity)} />
+                <Stat label="Fail liquidity" value={formatLiquidity(manager.conditionalNoLiquidity)} />
+              </dl>
+              <p className="text-xs text-fg-2">Liquidity is the pools&apos; raw liquidity (L), not a token amount.</p>
+              {readState.error && <Notice tone="neg">{readState.error}</Notice>}
             </div>
           </section>
 
-          <TxStatus status={txStatus} />
-
-          <Section
-            title="Contracts"
-            action={(
-              <ActionButton
-                variant="secondary"
-                icon={ArrowPathIcon}
-                onClick={refreshPositions}
-                disabled={!managerConfigured || readState.loading}
-              >
-                {readState.loading ? 'Refreshing' : 'Refresh'}
-              </ActionButton>
-            )}
-          >
-            <div className="grid gap-3 md:grid-cols-4">
-              <Metric label="Manager" value={<AddressLink address={config.managerAddress} />} />
-              <Metric label="Proposal source" value={<AddressLink address={config.proposalSourceAddress} />} />
-              <Metric label="Active proposal" value={<AddressLink address={readState.manager.activeProposal} />} />
-              <Metric
-                label="Status"
-                value={managerConfigured && proposalSourceConfigured ? 'Configured' : 'Pending deployment'}
-                tone={managerConfigured && proposalSourceConfigured ? 'accent' : 'default'}
-              />
-            </div>
-            {readState.error && (
-              <div className="mt-3 rounded-lg border border-futarchyCrimson5 bg-futarchyCrimson3 px-3 py-2 text-sm text-futarchyCrimson11">
-                {readState.error}
+          <section aria-labelledby="flm-proposal">
+            <SectionHeader
+              id="flm-proposal"
+              title="Official proposal"
+              aside={<span className="text-caption text-fg-2">{closed ? 'Closed' : 'Closes'} {formatDate(proposal.closeTimestamp)}</span>}
+            />
+            <div className="grid gap-4 rounded-card bg-surface p-6 shadow-elev-1">
+              <div className="grid gap-1">
+                <b className="font-mono text-ui font-medium">{proposal.label}</b>
+                <p className="text-lead leading-snug">{proposal.title}</p>
               </div>
-            )}
-          </Section>
+              <DetailList
+                className="border-t border-line pt-4"
+                rows={[
+                  { key: 'market', label: 'Market', value: <AddressLink address={proposal.marketAddress} /> },
+                  { key: 'metadata', label: 'Metadata', value: <AddressLink address={proposal.proposalMetadataAddress} /> },
+                  { key: 'snapshot', label: 'Snapshot ID', value: <span className="font-mono">{shortAddress(proposal.snapshotId)}</span> },
+                ]}
+              />
+              <p className="flex flex-wrap gap-x-6">
+                <Link href={getMarketUrl(proposal.marketAddress)} className={moreLinkClass}>Open the market <MoreArrow /></Link>
+                {proposal.snapshotUrl && (
+                  <a href={proposal.snapshotUrl} target="_blank" rel="noreferrer" className={moreLinkClass}>Snapshot vote <span aria-hidden>↗</span></a>
+                )}
+              </p>
+            </div>
+          </section>
 
-          <Section title="Official Proposal">
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-futarchyGray11">
-                  {proposal.label}
-                </div>
-                <div className="mt-1 text-lg font-semibold text-futarchyGray12">{proposal.title}</div>
-                <div className="mt-2 text-sm text-futarchyGray11">
-                  Closes {formatUtcTime(proposal.closeTimestamp)}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-start gap-2 md:justify-end">
-                <Link
-                  href={proposal.marketUrl}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-futarchyGray5 bg-white px-4 text-sm font-semibold text-futarchyGray12 hover:bg-futarchyGray3"
-                >
-                  <BanknotesIcon className="h-4 w-4" />
-                  <span>Market</span>
-                </Link>
-                <a
-                  href={proposal.snapshotUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-futarchyGray12 px-4 text-sm font-semibold text-white hover:bg-futarchyGray11"
-                >
-                  <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-                  <span>Snapshot</span>
-                </a>
-              </div>
+          <section aria-labelledby="flm-contracts">
+            <SectionHeader id="flm-contracts" title="Contracts" />
+            <div className="rounded-card bg-surface p-6 shadow-elev-1">
+              <DetailList
+                rows={[
+                  { key: 'manager', label: 'Manager', value: <AddressLink address={config.managerAddress} /> },
+                  { key: 'source', label: 'Proposal source', value: <AddressLink address={config.proposalSourceAddress} /> },
+                  { key: 'active', label: 'Active proposal on chain', value: <AddressLink address={manager.activeProposal} /> },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    value: <Badge tone={configured ? 'pos' : 'warn'}>{configured ? status : 'Pending deployment'}</Badge>,
+                  },
+                ]}
+              />
             </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              <Metric label="Market address" value={<AddressLink address={proposal.marketAddress} />} />
-              <Metric label="Snapshot ID" value={shortAddress(proposal.snapshotId)} />
-              <Metric label="Metadata" value={<AddressLink address={proposal.proposalMetadataAddress} />} />
-            </div>
-          </Section>
+          </section>
+        </div>
 
-          <Section title="LP Position">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Metric
-                label="Your LP shares"
-                value={formatLpShares(readState.manager.walletShares, readState.manager.shareDecimals)}
-                tone="accent"
-              />
-              <Metric
-                label="Total LP shares"
-                value={formatLpShares(readState.manager.totalSupply, readState.manager.shareDecimals)}
-              />
-              <Metric
-                label="Mode"
-                value={readState.manager.inConditionalMode ? 'Conditional' : 'Spot'}
-                tone={readState.manager.inConditionalMode ? 'accent' : 'default'}
-              />
-              <Metric label="Spot liquidity" value={readState.manager.spotLiquidity.toString()} />
-              <Metric label="YES liquidity" value={readState.manager.conditionalYesLiquidity.toString()} />
-              <Metric label="NO liquidity" value={readState.manager.conditionalNoLiquidity.toString()} />
+        <aside aria-label="Manage liquidity" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 md:sticky md:top-24">
+          <section aria-labelledby="flm-liquidity" className={panelClass}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="flm-liquidity" className="text-lead font-medium">Liquidity</h2>
+              <span className="text-xs text-fg-2"><ChainDot chainId={GNOSIS} /></span>
             </div>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <Metric
-                label={`${readState.token.symbol} balance`}
-                value={formatTokenAmount(readState.token.balance, readState.token.decimals)}
-              />
-              <Metric
-                label={`${readState.collateral.symbol} balance`}
-                value={formatTokenAmount(readState.collateral.balance, readState.collateral.decimals)}
-              />
-            </div>
-          </Section>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Section title="Add Liquidity">
-              {depositsDisabledInConditionalMode && (
-                <div className="mb-4 rounded-lg border border-futarchyGold5 bg-futarchyGold3 px-3 py-2 text-sm font-medium text-futarchyGold11">
-                  Deposits are paused while this manager is in conditional mode.
-                </div>
-              )}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormInput
+            <Segmented
+              label="Add or remove liquidity"
+              block
+              value={tab}
+              onChange={setTab}
+              options={[{ value: 'add', label: 'Add' }, { value: 'remove', label: 'Remove' }]}
+            />
+
+            {!managerConfigured && <Notice tone="warn">This manager is not deployed yet.</Notice>}
+
+            {tab === 'add' ? (
+              <>
+                {depositsDisabledInConditionalMode && (
+                  <Notice tone="warn">Deposits are paused while this manager is in conditional mode.</Notice>
+                )}
+                <AmountField
                   label={config.token.symbol}
+                  unit={config.token.symbol}
                   value={deposit.companyAmount}
                   onChange={(value) => updateDeposit('companyAmount', value)}
+                  available={address ? formatTokenAmount(token.balance, token.decimals) : undefined}
+                  onMax={() => updateDeposit('companyAmount', ethers.utils.formatUnits(token.balance, token.decimals))}
                 />
-                <FormInput
+                <AmountField
                   label={config.collateral.symbol}
+                  unit={config.collateral.symbol}
                   value={deposit.collateralAmount}
                   onChange={(value) => updateDeposit('collateralAmount', value)}
+                  available={address ? formatTokenAmount(collateral.balance, collateral.decimals) : undefined}
+                  onMax={() => updateDeposit('collateralAmount', ethers.utils.formatUnits(collateral.balance, collateral.decimals))}
                 />
-                <FormInput
-                  label="Tick lower"
-                  value={deposit.tickLower}
-                  onChange={(value) => updateDeposit('tickLower', value)}
-                  inputMode="numeric"
-                />
-                <FormInput
-                  label="Tick upper"
-                  value={deposit.tickUpper}
-                  onChange={(value) => updateDeposit('tickUpper', value)}
-                  inputMode="numeric"
-                />
-                <FormInput
-                  label="Amount0 min"
-                  value={deposit.amount0Min}
-                  onChange={(value) => updateDeposit('amount0Min', value)}
-                />
-                <FormInput
-                  label="Amount1 min"
-                  value={deposit.amount1Min}
-                  onChange={(value) => updateDeposit('amount1Min', value)}
-                />
-                <FormInput
-                  label="Deadline"
-                  value={deposit.deadline}
-                  onChange={(value) => updateDeposit('deadline', value)}
-                  inputMode="numeric"
-                />
-                <FormInput
-                  label="sqrtPriceX96"
-                  value={deposit.sqrtPriceX96}
-                  onChange={(value) => updateDeposit('sqrtPriceX96', value)}
-                  inputMode="numeric"
-                />
-              </div>
+                <Advanced>
+                  <Field label="Tick lower" value={deposit.tickLower} onChange={(value) => updateDeposit('tickLower', value)} inputMode="numeric" />
+                  <Field label="Tick upper" value={deposit.tickUpper} onChange={(value) => updateDeposit('tickUpper', value)} inputMode="numeric" />
+                  <Field label="Amount0 min" value={deposit.amount0Min} onChange={(value) => updateDeposit('amount0Min', value)} />
+                  <Field label="Amount1 min" value={deposit.amount1Min} onChange={(value) => updateDeposit('amount1Min', value)} />
+                  <Field label="Deadline" value={deposit.deadline} onChange={(value) => updateDeposit('deadline', value)} inputMode="numeric" />
+                  <Field label="sqrtPriceX96" value={deposit.sqrtPriceX96} onChange={(value) => updateDeposit('sqrtPriceX96', value)} inputMode="numeric" />
+                </Advanced>
 
-              <div className="mt-4 flex flex-wrap gap-2">
-                <ActionButton
-                  variant="secondary"
-                  icon={CheckCircleIcon}
-                  onClick={() => approveToken('company')}
-                  disabled={approvalActionDisabled || !amountChecks.companyAmount.gt(0)}
-                >
-                  Approve {config.token.symbol}
-                </ActionButton>
-                <ActionButton
-                  variant="secondary"
-                  icon={CheckCircleIcon}
-                  onClick={() => approveToken('collateral')}
-                  disabled={approvalActionDisabled || !amountChecks.collateralAmount.gt(0)}
-                >
-                  Approve {config.collateral.symbol}
-                </ActionButton>
-                <ActionButton
-                  variant="accent"
-                  icon={BanknotesIcon}
-                  onClick={depositToSpot}
-                  disabled={depositActionDisabled}
-                >
-                  {depositsDisabledInConditionalMode ? 'Deposits paused' : 'Deposit'}
-                </ActionButton>
-              </div>
+                <TxStatus status={txStatus} />
 
-              <div className="mt-3 text-sm text-futarchyGray11">
-                Allowance: {formatTokenAmount(readState.token.allowance, readState.token.decimals)} {config.token.symbol}
-                {' / '}
-                {formatTokenAmount(readState.collateral.allowance, readState.collateral.decimals)} {config.collateral.symbol}
-              </div>
-            </Section>
-
-            <Section title="Remove Liquidity">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FormInput
+                {!address ? connect : (
+                  <div className="grid gap-2">
+                    {(amountChecks.needsCompanyApproval || amountChecks.needsCollateralApproval) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {amountChecks.needsCompanyApproval && (
+                          <Button
+                            variant="secondary"
+                            block
+                            className={!amountChecks.needsCollateralApproval ? 'col-span-2' : undefined}
+                            onClick={() => approveToken('company')}
+                            disabled={approvalActionDisabled}
+                          >
+                            {pendingAction === 'approve-company' ? 'Approving…' : `Approve ${config.token.symbol}`}
+                          </Button>
+                        )}
+                        {amountChecks.needsCollateralApproval && (
+                          <Button
+                            variant="secondary"
+                            block
+                            className={!amountChecks.needsCompanyApproval ? 'col-span-2' : undefined}
+                            onClick={() => approveToken('collateral')}
+                            disabled={approvalActionDisabled}
+                          >
+                            {pendingAction === 'approve-collateral' ? 'Approving…' : `Approve ${config.collateral.symbol}`}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    <Button variant="primary" block onClick={depositToSpot} disabled={depositActionDisabled}>
+                      {depositsDisabledInConditionalMode ? 'Deposits paused' : pendingAction === 'deposit' ? 'Depositing…' : 'Deposit'}
+                    </Button>
+                    <p className="text-xs text-fg-2">
+                      Approved: <span className="font-mono tabular-nums">{formatTokenAmount(token.allowance, token.decimals)}</span> {config.token.symbol}
+                      {' · '}
+                      <span className="font-mono tabular-nums">{formatTokenAmount(collateral.allowance, collateral.decimals)}</span> {config.collateral.symbol}
+                    </p>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <AmountField
                   label="Shares"
+                  unit="LP shares"
                   value={redeem.shares}
                   onChange={(value) => updateRedeem('shares', value)}
+                  available={address ? formatTokenAmount(manager.walletShares, manager.shareDecimals) : undefined}
+                  onMax={() => updateRedeem('shares', ethers.utils.formatUnits(manager.walletShares, manager.shareDecimals))}
                 />
-                <FormInput
-                  label="Recipient"
-                  value={redeem.recipient}
-                  onChange={(value) => updateRedeem('recipient', value)}
-                  placeholder="0x..."
-                  inputMode="text"
-                />
-                <FormInput
-                  label="Spot amount0 min"
-                  value={redeem.spotAmount0Min}
-                  onChange={(value) => updateRedeem('spotAmount0Min', value)}
-                />
-                <FormInput
-                  label="Spot amount1 min"
-                  value={redeem.spotAmount1Min}
-                  onChange={(value) => updateRedeem('spotAmount1Min', value)}
-                />
-                <FormInput
-                  label="Spot deadline"
-                  value={redeem.spotDeadline}
-                  onChange={(value) => updateRedeem('spotDeadline', value)}
-                  inputMode="numeric"
-                />
-                <FormInput
-                  label="YES amount0 min"
-                  value={redeem.yesAmount0Min}
-                  onChange={(value) => updateRedeem('yesAmount0Min', value)}
-                />
-                <FormInput
-                  label="YES amount1 min"
-                  value={redeem.yesAmount1Min}
-                  onChange={(value) => updateRedeem('yesAmount1Min', value)}
-                />
-                <FormInput
-                  label="YES deadline"
-                  value={redeem.yesDeadline}
-                  onChange={(value) => updateRedeem('yesDeadline', value)}
-                  inputMode="numeric"
-                />
-                <FormInput
-                  label="NO amount0 min"
-                  value={redeem.noAmount0Min}
-                  onChange={(value) => updateRedeem('noAmount0Min', value)}
-                />
-                <FormInput
-                  label="NO amount1 min"
-                  value={redeem.noAmount1Min}
-                  onChange={(value) => updateRedeem('noAmount1Min', value)}
-                />
-                <FormInput
-                  label="NO deadline"
-                  value={redeem.noDeadline}
-                  onChange={(value) => updateRedeem('noDeadline', value)}
-                  inputMode="numeric"
-                />
-              </div>
+                <Field label="Recipient" value={redeem.recipient} onChange={(value) => updateRedeem('recipient', value)} placeholder="0x…" inputMode="text" />
+                <Advanced>
+                  <Field label="Spot amount0 min" value={redeem.spotAmount0Min} onChange={(value) => updateRedeem('spotAmount0Min', value)} />
+                  <Field label="Spot amount1 min" value={redeem.spotAmount1Min} onChange={(value) => updateRedeem('spotAmount1Min', value)} />
+                  <Field label="Pass amount0 min" value={redeem.yesAmount0Min} onChange={(value) => updateRedeem('yesAmount0Min', value)} />
+                  <Field label="Pass amount1 min" value={redeem.yesAmount1Min} onChange={(value) => updateRedeem('yesAmount1Min', value)} />
+                  <Field label="Fail amount0 min" value={redeem.noAmount0Min} onChange={(value) => updateRedeem('noAmount0Min', value)} />
+                  <Field label="Fail amount1 min" value={redeem.noAmount1Min} onChange={(value) => updateRedeem('noAmount1Min', value)} />
+                  <Field label="Spot deadline" value={redeem.spotDeadline} onChange={(value) => updateRedeem('spotDeadline', value)} inputMode="numeric" />
+                  <Field label="Pass deadline" value={redeem.yesDeadline} onChange={(value) => updateRedeem('yesDeadline', value)} inputMode="numeric" />
+                  <Field label="Fail deadline" value={redeem.noDeadline} onChange={(value) => updateRedeem('noDeadline', value)} inputMode="numeric" />
+                </Advanced>
 
-              <div className="mt-4">
-                <ActionButton
-                  variant="primary"
-                  icon={BanknotesIcon}
-                  onClick={redeemShares}
-                  disabled={!managerConfigured || !address || Boolean(pendingAction) || !amountChecks.hasShares}
-                >
-                  Redeem
-                </ActionButton>
-              </div>
-            </Section>
-          </div>
-        </div>
-      </main>
-    </>
+                <TxStatus status={txStatus} />
+
+                {!address ? connect : (
+                  <Button
+                    variant="primary"
+                    block
+                    onClick={redeemShares}
+                    disabled={!managerConfigured || Boolean(pendingAction) || !amountChecks.hasShares}
+                  >
+                    {pendingAction === 'redeem' ? 'Redeeming…' : 'Redeem'}
+                  </Button>
+                )}
+              </>
+            )}
+          </section>
+
+          <section aria-labelledby="flm-position" className={panelClass}>
+            <h2 id="flm-position" className="text-lead font-medium">Your position</h2>
+            {!address ? (
+              <p className="rounded-card bg-surface-2 p-4 text-caption text-fg-2">Connect a wallet to see your LP shares and balances.</p>
+            ) : (
+              <DetailList
+                rows={[
+                  {
+                    key: 'shares',
+                    label: 'LP shares',
+                    value: (
+                      <span className="font-mono">
+                        {formatTokenAmount(manager.walletShares, manager.shareDecimals)}
+                        {walletShare && <span className="text-fg-2"> · {walletShare} of the pool</span>}
+                      </span>
+                    ),
+                  },
+                  { key: 'token', label: `${token.symbol} in wallet`, value: <span className="font-mono">{formatTokenAmount(token.balance, token.decimals)}</span> },
+                  { key: 'collateral', label: `${collateral.symbol} in wallet`, value: <span className="font-mono">{formatTokenAmount(collateral.balance, collateral.decimals)}</span> },
+                ]}
+              />
+            )}
+          </section>
+        </aside>
+      </div>
+
+      {config.deployment?.repo && (
+        <QuietLinks links={[{ label: "Read the manager's code", href: `https://github.com/${config.deployment.repo}`, external: true }]} />
+      )}
+    </AppShell>
   );
 }
 
