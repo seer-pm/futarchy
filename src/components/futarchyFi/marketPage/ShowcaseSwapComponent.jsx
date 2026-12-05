@@ -30,7 +30,6 @@ import {
 } from './constants/contracts';
 import { formatBalance, formatPercentage } from '../../../utils/formatters';
 import { useCurrency } from '../../../contexts/CurrencyContext';
-import { useContractConfig } from '../../../hooks/useContractConfig';
 import { formatTokenAmount, formatWith } from '../../../utils/precisionFormatter';
 import { getUniswapV3QuoteWithPriceImpact, getPoolSqrtPrice, sqrtPriceX96ToPrice } from '../../../utils/uniswapSdk';
 import { usePublicClient, useChainId } from 'wagmi';
@@ -109,10 +108,7 @@ const FUTARCHY_ROUTER_ABI = [
  * @param choose  { side: 'approved'|'reproved', at } from the page's Buy pass / Buy fail
  *   buttons: selects that side to buy; `at` makes a repeated click count again
  */
-const ShowcaseSwapComponent = ({ positions, prices, walletBalances, isLoadingBalances, account, isConnected, onConnectWallet, proposalId, marketHasClosed, refetchBalances, choose = null }) => {
-  // Use contract config for dynamic token symbols
-  const { config } = useContractConfig(proposalId);
-
+const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLoadingBalances, account, isConnected, onConnectWallet, proposalId, marketHasClosed, refetchBalances, choose = null }) => {
   // Helper functions for dynamic token symbols
   const getCurrencySymbol = () => config?.BASE_TOKENS_CONFIG?.currency?.symbol || DEFAULT_BASE_TOKENS_CONFIG?.currency?.symbol || 'CURRENCY';
   const getCompanySymbol = () => config?.BASE_TOKENS_CONFIG?.company?.symbol || DEFAULT_BASE_TOKENS_CONFIG?.company?.symbol || 'COMPANY';

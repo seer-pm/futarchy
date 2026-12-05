@@ -121,7 +121,7 @@ const CategoricalHistoryChart = ({ pools, chainId, metric, selectedKey, height =
     <div className="relative w-full" style={{ height }}>
       <div ref={containerRef} className="absolute inset-0" />
       {!hasHistory && (
-        <p className="absolute inset-0 flex items-center justify-center text-center text-sm text-futarchyGray11 dark:text-white/70">
+        <p className="absolute inset-0 flex items-center justify-center text-center text-ui text-fg-2">
           {candles === null ? 'Loading price history…' : 'No price history yet: the indexer has no trades in these pools.'}
         </p>
       )}

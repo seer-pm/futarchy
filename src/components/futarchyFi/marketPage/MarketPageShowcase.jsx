@@ -297,7 +297,8 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
   let read;
   if (configError && !config) {
     read = <LoadError what="This proposal" onRetry={refetchConfig} />;
-  } else if (loading) {
+  } else if (loading || summary.listLoading) {
+    // Until the lists load, a closed proposal has no signal yet and would read its stale last pool prices
     read = <div aria-busy="true" aria-label="Loading the proposal" className="h-72 animate-pulse rounded-panel bg-surface" />;
   } else if (categorical.isCategorical) {
     read = <CategoricalRead config={config} summary={summary} categorical={categorical} selectedKey={selectedOutcome} onSelect={setSelectedOutcome} />;
@@ -370,7 +371,10 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
                 <p className="text-xs leading-snug text-fg-2">Pass pays if it passes, fail if it fails. Collateral {currencySymbol}.</p>
               </>
             )}
-            {categorical.isCategorical ? (
+            {loading ? (
+              // Without the config the trade panel would show default tokens and chain
+              <div aria-busy="true" aria-label="Loading the trade panel" className="h-[28rem] animate-pulse rounded-card bg-surface shadow-elev-1" />
+            ) : categorical.isCategorical ? (
               <>
                 <CategoricalTradePanel
                   categorical={categorical}
@@ -392,6 +396,7 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
             ) : (
               <>
                 <ShowcaseSwapComponent
+                  config={config}
                   positions={positions}
                   prices={{
                     yesPrice: newYesPrice,
