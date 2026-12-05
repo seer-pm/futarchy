@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
+import { useConnectModal } from '@rainbow-me/rainbowkit';
+import { Button } from '@seer-pm/ui-kit';
 import { formatUnits } from 'viem';
 import { formatBalance } from '../../../../utils/formatters';
 import RedemptionModal from './RedemptionModal';
@@ -8,29 +10,22 @@ import { fetchUnwrappedWinnings, redeemUnwrappedWinnings } from '../../../../uti
 import { useRequiredChain } from '../../../../hooks/useChainValidation';
 import { useSafeConnection } from '../../../../hooks/useSafeConnection';
 
-const RedeemButton = ({ onClick, disabled = false, isConnected = false, isWinningOutcomeYes = true }) => {
+const RedeemButton = ({ onClick, disabled = false }) => {
   const baseClasses = "inline-flex h-11 items-center justify-center rounded-row px-4 text-ui font-medium transition-colors";
-  const colorClasses = !isConnected
+  const colorClasses = disabled
     ? "bg-surface-2 text-fg-3 cursor-not-allowed"
-    : disabled
-      ? "bg-surface-2 text-fg-3 cursor-not-allowed"
-      : isWinningOutcomeYes
-        ? "bg-violet text-on-violet hover:bg-violet-hover cursor-pointer"
-        : "bg-violet text-on-violet hover:bg-violet-hover cursor-pointer";
+    : "bg-violet text-on-violet hover:bg-violet-hover cursor-pointer";
 
   return (
-    <button
-      onClick={onClick}
-      disabled={disabled || !isConnected}
-      className={`${baseClasses} ${colorClasses}`}
-    >
-      {!isConnected ? 'Connect Wallet' : 'Redeem All'}
+    <button onClick={onClick} disabled={disabled} className={`${baseClasses} ${colorClasses}`}>
+      Redeem All
     </button>
   );
 };
 
 export const RedeemTokens = ({ config, positions = {}, isLoadingPositions = false, onBalancesChanged, balanceError = null, onRetryBalances = null }) => {
   const { address, isConnected } = useAccount();
+  const { openConnectModal } = useConnectModal();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Determine winning outcome and corresponding tokens
@@ -284,7 +279,7 @@ export const RedeemTokens = ({ config, positions = {}, isLoadingPositions = fals
         {!isConnected ? (
           <div className="text-center py-8 text-fg-2">
             <p className="mb-4">Connect your wallet to view redeemable tokens</p>
-            <RedeemButton isConnected={false} isWinningOutcomeYes={isWinningOutcomeYes} />
+            {openConnectModal && <Button variant="secondary" onClick={openConnectModal}>Connect wallet</Button>}
           </div>
         ) : hasRedeemableTokens ? (
           <div className="p-4">
@@ -331,8 +326,6 @@ export const RedeemTokens = ({ config, positions = {}, isLoadingPositions = fals
               <RedeemButton
                 onClick={handleRedeemClick}
                 disabled={!hasRedeemableTokens}
-                isConnected={isConnected}
-                isWinningOutcomeYes={isWinningOutcomeYes}
               />
             </div>
             {unwrappedNotice}
