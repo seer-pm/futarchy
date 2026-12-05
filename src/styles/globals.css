@@ -63,10 +63,6 @@
   }
 }
 
-@utility animate-pulse {
-  animation: pulse 2s infinite;
-}
-
 @utility animate-pulse-strong {
   animation: pulse-strong 2s infinite;
 }
@@ -201,17 +197,6 @@
 }
 
 @layer components {
-  @keyframes pulse {
-    0%, 100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.5;
-      transform: scale(1.1);
-    }
-  }
-
   @keyframes pulse-strong {
     0%, 100% {
       opacity: 1;
