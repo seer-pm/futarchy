@@ -2,7 +2,9 @@ import Link from 'next/link';
 import { AppShell, MoreArrow, PageTitle, SectionHeader, cn, moreLinkClass } from '@seer-pm/ui-kit';
 import QuietLinks, { DEV_LINK, HOW_LINK } from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
+import { DEBUG_MODE } from '../../../config/featureFlags';
 import AdviceStrip, { adviceItems } from './AdviceStrip';
+import HomeDebugTools from './HomeDebugTools';
 import LatestProposal from './LatestProposal';
 import OrganizationList from './OrganizationList';
 import SignalChart from './SignalChart';
@@ -34,6 +36,7 @@ export default function HomePage() {
                 </>
             )}
             <QuietLinks links={[HOW_LINK, { label: 'All proposals', href: '/proposals' }, DEV_LINK]} />
+            {DEBUG_MODE && <HomeDebugTools />}
         </AppShell>
     );
 }
