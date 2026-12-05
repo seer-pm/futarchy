@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useConnectModal } from '@rainbow-me/rainbowkit';
 import {
   useAccount,
   useChainId,
@@ -7,63 +8,41 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from 'wagmi';
+import { Badge, Button, ChainDot, DetailList, Icon, Notice, SectionHeader, cn } from '@seer-pm/ui-kit';
 import { addressesEqual, formatValue, getErrorMessage, shortAddress } from '../utils';
 
-function StatusPill({ tone = 'neutral', children }) {
-  const classes = {
-    neutral: 'border-futarchyGray5 bg-white text-futarchyGray11',
-    success: 'border-futarchyGreen6 bg-futarchyGreen3 text-futarchyGreen11',
-    warning: 'border-warning/50 bg-warning/10 text-darkWarning',
-    error: 'border-danger/40 bg-danger/10 text-danger',
-  };
+const panelClass = 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1';
 
+/** A full value in mono, linked to the explorer when it has a page there */
+function Value({ children, href }) {
+  const text = <span className="font-mono text-caption">{children}</span>;
+  if (!href) return text;
   return (
-    <span className={`inline-flex h-7 items-center rounded-md border px-2.5 text-xs font-semibold ${classes[tone]}`}>
-      {children}
-    </span>
+    <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1 text-link no-underline hover:underline">
+      {text}
+      <Icon name="external-link" size={14} className="mt-0.5 shrink-0" />
+    </a>
   );
 }
 
-function DetailRow({ label, value, href }) {
-  const content = (
-    <code className="block max-w-full break-all rounded-sm bg-futarchyGray2 px-2 py-1 font-mono text-xs text-futarchyGray12">
-      {value}
-    </code>
-  );
+/** One check: what it reads, what it found, and whether it passed */
+function CheckRow({ label, state, detail, code = false }) {
+  const [tone, text] = state === 'pass' ? ['pos', 'Pass'] : state === 'fail' ? ['neg', 'Fail'] : ['neutral', 'Pending'];
 
   return (
-    <div className="grid min-w-0 gap-2 border-b border-futarchyGray4 py-3 last:border-b-0 md:grid-cols-[160px_minmax(0,1fr)]">
-      <div className="text-xs font-semibold uppercase tracking-wide text-futarchyGray11">{label}</div>
-      <div className="min-w-0">
-        {href ? (
-          <a href={href} target="_blank" rel="noreferrer" className="block min-w-0 hover:underline">
-            {content}
-          </a>
-        ) : (
-          content
-        )}
+    <li className="flex min-w-0 items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+      <div className="grid min-w-0 gap-1">
+        <p className="text-ui font-medium">{label}</p>
+        {detail && <p className={cn('text-xs text-fg-2 [overflow-wrap:anywhere]', code && 'font-mono')}>{detail}</p>}
       </div>
-    </div>
-  );
-}
-
-function CheckRow({ label, state, detail }) {
-  const tone = state === 'pass' ? 'success' : state === 'fail' ? 'error' : 'warning';
-  const text = state === 'pass' ? 'Pass' : state === 'fail' ? 'Fail' : 'Pending';
-
-  return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-md border border-futarchyGray4 bg-white p-3 md:flex-row md:items-start md:justify-between">
-      <div className="min-w-0">
-        <div className="text-sm font-semibold text-futarchyGray12">{label}</div>
-        {detail && <div className="mt-1 wrap-break-word text-xs text-futarchyGray11">{detail}</div>}
-      </div>
-      <StatusPill tone={tone}>{text}</StatusPill>
-    </div>
+      <Badge tone={tone}>{text}</Badge>
+    </li>
   );
 }
 
 export default function OpsActionCard({ action }) {
   const { address, isConnected } = useAccount();
+  const { openConnectModal } = useConnectModal();
   const chainId = useChainId();
   const publicClient = usePublicClient({ chainId: action.chainId });
   const { switchChainAsync, isPending: isSwitching } = useSwitchChain();
@@ -233,53 +212,52 @@ export default function OpsActionCard({ action }) {
     });
   };
 
+  const headingId = `ops-${action.id}`;
+  const signing = isWritePending || isReceiptLoading;
+
   return (
-    <section data-ops-action-card className="min-w-0 rounded-lg border border-futarchyGray5 bg-futarchyGray1 shadow-xs">
-      <div className="border-b border-futarchyGray4 p-5">
-        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <div>
-            <div className="mb-2 flex flex-wrap gap-2">
-              <StatusPill tone={actionComplete ? 'success' : 'warning'}>
-                {actionComplete ? 'Complete' : 'Pending'}
-              </StatusPill>
-              <StatusPill tone={chainOk ? 'success' : 'error'}>{action.chainName}</StatusPill>
-              <StatusPill tone={connectedSignerOk ? 'success' : isConnected ? 'error' : 'neutral'}>
-                {isConnected ? shortAddress(address) : 'No wallet'}
-              </StatusPill>
-            </div>
-            <h2 className="text-xl font-semibold text-futarchyGray12">{action.title}</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-futarchyGray11">{action.description}</p>
-          </div>
-          <button
-            type="button"
-            onClick={loadChecks}
-            className="h-10 rounded-md border border-futarchyGray5 px-4 text-sm font-semibold text-futarchyGray12 transition hover:bg-white"
-          >
-            Refresh
-          </button>
-        </div>
-      </div>
+    <section data-ops-action-card aria-labelledby={headingId} className="min-w-0">
+      <SectionHeader
+        id={headingId}
+        title={action.title}
+        aside={<Button small variant="ghost" onClick={loadChecks} disabled={checks.loading}>{checks.loading ? 'Checking…' : 'Refresh'}</Button>}
+      />
+      <p className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-fg-2">
+        <Badge tone={actionComplete ? 'pos' : 'warn'}>{actionComplete ? 'Complete' : 'Pending'}</Badge>
+        <ChainDot chainId={action.chainId} />
+        <span className="font-mono">{action.targetLabel}.{action.functionName}</span>
+      </p>
+      <p className="mb-6 max-w-[70ch] text-ui text-fg-2">{action.description}</p>
 
-      <div className="grid min-w-0 gap-5 p-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-        <div className="min-w-0 space-y-5">
-          <div className="min-w-0 rounded-lg border border-futarchyGray4 bg-white p-4">
-            <h3 className="text-sm font-semibold text-futarchyGray12">Transaction</h3>
-            <div className="mt-3">
-              <DetailRow label="Contract" value={`${action.targetLabel} ${action.target}`} href={action.explorerLinks.target} />
-              <DetailRow label="Function" value={action.functionName} />
-              {action.displayArgs.map((arg) => (
-                <DetailRow key={arg.label} label={arg.label} value={arg.value} />
-              ))}
-              <DetailRow label="Required signer" value={action.requiredSigner} href={action.explorerLinks.requiredSigner} />
-            </div>
+      <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
+        <div className="grid min-w-0 gap-6">
+          <div className={panelClass}>
+            <h3 className="text-lead font-medium">Transaction</h3>
+            <DetailList
+              rows={[
+                {
+                  key: 'contract',
+                  label: 'Contract',
+                  value: <Value href={action.explorerLinks.target}>{action.targetLabel} {action.target}</Value>,
+                },
+                { key: 'function', label: 'Function', value: <Value>{action.functionName}</Value> },
+                ...action.displayArgs.map((arg) => ({ key: arg.label, label: arg.label, value: <Value>{arg.value}</Value> })),
+                {
+                  key: 'signer',
+                  label: 'Required signer',
+                  value: <Value href={action.explorerLinks.requiredSigner}>{action.requiredSigner}</Value>,
+                },
+              ]}
+            />
           </div>
 
-          <div className="min-w-0 rounded-lg border border-futarchyGray4 bg-white p-4">
-            <h3 className="text-sm font-semibold text-futarchyGray12">Checks</h3>
-            <div className="mt-3 space-y-3">
+          <div className={panelClass}>
+            <h3 className="text-lead font-medium">Checks</h3>
+            <ul className="divide-y divide-line">
               <CheckRow
                 label="Registry owner"
                 state={checks.registryOwner?.pass ? 'pass' : checks.registryOwner ? 'fail' : 'pending'}
+                code={Boolean(checks.registryOwner)}
                 detail={
                   checks.registryOwner
                     ? `owner() = ${checks.registryOwner.value}`
@@ -289,6 +267,7 @@ export default function OpsActionCard({ action }) {
               <CheckRow
                 label="Factory id points to expected market"
                 state={checks.factoryProposal?.pass ? 'pass' : checks.factoryProposal ? 'fail' : 'pending'}
+                code={Boolean(checks.factoryProposal)}
                 detail={
                   checks.factoryProposal
                     ? checks.factoryProposal.value
@@ -300,6 +279,7 @@ export default function OpsActionCard({ action }) {
               <CheckRow
                 label="Snapshot link postcheck"
                 state={checks.postcheck?.pass ? 'pass' : checks.postcheck ? 'fail' : 'pending'}
+                code={Boolean(checks.postcheck)}
                 detail={
                   checks.postcheck
                     ? `getFutarchyId(snapshotId) = (${formatValue(checks.postcheck.id)}, ${formatValue(checks.postcheck.exists)})`
@@ -321,86 +301,58 @@ export default function OpsActionCard({ action }) {
                     : simulation.error || 'Simulation runs only after wallet, chain, and prechecks pass'
                 }
               />
-            </div>
-            {checks.error && (
-              <div className="mt-3 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
-                {checks.error}
-              </div>
-            )}
+            </ul>
+            {checks.error && <Notice tone="neg">{checks.error}</Notice>}
           </div>
         </div>
 
-        <div className="min-w-0 space-y-5">
-          <div className="min-w-0 rounded-lg border border-futarchyGray4 bg-white p-4">
-            <h3 className="text-sm font-semibold text-futarchyGray12">Signer</h3>
-            <div className="mt-3 space-y-3 text-sm text-futarchyGray11">
-              <div>
-                <div className="font-semibold text-futarchyGray12">Connected wallet</div>
-                <code className="mt-1 block break-all rounded-sm bg-futarchyGray2 px-2 py-1 font-mono text-xs">
-                  {address || 'Not connected'}
-                </code>
-              </div>
-              <div>
-                <div className="font-semibold text-futarchyGray12">Required wallet</div>
-                <code className="mt-1 block break-all rounded-sm bg-futarchyGray2 px-2 py-1 font-mono text-xs">
-                  {action.requiredSigner}
-                </code>
-              </div>
-            </div>
-          </div>
-
-          <div className="min-w-0 rounded-lg border border-futarchyGray4 bg-white p-4">
-            <h3 className="text-sm font-semibold text-futarchyGray12">Sign</h3>
-            <p className="mt-2 text-sm leading-6 text-futarchyGray11">
-              This button sends only the decoded transaction shown on this card. It does not build calldata from user input.
+        <aside aria-label={`Sign: ${action.title}`} className={`${panelClass} md:sticky md:top-24`}>
+          <div className="grid gap-1">
+            <h3 className="text-lead font-medium">Sign</h3>
+            <p className="text-xs text-fg-2">
+              Sends only the decoded transaction shown here. It never builds calldata from user input.
             </p>
-            {!chainOk && isConnected ? (
-              <button
-                type="button"
-                onClick={handleSwitchChain}
-                disabled={isSwitching}
-                className="mt-4 h-11 w-full rounded-md bg-futarchyGray12 px-4 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isSwitching ? 'Switching...' : 'Switch to Gnosis Chain'}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleSign}
-                disabled={Boolean(disabledReason) || isWritePending || isReceiptLoading}
-                className="mt-4 h-11 w-full rounded-md bg-futarchyGray12 px-4 text-sm font-semibold text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isWritePending || isReceiptLoading ? 'Waiting for wallet...' : 'Sign transaction'}
-              </button>
-            )}
-            {disabledReason && (
-              <div className="mt-3 rounded-md border border-futarchyGray4 bg-futarchyGray2 p-3 text-sm text-futarchyGray11">
-                {disabledReason}
-              </div>
-            )}
-            {writeError && (
-              <div className="mt-3 rounded-md border border-danger/40 bg-danger/10 p-3 text-sm text-danger">
-                {getErrorMessage(writeError)}
-              </div>
-            )}
-            {hash && (
-              <div className="mt-3 rounded-md border border-futarchyGreen6 bg-futarchyGreen3 p-3 text-sm text-futarchyGreen11">
-                <div className="font-semibold">Transaction submitted</div>
-                <a
-                  href={`https://gnosisscan.io/tx/${hash}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 block break-all font-mono text-xs underline"
-                >
-                  {hash}
-                </a>
-                <div className="mt-2 text-xs">
-                  {isReceiptSuccess ? 'Receipt confirmed. Postcheck refreshed.' : 'Waiting for receipt.'}
-                </div>
-              </div>
-            )}
           </div>
-        </div>
+          <DetailList
+            rows={[
+              {
+                key: 'connected',
+                label: 'Connected',
+                value: isConnected
+                  ? <Badge tone={connectedSignerOk ? 'pos' : 'neg'}><span className="font-mono">{shortAddress(address)}</span></Badge>
+                  : <span className="text-fg-2">Not connected</span>,
+              },
+              {
+                key: 'required',
+                label: 'Required',
+                value: <Value href={action.explorerLinks.requiredSigner}>{shortAddress(action.requiredSigner)}</Value>,
+              },
+            ]}
+          />
+
+          {!isConnected ? (
+            openConnectModal && <Button variant="primary" block onClick={openConnectModal}>Connect wallet</Button>
+          ) : !chainOk ? (
+            <Button variant="primary" block onClick={handleSwitchChain} disabled={isSwitching}>
+              {isSwitching ? 'Switching…' : `Switch to ${action.chainName}`}
+            </Button>
+          ) : (
+            <Button variant="primary" block onClick={handleSign} disabled={Boolean(disabledReason) || signing}>
+              {signing ? 'Waiting for wallet…' : 'Sign transaction'}
+            </Button>
+          )}
+
+          {isConnected && disabledReason && <Notice>{disabledReason}</Notice>}
+          {writeError && <Notice tone="neg">{getErrorMessage(writeError)}</Notice>}
+          {hash && (
+            <Notice tone="pos" title="Transaction submitted">
+              <a href={`https://gnosisscan.io/tx/${hash}`} target="_blank" rel="noreferrer" className="font-mono text-xs text-link">
+                {hash}
+              </a>
+              <p className="mt-1 text-xs">{isReceiptSuccess ? 'Receipt confirmed. Postcheck refreshed.' : 'Waiting for receipt.'}</p>
+            </Notice>
+          )}
+        </aside>
       </div>
     </section>
   );
