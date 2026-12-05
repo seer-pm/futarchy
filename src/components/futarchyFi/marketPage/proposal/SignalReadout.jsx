@@ -1,6 +1,5 @@
 import { cn } from '@seer-pm/ui-kit';
 import { formatSignal, RULES } from '../../../../utils/futarchySignal';
-import { HOW_LINK } from '../../../site/QuietLinks';
 import { formatDate, formatPrice, signalTone } from '../../home/parts';
 
 /* The read of a pass/fail proposal: the gap in large type, the TWAP gap of
@@ -18,10 +17,6 @@ export function hoursText(seconds) {
 export function ruleWord(rule) {
     if (rule.type === 'advisory_three_way_band') return `Advice with a ±${rule.band % 1 ? rule.band.toFixed(1) : rule.band}% neutral band`;
     return rule.type ? RULES[rule.type] : 'No rule recorded';
-}
-
-export function HowRuleLink() {
-    return <a href={HOW_LINK.href} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-btn-2-fg no-underline hover:underline">How the rule works →</a>;
 }
 
 /**
@@ -43,7 +38,7 @@ export default function SignalReadout({ gap, twap, rule }) {
             </div>
             <div className="p-6 shadow-[inset_0_1px_0_var(--border)] lg:shadow-[inset_1px_0_0_var(--border)]">
                 <TwapBox twap={twap} />
-                <p className="mt-3 text-caption text-fg-2">{ruleWord(rule)} · <HowRuleLink /></p>
+                <p className="mt-3 text-caption text-fg-2">{ruleWord(rule)}</p>
             </div>
             <div className="px-6 pb-6 lg:col-span-2">
                 <BandAxis gap={gap.mark ? gap.value : null} mark={gap.mark} twap={twap.value} rule={rule} tone={tone} />

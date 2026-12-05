@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
     AppShell, Breadcrumbs, FilterChip, FilterGroup, PageTitle, Segmented, SortableTh, cn, tableClass, tableWrapClass,
 } from '@seer-pm/ui-kit';
-import QuietLinks, { DEV_LINK, HOW_LINK } from '../../site/QuietLinks';
+import QuietLinks from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
 import SignalChart from '../home/SignalChart';
 import { LoadError, StateBadge, formatPrice, proposalLabel } from '../home/parts';
@@ -104,7 +104,7 @@ export default function AllProposalsPage() {
                     )}
                 </>
             )}
-            <QuietLinks links={[HOW_LINK, { label: 'Organizations', href: '/' }, DEV_LINK]} />
+            <QuietLinks links={[{ label: 'Organizations', href: '/' }]} />
         </AppShell>
     );
 }

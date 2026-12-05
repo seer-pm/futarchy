@@ -41,7 +41,7 @@ import CategoricalRead from './proposal/CategoricalRead';
 import { DecisionNote, NearbyProposals, ProposalHeader } from './proposal/ProposalParts';
 import Link from 'next/link';
 import { AppShell, Breadcrumbs, Button, buttonClass, cn } from '@seer-pm/ui-kit';
-import QuietLinks, { DEV_LINK } from '../../site/QuietLinks';
+import QuietLinks from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
 import { LoadError, proposalLabel } from '../home/parts';
 
@@ -265,7 +265,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
     ...followUps.map((q, i) => ({ label: `Question ${i + 2}`, href: q.link, external: true })),
     config?.marketInfo?.trackProgressLink && { label: 'Market summary', href: config.marketInfo.trackProgressLink, external: true },
     config?.marketInfo?.arbitrageContractAddress && { label: 'Arbitrage contract', href: `https://${Number(config.chainId) === 1 ? 'etherscan.io' : 'gnosisscan.io'}/address/${config.marketInfo.arbitrageContractAddress}`, external: true },
-    DEV_LINK,
   ].filter(Boolean);
 
   // Neither pool action until a categorical market's answers are read: its pools are per answer

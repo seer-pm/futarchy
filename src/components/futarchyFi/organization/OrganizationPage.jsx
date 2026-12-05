@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { useAccount } from 'wagmi';
 import { AppShell, Breadcrumbs, Button, ChainDot, MoreArrow, PageTitle, cn, moreLinkClass } from '@seer-pm/ui-kit';
 import OrganizationManagerModal from '../../debug/OrganizationManagerModal';
-import QuietLinks, { DEV_LINK, HOW_LINK } from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
 import SignalChart from '../home/SignalChart';
 import { ForkGlyph, LoadError, SignalValue, StateBadge, formatDate, formatPrice, proposalLabel } from '../home/parts';
@@ -103,7 +102,6 @@ export default function OrganizationPage({ orgRef }) {
         <AppShell header={header}>
             <Breadcrumbs Link={Link} items={crumbs} />
             {body}
-            <QuietLinks links={[HOW_LINK, DEV_LINK]} />
         </AppShell>
     );
 }

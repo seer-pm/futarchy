@@ -2,7 +2,7 @@ import { Badge, cn } from '@seer-pm/ui-kit';
 import { formatSignal, gapPct } from '../../../../utils/futarchySignal';
 import { formatDate, formatPrice } from '../../home/parts';
 import { answerColor } from '../answerColor';
-import { HowRuleLink, hoursText } from './SignalReadout';
+import { hoursText } from './SignalReadout';
 
 const percent = (v) => `${(v * 100).toFixed(1)}%`;
 
@@ -84,7 +84,7 @@ export default function AnswersReadout({ pools, resolution, token, currency, twa
                 {twapLeader
                     ? <>“{pools[twapLeader.index].label}” leads the TWAP by {formatSignal(twapLeader.lead, 3)} · </>
                     : hasTwap && twap.error ? <>The TWAP could not be read · </> : null}
-                Invalid has no market: an Invalid answer undoes every trade · <HowRuleLink />
+                Invalid has no market: an Invalid answer undoes every trade
             </p>
         </section>
     );
