@@ -1028,25 +1028,41 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
 
             <div role="radiogroup" aria-label="Side of the proposal" className="grid gap-2">
               <span className="text-caption font-medium">Outcome</span>
-              {[['approved', 'Pass', prices?.yesPrice, 'bg-pass'], ['reproved', 'Fail', prices?.noPrice, 'bg-fail']].map(([side, word, price, dot]) => (
-                <button
-                  key={side}
-                  type="button"
-                  role="radio"
-                  aria-checked={selectedOutcome === side}
-                  onClick={() => handleOutcomeSelect(side)}
-                  className={cn(
-                    'flex h-14 cursor-pointer items-center gap-2.5 rounded-card bg-surface-2 px-4 text-left text-ui transition-shadow duration-150',
-                    selectedOutcome === side ? 'bg-violet-soft shadow-[inset_0_0_0_2px_var(--violet)]' : 'hover:shadow-[inset_0_0_0_1px_var(--text-2)]',
-                  )}
-                >
-                  <i aria-hidden className={cn('size-2 rounded-full', dot)} />
-                  <span>{word}</span>
-                  <b className="ml-auto font-mono font-normal tabular-nums">
-                    {prices?.isLoading ? '…' : Number.isFinite(Number(price)) && price !== null ? formatPrice(Number(price)) : '—'}
-                  </b>
-                </button>
-              ))}
+              {[
+                ['approved', 'Pass', prices?.yesPrice, 'bg-pass', positions?.companyYes?.total, positions?.currencyYes?.total],
+                ['reproved', 'Fail', prices?.noPrice, 'bg-fail', positions?.companyNo?.total, positions?.currencyNo?.total],
+              ].map(([side, word, price, dot, company, currency]) => {
+                // The wallet's tokens of this side: what selling it spends, what buying it adds to
+                const held = account && !isLoadingBalances
+                  ? [[company, getCompanySymbol()], [currency, getCurrencySymbol()]].filter(([v]) => parseFloat(v) > 0)
+                  : [];
+                return (
+                  <button
+                    key={side}
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedOutcome === side}
+                    onClick={() => handleOutcomeSelect(side)}
+                    className={cn(
+                      'flex min-h-14 cursor-pointer items-center gap-2.5 rounded-card bg-surface-2 px-4 py-2 text-left text-ui transition-shadow duration-150',
+                      selectedOutcome === side ? 'bg-violet-soft shadow-[inset_0_0_0_2px_var(--violet)]' : 'hover:shadow-[inset_0_0_0_1px_var(--text-2)]',
+                    )}
+                  >
+                    <i aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
+                    <span className="grid min-w-0">
+                      <span>{word}</span>
+                      {held.length > 0 && (
+                        <span className="text-xs text-fg-2">
+                          You hold {held.map(([v, symbol], k) => <React.Fragment key={symbol}>{k > 0 && ' · '}<span className="whitespace-nowrap font-mono tabular-nums">{formatWith(parseFloat(v), 'balance')} {symbol}</span></React.Fragment>)}
+                        </span>
+                      )}
+                    </span>
+                    <b className="ml-auto shrink-0 font-mono font-normal tabular-nums">
+                      {prices?.isLoading ? '…' : Number.isFinite(Number(price)) && price !== null ? formatPrice(Number(price)) : '—'}
+                    </b>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="grid gap-2">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
@@ -64,8 +64,11 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
   const side = isBuy ? 'currency' : 'company';
   const tokenIn = row && row[side];
   const tokenOut = row && (isBuy ? row.company : row.currency);
-  const collateralSymbol = (isBuy ? config?.BASE_TOKENS_CONFIG?.currency?.symbol : config?.BASE_TOKENS_CONFIG?.company?.symbol)
-    || (isBuy ? proposal.invalid.currency.name : proposal.invalid.company.name)?.replace(/^INVALID_/, '');
+  const symbols = {
+    company: config?.BASE_TOKENS_CONFIG?.company?.symbol || proposal.invalid.company.name?.replace(/^INVALID_/, ''),
+    currency: config?.BASE_TOKENS_CONFIG?.currency?.symbol || proposal.invalid.currency.name?.replace(/^INVALID_/, ''),
+  };
+  const collateralSymbol = isBuy ? symbols.currency : symbols.company;
 
   const amountRaw = parseAmount(amount);
   const plan = row ? tradeSplitPlan(row, side, amountRaw ?? 0n, balances) : { steps: [], available: 0n };
@@ -161,23 +164,38 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
 
           <div role="radiogroup" aria-label="Answer" className="grid gap-2">
             <span className="text-caption font-medium">Answer</span>
-            {pools.map((pool, i) => (
-              <button
-                key={pool.key}
-                type="button"
-                role="radio"
-                aria-checked={pool.key === row.key}
-                onClick={() => onSelect?.(pool.key)}
-                className={cn(
-                  'flex min-h-12 cursor-pointer items-center gap-2.5 rounded-card bg-surface-2 px-4 py-2 text-left text-ui transition-shadow duration-150',
-                  pool.key === row.key ? 'bg-violet-soft shadow-[inset_0_0_0_2px_var(--violet)]' : 'hover:shadow-[inset_0_0_0_1px_var(--text-2)]',
-                )}
-              >
-                <i aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: answerColor(i) }} />
-                <span className="min-w-0 truncate">{pool.label}</span>
-                <b className="ml-auto font-mono font-normal tabular-nums">{pool.conditional?.price != null ? formatAnswerPrice(pool.conditional.price) : '—'}</b>
-              </button>
-            ))}
+            {pools.map((pool, i) => {
+              // The wallet's tokens of this answer: what selling it spends, what buying it adds to
+              const held = address && balances
+                ? [[pool.company, symbols.company], [pool.currency, symbols.currency]]
+                  .map(([token, symbol]) => [balances.get(token.address.toLowerCase()) ?? 0n, symbol])
+                  .filter(([raw]) => raw > 0n)
+                : [];
+              return (
+                <button
+                  key={pool.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={pool.key === row.key}
+                  onClick={() => onSelect?.(pool.key)}
+                  className={cn(
+                    'flex min-h-12 cursor-pointer items-center gap-2.5 rounded-card bg-surface-2 px-4 py-2 text-left text-ui transition-shadow duration-150',
+                    pool.key === row.key ? 'bg-violet-soft shadow-[inset_0_0_0_2px_var(--violet)]' : 'hover:shadow-[inset_0_0_0_1px_var(--text-2)]',
+                  )}
+                >
+                  <i aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: answerColor(i) }} />
+                  <span className="grid min-w-0">
+                    <span className="truncate">{pool.label}</span>
+                    {held.length > 0 && (
+                      <span className="text-xs text-fg-2">
+                        You hold {held.map(([raw, symbol], k) => <Fragment key={symbol}>{k > 0 && ' · '}<span className="whitespace-nowrap font-mono tabular-nums">{format(raw)} {symbol}</span></Fragment>)}
+                      </span>
+                    )}
+                  </span>
+                  <b className="ml-auto shrink-0 font-mono font-normal tabular-nums">{pool.conditional?.price != null ? formatAnswerPrice(pool.conditional.price) : '—'}</b>
+                </button>
+              );
+            })}
           </div>
 
           <div className="grid gap-2">
