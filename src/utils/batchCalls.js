@@ -21,8 +21,9 @@ import { assertReceiptSucceeded, revertedTransactionError } from './txErrors.js'
 // Errors meaning the wallet will not batch, before anything was sent:
 // EIP-5792 unsupported capability (5700), unsupported chain (5710), rejected
 // 7702 upgrade (5750), atomicity not supported (5760); EIP-1193 unsupported
-// method (4200) and JSON-RPC method not found (-32601).
-const BATCH_UNAVAILABLE_CODES = new Set([5700, 5710, 5750, 5760, 4200, -32601]);
+// method (4200), JSON-RPC method not found (-32601) and method not supported
+// (-32004).
+const BATCH_UNAVAILABLE_CODES = new Set([5700, 5710, 5750, 5760, 4200, -32601, -32004]);
 
 // A batch is mined like any transaction; this only bounds the wait.
 const CALLS_STATUS_TIMEOUT_MS = 5 * 60_000;
@@ -41,7 +42,8 @@ export const shouldBatch = ({ batch, isSafe, account, walletClient }) =>
     Boolean(batch) && !isSafe && Boolean(walletClient?.sendCalls) &&
     !declined.has(declineKey(account, walletClient.chain?.id));
 
-const isBatchUnavailable = (error) => {
+/** Whether `error` means the wallet will not batch, sent before anything was. */
+export const isBatchUnavailable = (error) => {
     for (let e = error, depth = 0; e && typeof e === 'object' && depth < 8; e = e.cause, depth += 1) {
         if (BATCH_UNAVAILABLE_CODES.has(e.code)) return true;
     }

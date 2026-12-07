@@ -33,7 +33,7 @@ const ROUTER_ABI = parseAbi([
 const toBigInt = (value) => BigInt(value.toString());
 
 // Waits for a sent transaction and returns its receipt.
-const confirm = async ({ hash, publicClient, walletClient, isSafe, waitForSafeExecution }) => {
+export const confirm = async ({ hash, publicClient, walletClient, isSafe, waitForSafeExecution }) => {
     if (!isSafe) {
         return assertReceiptSucceeded(await publicClient.waitForTransactionReceipt({ hash }), hash);
     }

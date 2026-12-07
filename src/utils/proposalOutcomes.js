@@ -53,15 +53,18 @@ export const CATEGORICAL_ROUTER_BY_CHAIN = {
 
 // AMM factory each chain's futarchy pools are created on: Swapr (Algebra) on
 // Gnosis, Uniswap V3 on Ethereum in the `fee` tier (0.05%), where the app
-// creates them (Create Pool) and looks them up; swaps are routed by Seer's
-// Lens quoter, which compares every tier.
+// creates them (Create Pool), looks them up and deposits into them; swaps are
+// routed by Seer's Lens quoter, which compares every tier. Liquidity positions
+// are minted through the chain's position manager (utils/poolLiquidity.js).
 export const AMM_BY_CHAIN = {
     1: {
         factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
         fee: 500,
+        positionManager: '0xC36442b4a4522E871399CD717aBDD847Ab11FE88',
     },
     100: {
         factory: '0xA0864cCA6E114013AB0e27cbd5B6f4c8947da766',
+        positionManager: '0x91fD594c46D8B01E62dBDeBed2401dde01817834',
     },
 };
 const AMM_ABI = parseAbi([
