@@ -126,8 +126,8 @@ async function perChain(items, fn) {
  * @param {string|null} wallet  shows hidden entries to their owner or editor
  * @param {number} [nowUnix]
  * @returns {Promise<{ organizations: Array, proposals: Array }>}
- *   proposals newest first (by close time); each organization lists its own
- *   the same way. See buildProposal for a proposal's fields.
+ *   proposals newest first (by close time; an open one without a close time
+ *   first); each organization lists its own the same way. See buildProposal for a proposal's fields.
  */
 export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUnix = Math.floor(Date.now() / 1000)) {
     const { organizations, proposalEntities } = await fetchRegistrySnapshot(aggregatorAddress);
@@ -197,9 +197,11 @@ export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUni
         });
     }
 
+    // A proposal with no close time yet is still open, so it is the newest
+    const closeOf = (p) => p.closeTime || Number.MAX_SAFE_INTEGER;
     const proposals = entries
         .map(e => buildProposal(e, readOf.get(e)))
-        .sort((a, b) => (b.closeTime || 0) - (a.closeTime || 0));
+        .sort((a, b) => closeOf(b) - closeOf(a));
 
     const orgList = [...orgs.values()].map(({ raw, meta }) => {
         const own = proposals.filter(p => p.orgId === raw.id);
