@@ -10,6 +10,7 @@ import { fetchProposalMarketData } from '../services/proposalMarketData';
 import { rpcTransport } from '../utils/rpcClient';
 import { gnosis, mainnet } from 'viem/chains';
 import { SUBGRAPH_ENDPOINTS } from '../config/subgraphEndpoints';
+import { AMM_BY_CHAIN } from '../utils/proposalOutcomes';
 
 // Re-export for backward compatibility
 export { SUBGRAPH_ENDPOINTS };
@@ -132,9 +133,9 @@ export async function fetchProposalFromChain(proposalAddress, chainId) {
             try {
                 return await client.readContract({ address: cfg.ammFactory, abi: ALGEBRA_FACTORY_ABI, functionName: 'poolByPair', args: [tokenA, tokenB] });
             } catch {
-                // UniV3 (Ethereum): default 1% fee tier used by these markets.
+                // UniV3 (Ethereum): the 0.05% tier the markets' pools are created in
                 try {
-                    return await client.readContract({ address: cfg.ammFactory, abi: UNIV3_FACTORY_ABI, functionName: 'getPool', args: [tokenA, tokenB, 10000] });
+                    return await client.readContract({ address: cfg.ammFactory, abi: UNIV3_FACTORY_ABI, functionName: 'getPool', args: [tokenA, tokenB, AMM_BY_CHAIN[1].fee] });
                 } catch { return null; }
             }
         };

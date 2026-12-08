@@ -1,86 +1,57 @@
-import React, { useState, useEffect } from 'react';
-import { Notice, Sheet } from '@seer-pm/ui-kit';
-import PoolLinks from './PoolLinks';
+import React, { useCallback, useState, useEffect } from 'react';
+import { Badge, Icon, Notice, Sheet } from '@seer-pm/ui-kit';
 import { useAccount, usePublicClient } from 'wagmi';
-import { ethers } from 'ethers';
-import { getUserPositions } from '../../../utils/uniswapV3Helper';
-import { getEthersProvider } from '../../../utils/ethersAdapters';
-import { categoricalPoolList } from '../../../utils/proposalOutcomes';
+import { positionsInPool, readPositions } from '../../../utils/poolLiquidity';
+import { AMM_BY_CHAIN, categoricalPoolList } from '../../../utils/proposalOutcomes';
+import AddLiquidityForm from './AddLiquidityForm';
 
 const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
     const { address, isConnected } = useAccount();
-    // Positions are read on the market's chain. Without the chainId this was
-    // the wallet's chain, so a wallet on another network scanned the wrong
-    // chain and every lookup failed.
+    // Positions are read on the market's chain, whatever network the wallet is on.
     const publicClient = usePublicClient({ chainId: config?.chainId });
-    const [positions, setPositions] = useState([]);
-    const [isLoadingPositions, setIsLoadingPositions] = useState(false);
-    const [fetchError, setFetchError] = useState(null);
+    const chainId = config?.chainId;
+    // The wallet's positions as last read, with the wallet and chain they were
+    // read for and the reload they answer: another wallet hides them, a reread
+    // after a transaction keeps them on screen with their actions disabled.
+    const [loadedPositions, setLoadedPositions] = useState(null);
+    const [positionsReloadKey, setPositionsReloadKey] = useState(0);
+    const walletKey = `${address}|${chainId}`;
+    // The pool whose deposit form is open, or null for the list of pools.
+    const [selectedPool, setSelectedPool] = useState(null);
+    // A transaction is in flight: the modal stays open on its form.
+    const [busy, setBusy] = useState(false);
 
-    // Fetch positions when modal opens
     useEffect(() => {
-        const fetchPositions = async () => {
-            if (!isOpen || !isConnected || !config || !publicClient || config.chainId !== 1) {
-                setPositions([]);
-                return;
-            }
+        // Each opening reads the positions again (the read effect below runs
+        // on isOpen); the last read is dropped so its actions cannot be used
+        if (!isOpen) {
+            setSelectedPool(null);
+            setLoadedPositions(null);
+        }
+    }, [isOpen]);
 
-            setIsLoadingPositions(true);
-            try {
-                const provider = getEthersProvider(publicClient);
+    useEffect(() => {
+        if (!isOpen || !isConnected || !address || !publicClient || !AMM_BY_CHAIN[chainId]) return undefined;
+        let cancelled = false;
+        const answer = { walletKey, reloadKey: positionsReloadKey };
+        readPositions({ publicClient, chainId, account: address })
+            .then((list) => { if (!cancelled) setLoadedPositions({ ...answer, list }); })
+            .catch((error) => {
+                console.error('[AddLiquidityModal] Failed to read positions', error);
+                if (!cancelled) setLoadedPositions({ ...answer, error: 'Could not load your positions.' });
+            });
+        return () => { cancelled = true; };
+    }, [isOpen, isConnected, address, publicClient, chainId, walletKey, positionsReloadKey]);
 
-                // Check ALL pools (Conditional, Prediction, Company)
-                const allPoolsToCheck = [
-                    ...conditionalPools,
-                    ...predictionPools,
-                    ...tokenPools
-                ];
+    const forThisWallet = loadedPositions?.walletKey === walletKey;
+    const positionsRefreshing = !forThisWallet || loadedPositions.reloadKey !== positionsReloadKey;
+    const positions = forThisWallet ? loadedPositions.list : undefined;
+    const positionsError = forThisWallet && !positionsRefreshing ? loadedPositions.error ?? null : null;
 
-                // Swapr NFPM on Gnosis Chain
-                const SWAPR_NFPM_ADDRESS_GNOSIS = '0x91fD594c46D8B01E62dBDeBed2401dde01817834';
-
-                const positionsPromises = allPoolsToCheck.map(pool =>
-                    getUserPositions({
-                        provider,
-                        userAddress: address,
-                        token0: pool.tokenA,
-                        token1: pool.tokenB,
-                        fee: 500,
-                        // Use Swapr contract if on Gnosis (100), otherwise default to Uniswap (Mainnet)
-                        managerAddress: config?.chainId == 100 ? SWAPR_NFPM_ADDRESS_GNOSIS : undefined
-                    })
-                );
-
-                const results = await Promise.all(positionsPromises);
-
-                // Flatten and deduplicate
-                const uniquePositions = [];
-                const seenIds = new Set();
-
-                results.flat().forEach(pos => {
-                    if (!seenIds.has(pos.tokenId)) {
-                        seenIds.add(pos.tokenId);
-                        uniquePositions.push(pos);
-                    }
-                });
-
-                setPositions(uniquePositions);
-                setFetchError(null);
-
-            } catch (error) {
-                console.error("Failed to fetch positions", error);
-                if (error.message === "TOO_MANY_POSITIONS" || error.message?.includes("TOO_MANY_POSITIONS")) {
-                    setFetchError("TOO_MANY_POSITIONS");
-                } else {
-                    setFetchError("GENERIC_ERROR");
-                }
-            } finally {
-                setIsLoadingPositions(false);
-            }
-        };
-
-        fetchPositions();
-    }, [isOpen, isConnected, config, publicClient, address, config?.chainId]);
+    const reloadPositions = useCallback(() => setPositionsReloadKey((key) => key + 1), []);
+    const close = () => {
+        if (!busy) onClose();
+    };
 
     if (!isOpen || !config) return null;
 
@@ -140,11 +111,11 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
         }
     ].filter(p => p.tokenA && p.tokenB);
 
-    const createLiquidityUrl = (tokenA, tokenB) => {
-        // Use Uniswap V3 for Ethereum mainnet (chain 1), Swapr for other chains
+    // The pool in the DEX's own interface: Uniswap V3 in the pool's fee tier on
+    // Ethereum (chain 1), Swapr on other chains
+    const createLiquidityUrl = ({ tokenA, tokenB, fee, tickSpacing }) => {
         if (config?.chainId === 1) {
-            // Uniswap V3 add liquidity URL format with proper fee structure
-            const feeParam = encodeURIComponent(JSON.stringify({ feeAmount: 500, tickSpacing: 10, isDynamic: false }));
+            const feeParam = encodeURIComponent(JSON.stringify({ feeAmount: fee, tickSpacing, isDynamic: false }));
             const priceRangeParam = encodeURIComponent(JSON.stringify({ priceInverted: false, fullRange: true, minPrice: "", maxPrice: "", initialPrice: "" }));
             const depositParam = encodeURIComponent(JSON.stringify({ exactField: "TOKEN0", exactAmounts: {} }));
             return `https://app.uniswap.org/positions/create/v3?currencyA=${tokenA}&currencyB=${tokenB}&chain=ethereum&fee=${feeParam}&hook=undefined&priceRangeState=${priceRangeParam}&depositState=${depositParam}`;
@@ -152,77 +123,91 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
         return `https://v3.swapr.eth.limo/#/add/${tokenA}/${tokenB}/select-pair`;
     };
 
-    const getPositionsForSection = (sectionPools) => {
-        if (!positions || positions.length === 0) return [];
-        return positions.filter(pos =>
-            sectionPools.some(pool =>
-                (pool.tokenA.toLowerCase() === pos.token0.toLowerCase() && pool.tokenB.toLowerCase() === pos.token1.toLowerCase()) ||
-                (pool.tokenA.toLowerCase() === pos.token1.toLowerCase() && pool.tokenB.toLowerCase() === pos.token0.toLowerCase())
-            )
-        );
-    };
+    const yours = (pool) => (positions ? positionsInPool(positions, pool.tokenA, pool.tokenB).length : 0);
 
     const renderPoolSection = (title, pools) => {
-        const sectionPositions = getPositionsForSection(pools);
-        if (pools.length === 0 && sectionPositions.length === 0) return null;
-
+        if (pools.length === 0) return null;
         return (
             <section className="grid gap-2">
                 <h3 className="text-caption font-medium text-fg-2">{title}</h3>
-                {pools.length > 0 && (
-                    <PoolLinks
-                        items={pools.map((pool, i) => ({
-                            key: `${pool.tokenA}-${pool.tokenB}-${i}`,
-                            label: pool.name,
-                            // A missing pool is created from Create pool, not here
-                            href: pool.exists === false ? null : createLiquidityUrl(pool.tokenA, pool.tokenB),
-                            status: 'Not created',
-                        }))}
-                    />
-                )}
-                {sectionPositions.length > 0 && (
-                    <>
-                        <p className="mt-1 text-xs text-fg-2">Your positions ({sectionPositions.length})</p>
-                        <PoolLinks
-                            items={sectionPositions.map((pos) => ({
-                                key: pos.tokenId,
-                                label: `Position #${pos.tokenId}`,
-                                note: `Liquidity ${pos.liquidityFormatted || parseFloat(ethers.utils.formatUnits(pos.liquidity, 18)).toFixed(4)}`,
-                                href: pos.link,
-                            }))}
-                        />
-                    </>
-                )}
+                <ul className="grid gap-1">
+                    {pools.map((pool, index) => (
+                        <li key={`${pool.tokenA}-${pool.tokenB}-${index}`}>
+                            {pool.exists === false && yours(pool) === 0 ? (
+                                // Liquidity goes into an existing pool: it is created from Create pool.
+                                // A wallet position in another tier keeps the pair open to manage it.
+                                <div className="flex min-h-12 items-center justify-between gap-3 rounded-row border border-dashed border-line px-4 py-2 text-ui text-fg-2">
+                                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{pool.name}</span>
+                                    <span className="shrink-0 text-caption">Not created</span>
+                                </div>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedPool(pool)}
+                                    className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row bg-surface-2 px-4 py-2 text-left text-ui text-fg transition-colors hover:bg-surface-3"
+                                >
+                                    <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{pool.name}</span>
+                                    {yours(pool) > 0 && <Badge tone="info" className="shrink-0">{yours(pool)} yours</Badge>}
+                                    <Icon name="chevron-right" size={16} className="shrink-0 text-fg-2" />
+                                </button>
+                            )}
+                        </li>
+                    ))}
+                </ul>
             </section>
         );
     };
 
-    const dex = config?.chainId === 1 ? 'Uniswap' : 'Swapr';
+    const dex = config.chainId === 1 ? 'Uniswap V3' : 'Swapr';
     const noPools = !isLoadingCategoricalPools && conditionalPools.length === 0 && predictionPools.length === 0 && tokenPools.length === 0;
 
     return (
         <Sheet
             open
-            onClose={onClose}
-            title="Add liquidity"
-            description={`Earn fees on the trades in a pool. Each pool opens on ${dex} in a new tab.`}
+            onClose={close}
+            // A transaction in flight finishes before the sheet closes
+            dismissible={!busy}
+            title={selectedPool ? selectedPool.name : 'Add liquidity'}
+            description={selectedPool
+                ? undefined
+                : `Earn fees on the trades in a pool. Choose one to deposit tokens you hold on ${dex}, or to manage your positions in it.`}
         >
-            <div className="grid gap-5">
-                {isLoadingCategoricalPools && <p className="animate-pulse text-caption text-fg-2">Loading the pools of each answer…</p>}
-                {config?.chainId === 1 && isLoadingPositions && <p className="animate-pulse text-caption text-fg-2">Looking for your positions…</p>}
+            {selectedPool ? (
+                <AddLiquidityForm
+                    pool={selectedPool}
+                    chainId={config.chainId}
+                    positions={positions && positionsInPool(positions, selectedPool.tokenA, selectedPool.tokenB)}
+                    positionsError={positionsError}
+                    positionsRefreshing={positionsRefreshing}
+                    onPositionsChanged={reloadPositions}
+                    externalUrlFor={(pool) => createLiquidityUrl({
+                        tokenA: pool.tokenA.address, tokenB: pool.tokenB.address, fee: pool.fee, tickSpacing: pool.tickSpacing,
+                    })}
+                    onBack={() => setSelectedPool(null)}
+                    onBusyChange={setBusy}
+                />
+            ) : (
+                <div className="grid gap-5">
+                    <p className="text-caption text-fg-2">To get outcome tokens, split collateral first.</p>
+                    {isLoadingCategoricalPools && <p className="animate-pulse text-caption text-fg-2">Loading the pools of each answer…</p>}
+                    {isConnected && positions === undefined && !positionsError && (
+                        <p className="animate-pulse text-caption text-fg-2">Loading your positions…</p>
+                    )}
+                    {positionsError && (
+                        // Without them, a pair's "yours" count and its positions in other tiers are unknown
+                        <Notice tone="neg">
+                            {positionsError}{' '}
+                            <button type="button" className="cursor-pointer text-link underline" onClick={reloadPositions}>Retry</button>
+                        </Notice>
+                    )}
 
-                {renderPoolSection('Conditional pools', conditionalPools)}
-                {renderPoolSection('Prediction pools', predictionPools)}
-                {renderPoolSection('Company token pools', tokenPools)}
+                    {renderPoolSection('Conditional pools', conditionalPools)}
+                    {renderPoolSection('Prediction pools', predictionPools)}
+                    {renderPoolSection('Company token pools', tokenPools)}
 
-                {fetchError === 'TOO_MANY_POSITIONS' ? (
-                    <Notice tone="warn" title="More than 50 positions">
-                        Looking for your positions is off so the page does not time out. Check that the right wallet is connected.
-                    </Notice>
-                ) : noPools ? (
-                    <p className="py-6 text-center text-ui text-fg-2">This market has no liquidity pools.</p>
-                ) : null}
-            </div>
+                    {noPools && <p className="py-6 text-center text-ui text-fg-2">This market has no liquidity pools.</p>}
+                </div>
+            )}
         </Sheet>
     );
 };

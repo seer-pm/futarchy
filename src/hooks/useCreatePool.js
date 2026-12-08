@@ -68,14 +68,15 @@ export function useCreatePool() {
      * @param {string} params.token1 - Second token address (logical)
      * @param {number} params.initialPrice - Price as token1 per token0
      * @param {number} params.targetChainId - Target chain ID (1 or 100)
-     * @param {number} [params.feeTier=3000] - Fee tier for Uniswap V3 (ignored for Algebra)
+     * @param {number} [params.feeTier] - Fee tier for Uniswap V3 (ignored for Algebra); defaults to the
+     *   chain's defaultFeeTier, the tier the markets' pools are in
      */
     const createPool = useCallback(async ({
         token0,
         token1,
         initialPrice,
         targetChainId,
-        feeTier = 3000
+        feeTier
     }) => {
         if (!isConnected || !address) {
             setStatus({ type: 'error', message: 'Please connect your wallet' });
@@ -135,7 +136,7 @@ export function useCreatePool() {
                 functionName: 'createAndInitializePoolIfNecessary',
                 // Algebra has no fee tier
                 args: isUniswap
-                    ? [ammToken0, ammToken1, feeTier || config.defaultFeeTier || 3000, sqrtPriceX96]
+                    ? [ammToken0, ammToken1, feeTier ?? config.defaultFeeTier, sqrtPriceX96]
                     : [ammToken0, ammToken1, sqrtPriceX96],
             });
 

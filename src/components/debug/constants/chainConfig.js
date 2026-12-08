@@ -1,5 +1,6 @@
 import { buildRealityQuestionUrl } from '../../../utils/marketPageUtils.mjs';
 import { getRpcProvider } from '../../../utils/rpcClient';
+import { AMM_BY_CHAIN } from '../../../utils/proposalOutcomes';
 
 // Multi-chain configuration for Create Proposal and Pool features
 // Supports Ethereum (1) and Gnosis (100)
@@ -15,7 +16,8 @@ export const CHAIN_CONFIG = {
         positionManager: '0xC36442b4a4522E871399CD717aBDD847Ab11FE88',
         poolFactory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
         amm: 'uniswap',
-        defaultFeeTier: 3000,
+        // The Uniswap tier the markets' pools are created in (0.05%)
+        defaultFeeTier: AMM_BY_CHAIN[1].fee,
         explorerUrl: 'https://etherscan.io',
         nativeCurrency: 'ETH',
         defaultTokens: {
