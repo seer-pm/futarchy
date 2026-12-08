@@ -235,6 +235,15 @@ test('range — a range the pool cannot represent is refused rather than clamped
     assert.throws(() => rangeToTicks(pool, { minPrice: 1e-45, maxPrice: 1 }), /beyond the prices/);
 });
 
+test('range — only decimal prices are taken, not other JavaScript number literals', () => {
+    const pool = makePool({ tickSpacing: 1 });
+    for (const [minPrice, maxPrice] of [['0x1', '0b10'], ['0.01', '0o1'], ['', '0.99'], ['0.01', 'Infinity'], ['1_0', '20']]) {
+        assert.throws(() => rangeToTicks(pool, { minPrice, maxPrice }), /greater than 0/, `${minPrice}–${maxPrice}`);
+    }
+    assert.doesNotThrow(() => rangeToTicks(pool, { minPrice: '.01', maxPrice: '0.99' }));
+    assert.doesNotThrow(() => rangeToTicks(pool, { minPrice: '1e-2', maxPrice: '9.9E-1' }));
+});
+
 test('sides — at exactly the lower bound of the range only token0 is taken', () => {
     // sqrt price exactly 1 (tick 0), range [0, 1800]
     const pool = { ...makePool({ aIsToken0: true }), sqrtPriceX96: 2n ** 96n };

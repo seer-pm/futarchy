@@ -194,6 +194,11 @@ export function rangeToTicks(pool, { minPrice, maxPrice }) {
     const spacing = pool.tickSpacing;
     const [minUsable, maxUsable] = usableBounds(spacing);
 
+    // Decimal prices only: Number() would also take 0x1, 0b10 or 1_0
+    const DECIMAL = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+    if (![minPrice, maxPrice].every((price) => DECIMAL.test(String(price ?? '').trim()))) {
+        throw new Error('Enter a min and max price greater than 0.');
+    }
     const min = Number(minPrice);
     const max = Number(maxPrice);
     if (!(min > 0) || !(max > 0) || !Number.isFinite(min) || !Number.isFinite(max)) {
