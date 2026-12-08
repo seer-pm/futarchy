@@ -43,6 +43,9 @@ import path from 'path';
 const REGISTRY_GRAPHQL_URL =
   process.env.REGISTRY_GRAPHQL_URL || 'https://api.futarchy.seer.pm/registry/graphql';
 const DEFAULT_AGGREGATOR = (process.env.NEXT_PUBLIC_FUTARCHY_AGGREGATOR || '0xab9c4ffda083f10959a21bd4d4b1ae62713c582d').toLowerCase();
+// Chains with a candles indexer (SUBGRAPH_ENDPOINTS). The app lists no
+// proposal on any other chain, so it gets no page either.
+const SUPPORTED_CHAIN_IDS = new Set([1, 100]);
 const SITE_ORIGIN = 'https://futarchy.seer.pm';
 const DEFAULT_IMAGE = '/assets/og-default.png';
 
@@ -174,6 +177,11 @@ function isArchived(meta) {
 
 function isHidden(meta) {
   return meta.visibility === 'hidden' || meta.visibility === 'test';
+}
+
+// Mirrors detectProposalChain in src/hooks/useAggregatorProposals.js
+function proposalChainId(meta, orgMeta) {
+  return meta.chain ? parseInt(meta.chain, 10) : (orgMeta.chain ? parseInt(orgMeta.chain, 10) : 100);
 }
 
 function isResolved(meta) {
@@ -322,7 +330,7 @@ function buildRegistryEntry({ addressKey, entity, org, mappedSeoByAddress, nowSe
       source: 'registry',
       organization: org?.name || null,
       organizationId: org?.id || null,
-      chainId: meta.chain ? parseInt(meta.chain, 10) : (orgMeta.chain ? parseInt(orgMeta.chain, 10) : 100),
+      chainId: proposalChainId(meta, orgMeta),
       resolutionStatus: meta.resolution_status || null,
       resolutionOutcome: meta.resolution_outcome || null,
       visibility: meta.visibility || 'public',
@@ -562,6 +570,10 @@ async function main() {
       skippedCount++;
       continue;
     }
+    if (!SUPPORTED_CHAIN_IDS.has(proposalChainId(meta, parseMetadata(org?.metadata)))) {
+      skippedCount++;
+      continue;
+    }
 
     const addressKey = entity.proposalAddress;
     marketsConfig[addressKey] = buildRegistryEntry({
@@ -592,7 +604,7 @@ async function main() {
   console.log(`   Legacy, refreshed by registry: ${refreshedCount}`);
   console.log(`   Legacy, registry-absent:       ${preservedCount}`);
   console.log(`   New from registry:             ${newCount}`);
-  console.log(`   Skipped (archived/hidden):     ${skippedCount}`);
+  console.log(`   Skipped (archived/hidden/chain): ${skippedCount}`);
   console.log(`   Address list: ${ADDRESSES_OUTPUT_PATH}`);
   console.log(`\n💾 Wrote ${OUTPUT_PATH}`);
 
