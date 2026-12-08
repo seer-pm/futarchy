@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
-import FutarchyCartridge from 'futarchy-sdk/executors/FutarchyCartridge';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
 import { useRequiredChain } from '../../../hooks/useChainValidation';
 import { useSafeConnection } from '../../../hooks/useSafeConnection';
-import { mergeThrough, splitThrough } from '../../../utils/collateralActions';
+import { mergeThrough, redeemThrough, splitThrough } from '../../../utils/collateralActions';
 import { formatWith } from '../../../utils/precisionFormatter';
 import { familyLeaves, familyMergeable, familyMergePlan, familyRedeemPlan, familySlots, familySplitPlan } from '../../../utils/proposalFamily';
 import { CATEGORICAL_ROUTER_BY_CHAIN } from '../../../utils/proposalOutcomes';
@@ -142,24 +141,18 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
   const redeemSteps = resolution ? familyRedeemPlan(resolution, balances) : [];
   const redeemTotal = redeemSteps.length > 0 ? redeemSteps[redeemSteps.length - 1].amounts : null;
   const redeemsCollateral = redeemSteps.length > 0 && redeemSteps[redeemSteps.length - 1].node.parent === null;
-  const handleRedeem = () => run(`Redeem ${winner?.label ?? 'winnings'}`, async ({ report }) => {
-    const cartridge = new FutarchyCartridge(router, { isSafeConnection });
-    for (const [index, redeem] of redeemSteps.entries()) {
-      for await (const update of cartridge.completeRedeemOutcomes({
-        proposal: redeem.proposal,
-        token1Address: redeem.company.address,
-        token2Address: redeem.currency.address,
-        amount1: formatUnits(redeem.amounts.company, DECIMALS),
-        amount2: formatUnits(redeem.amounts.currency, DECIMALS),
-        exactApproval: true,
-      }, { publicClient, walletClient, account })) {
-        if (update.status === 'error') throw new Error(update.error || update.message);
-        const of = redeemSteps.length > 1 ? ` (${index + 1} of ${redeemSteps.length})` : '';
-        if (update.step?.startsWith('approving')) report(`Approving the winning tokens${of}…`);
-        if (update.step === 'redeem' || update.step === 'redeeming') report(`Redeeming${of}…`);
-      }
-    }
-  });
+  const handleRedeem = () => run(`Redeem ${winner?.label ?? 'winnings'}`, ({ isSafe, report }) => redeemThrough({
+    ...common, isSafe,
+    steps: redeemSteps.map((redeem) => ({
+      proposal: redeem.proposal, company: redeem.company.address, currency: redeem.currency.address, amounts: redeem.amounts,
+    })),
+    onStep: (step, index) => {
+      const of = redeemSteps.length > 1 ? ` (${index + 1} of ${redeemSteps.length})` : '';
+      if (step === 'batch') report('Approving and redeeming the winning tokens in one transaction…');
+      if (step === 'approval') report(`Approving the winning tokens${of}…`);
+      if (step === 'redeem') report(`Redeeming${of}…`);
+    },
+  }));
 
   return (
     <section aria-labelledby="pp-cat-positions" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1 wrap-anywhere">

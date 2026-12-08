@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeFunctionData, erc20Abi, parseAbi } from 'viem';
-import { approveIfNeeded, splitCollateral, mergeCollateral, mergeOutcomeTokens } from '../../src/utils/collateralActions.js';
+import { approveIfNeeded, splitCollateral, mergeCollateral, mergeOutcomeTokens, redeemThrough } from '../../src/utils/collateralActions.js';
 import { SAFE_TRANSACTION_SENT } from '../../src/utils/txErrors.js';
 
 const ROUTER = '0x00000000000000000000000000000000000000f1';
@@ -69,6 +69,7 @@ function fakeWalletClient({ sendCallsError, callsStatus = 'success', receiptStat
 const ROUTER_ABI = parseAbi([
     'function splitPosition(address proposal, address collateralToken, uint256 amount)',
     'function mergePositions(address proposal, address collateralToken, uint256 amount)',
+    'function redeemProposal(address proposal, uint256 amount1, uint256 amount2)',
 ]);
 // A batched call as [to, functionName, args]
 const decodeCall = ({ to, data }) => {
@@ -378,6 +379,38 @@ test('merge of a categorical proposal in a batch — the short approvals and the
         [A, 'approve', [ROUTER, 500n]],
         [INVALID, 'approve', [ROUTER, 500n]],
         [ROUTER, 'mergePositions', [PROPOSAL, COLLATERAL, 500n]],
+    ]);
+    assert.deepEqual(steps, ['batch', 'done']);
+});
+
+test('redeem through a follow-up question in a batch — approvals and both redeems in one call list, deepest first', async () => {
+    const CHILD = '0x00000000000000000000000000000000000000a2';
+    const GREEN_COMPANY = '0x0000000000000000000000000000000000000c51';
+    const GREEN_CURRENCY = '0x0000000000000000000000000000000000000c52';
+    const OTHER_COMPANY = '0x0000000000000000000000000000000000000c61';
+    const OTHER_CURRENCY = '0x0000000000000000000000000000000000000c62';
+    const walletClient = fakeWalletClient();
+    const steps = [];
+
+    await redeemThrough({
+        account: ACCOUNT, router: ROUTER, walletClient, batch: true, onStep: (s) => steps.push(s),
+        // The wallet has no OTHER company tokens yet: the child's redeem pays them, so only its balance is checked
+        publicClient: fakePublicClient({
+            balances: { [GREEN_COMPANY]: 300n, [OTHER_CURRENCY]: 90n },
+            allowances: { [OTHER_CURRENCY]: 90n },
+        }),
+        steps: [
+            { proposal: CHILD, company: GREEN_COMPANY, currency: GREEN_CURRENCY, amounts: { company: 300n, currency: 0n } },
+            { proposal: PROPOSAL, company: OTHER_COMPANY, currency: OTHER_CURRENCY, amounts: { company: 300n, currency: 90n } },
+        ],
+    });
+
+    assert.equal(walletClient.writes.length, 0);
+    assert.deepEqual(walletClient.batches[0].calls.map(decodeCall), [
+        [GREEN_COMPANY, 'approve', [ROUTER, 300n]],
+        [ROUTER, 'redeemProposal', [CHILD, 300n, 0n]],
+        [OTHER_COMPANY, 'approve', [ROUTER, 300n]],
+        [ROUTER, 'redeemProposal', [PROPOSAL, 300n, 90n]],
     ]);
     assert.deepEqual(steps, ['batch', 'done']);
 });

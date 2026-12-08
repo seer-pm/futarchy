@@ -10,11 +10,12 @@ import {
   FUTARCHY_ROUTER_ADDRESS,
   MARKET_ADDRESS
 } from "../constants/contracts";
-import FutarchyCartridge from "futarchy-sdk/executors/FutarchyCartridge";
+import { useAtomicBatch } from "../../../../hooks/useAtomicBatch";
 import { useRequiredChain } from "../../../../hooks/useChainValidation";
 import { DEBUG_MODE } from "../../../../config/featureFlags";
 import { useSafeConnection } from "../../../../hooks/useSafeConnection";
 import { approvalAmountFor } from "../../../../utils/approvalAmount";
+import { redeemThrough } from "../../../../utils/collateralActions";
 import { getRedeemSide, describeRedeemError } from "../../../../utils/redeemPlan";
 
 // Define redemption steps - will be customized based on winning outcome
@@ -148,6 +149,7 @@ const RedemptionModal = ({
   const publicClient = usePublicClient();
   const requiredChain = useRequiredChain(config?.chainId);
   const isSafeConnection = useSafeConnection();
+  const batch = useAtomicBatch();
 
   const [debugInfo, setDebugInfo] = useState(null);
 
@@ -294,69 +296,41 @@ const RedemptionModal = ({
         throw new Error("Missing router or market address from config");
       }
 
-      // Initialize Cartridge
-      const cartridge = new FutarchyCartridge(routerAddress, { isSafeConnection });
-
-      // Execute completeRedeemOutcomes
-      const iterator = cartridge.completeRedeemOutcomes({
-        proposal: marketAddress,
-        token1Address: winningTokens.companyTokenAddress,
-        token2Address: winningTokens.currencyTokenAddress,
-        amount1: winningTokens.companyAmount.toString(),
-        amount2: winningTokens.currencyAmount.toString(),
-        exactApproval: !useUnlimitedApproval,
-        useBlockExplorer
-      }, { publicClient, walletClient, account });
-
-      for await (const status of iterator) {
-
-        // SDK failures come back as { status: 'error', message, error } with no step
-        if (status.status === 'error') {
-          throw new Error(status.error || status.message);
-        }
-        const step = status.step || '';
-        const message = status.message || '';
-
-        // Update debug info from SDK status
-        if (status.txHash) {
-          updateDebugInfo({
-            status: 'Transaction Sent',
-            message: status.message,
-            txHash: status.txHash
-          });
-        } else {
-          updateDebugInfo({
-            status: 'Processing',
-            message: status.message
-          });
-        }
-
-        // Map SDK steps to UI steps
-        if (step.includes('approving_token1')) {
-          setCurrentSubstep({ step: 1, substep: 1 });
-          if (step === 'token1_approved' || message.includes('Token 1 approved') || message.includes('Token 1 already approved')) {
+      const { hash } = await redeemThrough({
+        publicClient, walletClient, account, router: routerAddress, batch,
+        isSafe: isSafeConnection(walletClient), waitForSafeExecution: useBlockExplorer, useUnlimitedApproval,
+        steps: [{
+          proposal: marketAddress,
+          company: winningTokens.companyTokenAddress,
+          currency: winningTokens.currencyTokenAddress,
+          amounts: {
+            company: ethers.utils.parseUnits(winningTokens.companyAmount.toString(), 18).toString(),
+            currency: ethers.utils.parseUnits(winningTokens.currencyAmount.toString(), 18).toString(),
+          },
+        }],
+        onStep: (step, _index, side) => {
+          updateDebugInfo({ status: 'Processing', message: step });
+          if (step === 'batch') {
+            setLocalProcessingStep("batch");
+          } else if (step === 'approval') {
+            // Step by step, also after a wallet declined the batch
+            setCurrentSubstep({ step: 1, substep: side === 'company' ? 1 : 2 });
+          } else if (step === 'approved') {
+            // Also when the allowance was already enough
+            markSubstepCompleted(1, side === 'company' ? 1 : 2);
+          } else if (step === 'redeem') {
             markSubstepCompleted(1, 1);
-          }
-        } else if (step.includes('approving_token2')) {
-          // If token 1 was skipped or done quickly, ensure it's marked
-          markSubstepCompleted(1, 1);
-          setCurrentSubstep({ step: 1, substep: 2 });
-          if (step === 'token2_approved' || message.includes('Token 2 approved') || message.includes('Token 2 already approved')) {
             markSubstepCompleted(1, 2);
+            setCurrentSubstep({ step: 1, substep: 3 });
           }
-        } else if (step.includes('redeem')) {
-          markSubstepCompleted(1, 1);
-          markSubstepCompleted(1, 2);
-          setCurrentSubstep({ step: 1, substep: 3 });
-          if (step === 'complete') {
-            markSubstepCompleted(1, 3);
-            setCompletedSubsteps(prev => ({ ...prev, 1: { ...prev[1], completed: true } }));
-          }
-        } else if (step === 'complete') {
-          setLocalProcessingStep("completed");
-          setLocalIsProcessing(false);
-        }
-      }
+        },
+      });
+
+      updateDebugInfo({ status: 'Transaction Sent', message: 'Redeemed', txHash: hash });
+      markSubstepCompleted(1, 3);
+      setCompletedSubsteps(prev => ({ ...prev, 1: { ...prev[1], completed: true } }));
+      setLocalProcessingStep("completed");
+      setLocalIsProcessing(false);
 
     } catch (error) {
       console.error('Redemption failed:', error);
@@ -391,12 +365,14 @@ const RedemptionModal = ({
 
   const txSteps = Object.entries(getUpdatedSteps() || {}).map(([n, data]) => ({
     key: n,
-    title: data.title,
+    title: localProcessingStep === "batch" ? `${data.title} in one transaction` : data.title,
     state: isDone ? "done" : "active",
     substeps: data.substeps.map((s) => ({
       key: s.id,
       text: s.text,
-      state: s.completed ? "done" : localIsProcessing && Number(currentSubstep.substep) === s.id ? "active" : "waiting",
+      // In a batch every substep is in the one transaction
+      state: s.completed ? "done"
+        : localIsProcessing && (localProcessingStep === "batch" || Number(currentSubstep.substep) === s.id) ? "active" : "waiting",
     })),
   }));
 
