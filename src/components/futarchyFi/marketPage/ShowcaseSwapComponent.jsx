@@ -970,31 +970,54 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
     return `${formatWith(parseFloat(baseBalance), 'balance')} ${symbol} + ${formatWith(parseFloat(outcomeBalance), 'balance')} ${outcomeSymbol}`;
   })();
 
-  // The quote: what the trade gets at the quoted route, else an estimate at the pool price
-  const quoteRows = (() => {
+  // What the trade splits from collateral: the amount minus the side's outcome
+  // tokens the wallet already holds. Only the split part leaves the other
+  // side's tokens behind, so only it comes back if the other side wins.
+  const splitAmount = (() => {
+    if (selectedAction === 'Sell' && !SHOWCASE_CHECK_SELL_COLLATERAL) return '0';
+    const existingBalance = selectedAction === 'Buy'
+      ? (selectedOutcome === 'approved' ? positions?.currencyYes?.total : positions?.currencyNo?.total)
+      : (selectedOutcome === 'approved' ? positions?.companyYes?.total : positions?.companyNo?.total);
+    try {
+      const diffBN = ethers.utils.parseUnits(amount || '0', 18).sub(ethers.utils.parseUnits(existingBalance || '0', 18));
+      return diffBN.gt(ethers.constants.Zero) ? ethers.utils.formatUnits(diffBN, 18) : '0';
+    } catch (error) {
+      console.error('Error calculating needed amount:', error);
+      return '0';
+    }
+  })();
+
+  // The quote: what the trade gets at the quoted route, else an estimate at the pool price.
+  // `outcomes` is what each side of the proposal leaves the wallet with.
+  const { quoteRows, outcomes } = (() => {
     const quoted = chainId === 1 || chainId === 100;
     const outSymbol = selectedAction === 'Buy' ? getCompanySymbol() : getCurrencySymbol();
     const inSymbol = selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol();
     const sidePrice = Number(selectedOutcome === 'approved' ? prices?.yesPrice : prices?.noPrice);
     const inputAmount = parseFloat(amount) || 0;
     const rows = [['Price', Number.isFinite(sidePrice) && sidePrice > 0 ? `${formatPrice(sidePrice)} ${getCurrencySymbol()}` : '—']];
-    const getLabel = selectedAction === 'Buy' ? 'You get' : 'You receive';
-    if (quoted && quoterPreview.isLoading) rows.push([getLabel, 'Calculating…']);
-    else if (quoted && quoterPreview.insufficientLiquidity) rows.push([getLabel, 'Insufficient liquidity', 'text-neg']);
-    else if (quoted && quoterPreview.error) rows.push([getLabel, quoterPreview.error, 'text-neg font-sans']);
+    let receive = ['—'];
+    if (quoted && quoterPreview.isLoading) receive = ['Calculating…'];
+    else if (quoted && quoterPreview.insufficientLiquidity) receive = ['Insufficient liquidity', 'text-neg'];
+    else if (quoted && quoterPreview.error) receive = [quoterPreview.error, 'text-neg font-sans text-xs'];
     else if (quoted && quoterPreview.amountOut) {
       const out = Number(quoterPreview.amountOut);
-      rows.push([getLabel, `${formatTokenAmount(quoterPreview.amountOut)} ${outSymbol}`]);
+      receive = [`${formatTokenAmount(quoterPreview.amountOut)} ${outSymbol}`];
       if (out > 0 && inputAmount > 0) rows.push(['Avg price', `${formatWith(selectedAction === 'Buy' ? inputAmount / out : out / inputAmount, 'price')} ${getCurrencySymbol()}`]);
       const after = quoterPreview.priceAfter || quoterPreview.executionPrice;
       if (after) rows.push(['Price after', formatWith(parseFloat(after), 'price')]);
       if (hasPriceImpact) rows.push(['Price impact', `${displayedPriceImpact < 0.01 ? displayedPriceImpact.toFixed(4) : displayedPriceImpact.toFixed(2)}%`, displayedPriceImpact > 1 ? 'text-neg' : '']);
     } else if (Number.isFinite(sidePrice) && sidePrice > 0) {
-      rows.push([getLabel, `${formatTokenAmount(selectedAction === 'Buy' ? inputAmount / sidePrice : inputAmount * sidePrice)} ${outSymbol} (estimate)`]);
+      receive = [`${formatTokenAmount(selectedAction === 'Buy' ? inputAmount / sidePrice : inputAmount * sidePrice)} ${outSymbol} (estimate)`];
     }
-    rows.push([`If it ${selectedOutcome === 'approved' ? 'fails' : 'passes'}`, `${formatTokenAmount(inputAmount)} ${inSymbol} back`]);
-    return rows;
+    const pass = selectedOutcome === 'approved';
+    const traded = { label: pass ? 'If it passes' : 'If it fails', dot: pass ? 'bg-pass' : 'bg-fail', value: receive[0], tone: receive[1], caption: 'Receive' };
+    const other = { label: pass ? 'If it fails' : 'If it passes', dot: pass ? 'bg-fail' : 'bg-pass', value: `${formatTokenAmount(splitAmount)} ${inSymbol}`, caption: 'Recover' };
+    return { quoteRows: rows, outcomes: [traded, other] };
   })();
+  // Outcome tokens already held pay part of the trade without a split; that part has nothing to recover
+  const heldPart = (parseFloat(amount) || 0) - parseFloat(splitAmount);
+  const outcomeTokenSymbol = `${selectedOutcome === 'approved' ? 'YES' : 'NO'}_${selectedAction === 'Buy' ? getCurrencySymbol() : getCompanySymbol()}`;
 
   return (
     <>
@@ -1104,7 +1127,23 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
               )}
             </div>
 
-            <dl aria-live="polite" className="grid gap-2 rounded-card bg-surface-2 p-4 text-caption">
+            <div aria-live="polite" className="grid gap-2">
+              <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card bg-line">
+                {outcomes.map(({ label, dot, value, tone, caption }) => (
+                  <div key={label} className="grid content-start justify-items-center gap-1 bg-surface-2 p-3 text-center">
+                    <dt className="flex items-center gap-2 text-caption text-fg-2"><i aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />{label}</dt>
+                    <dd className={cn('font-mono tabular-nums', tone)}>{value}</dd>
+                    <dd className="text-xs text-fg-2">{caption}</dd>
+                  </div>
+                ))}
+              </dl>
+              {heldPart > 0 && (
+                <p className="text-xs leading-snug text-fg-2">
+                  {formatTokenAmount(heldPart)} of the amount comes from {outcomeTokenSymbol} you hold, which is not split and returns nothing {selectedOutcome === 'approved' ? 'if it fails' : 'if it passes'}.
+                </p>
+              )}
+            </div>
+            <dl className="grid gap-2 rounded-card bg-surface-2 p-4 text-caption">
               {quoteRows.map(([label, value, tone]) => (
                 <div key={label} className="flex justify-between gap-3">
                   <dt className="text-fg-2">{label}</dt>
@@ -1131,7 +1170,7 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
                 onClick={handleConfirmClick}
                 disabled={!amount || parseFloat(amount) <= 0 || marketHasClosed || insufficientBalance || quoterPreview.isLoading || quoteUnavailable || quoterPreview.insufficientLiquidity || (priceImpactTooHigh && !tradeAnywayAcknowledged)}
               >
-                {insufficientBalance ? 'Insufficient balance' : quoterPreview.isLoading ? 'Calculating…' : quoterPreview.insufficientLiquidity || quoteUnavailable ? 'Quote unavailable' : priceImpactTooHigh && !tradeAnywayAcknowledged ? 'Acknowledge high impact' : `${selectedAction} ${selectedOutcome === 'approved' ? 'pass' : 'fail'} ${getCompanySymbol()}`}
+                {insufficientBalance ? 'Insufficient balance' : quoterPreview.isLoading ? 'Calculating…' : quoterPreview.insufficientLiquidity || quoteUnavailable ? 'Quote unavailable' : priceImpactTooHigh && !tradeAnywayAcknowledged ? 'Acknowledge high impact' : `${selectedAction} ${getCompanySymbol()} conditional on ${selectedOutcome === 'approved' ? 'Pass' : 'Fail'}`}
               </Button>
             ) : (
               <Button variant="primary" block onClick={onConnectWallet}>Connect wallet</Button>
@@ -1164,46 +1203,7 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
 
             return balance;
           })()}
-          additionalCollateralNeeded={(() => {
-            // Skip collateral check for sell if not needed
-            if (selectedAction === 'Sell' && !SHOWCASE_CHECK_SELL_COLLATERAL) return '0';
-
-            const existingBalance = selectedAction === 'Buy'
-              ? (selectedOutcome === 'approved'
-                ? positions?.currencyYes?.total || '0'
-                : positions?.currencyNo?.total || '0')
-              : (selectedOutcome === 'approved'
-                ? positions?.companyYes?.total || '0'
-                : positions?.companyNo?.total || '0');
-
-            try {
-              // Convert to BigNumber for precise calculation
-              const amountBN = ethers.utils.parseUnits(amount || '0', 18);
-              const existingBalanceBN = ethers.utils.parseUnits(existingBalance || '0', 18);
-
-              console.log('Collateral calculation:', {
-                amount,
-                amountWei: amountBN.toString(),
-                existingBalance,
-                existingBalanceWei: existingBalanceBN.toString(),
-                action: selectedAction
-              });
-
-              // Calculate how much more we need
-              const diffBN = amountBN.sub(existingBalanceBN);
-
-              // Return needed amount for both buy and sell
-              if (diffBN.gt(ethers.constants.Zero)) {
-                const neededAmount = ethers.utils.formatUnits(diffBN, 18);
-                console.log('Additional collateral needed:', neededAmount);
-                return neededAmount;
-              }
-              return '0';
-            } catch (error) {
-              console.error('Error calculating needed amount:', error);
-              return '0';
-            }
-          })()}
+          additionalCollateralNeeded={splitAmount}
           checkSellCollateral={true}
           onTransactionComplete={handleTransactionComplete}
         />

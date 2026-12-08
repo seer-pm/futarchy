@@ -210,7 +210,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                 onChange={(event) => setAmount(event.target.value)}
                 className="h-full w-0 min-w-0 flex-1 bg-transparent font-mono text-body outline-none"
               />
-              <span className="max-w-[45%] truncate text-caption text-fg-2" title={tokenIn.name}>{tokenIn.name}</span>
+              <span className="max-w-[45%] truncate text-caption text-fg-2" title={tokenIn.name}>{collateralSymbol}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {address && (
@@ -231,47 +231,63 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                 </button>
               ))}
             </div>
-            <p className="text-xs leading-snug text-fg-2">
-              {isBuy
-                ? `Spends ${row.currency.name} for ${row.company.name}; ${collateralSymbol} you hold is split if needed.`
-                : `Sells ${row.company.name} for ${row.currency.name}; ${collateralSymbol} you hold is split if needed.`}
-            </p>
           </div>
 
           {blocker ? (
             <p className="rounded-card bg-surface-2 p-4 text-caption text-fg-2">{blocker}</p>
           ) : amountRaw !== null && (
-            <dl aria-live="polite" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-card bg-surface-2 p-4 text-caption [&_dd]:text-right [&_dd]:font-mono [&_dd]:tabular-nums [&_dt]:text-fg-2">
-              {quote.loading && !quote.trade ? <dt className="col-span-2">Getting a quote…</dt> : quote.error ? (
-                <dt className="col-span-2 text-neg!">{quote.error}</dt>
-              ) : quote.trade && (
-                <>
-                  <dt>You receive</dt>
-                  <dd>{format(quote.trade.amountOut)} {tokenOut.name}</dd>
-                  <dt>Minimum</dt>
-                  <dd>{format(quote.trade.minimumAmountOut())} {tokenOut.name}</dd>
-                  <dt>Price</dt>
-                  <dd>{formatPrice(tradePrice)} {row.currency.name}</dd>
-                  {impact !== null && (
-                    <>
-                      <dt>Price impact</dt>
-                      <dd className={impact > 0.05 ? 'text-neg' : ''}>{(impact * 100).toFixed(2)}%</dd>
-                    </>
-                  )}
-                </>
+            <div aria-live="polite" className="grid gap-2">
+              {quote.trade && !quote.error && (
+                // What each resolution leaves the wallet with: the answer's tokens if it wins; otherwise
+                // the collateral split for the trade, which every other answer and Invalid give back.
+                <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-card bg-line">
+                  {[
+                    [`If ${row.label} wins`, answerColor(pools.indexOf(row)), `${format(quote.trade.amountOut)} ${isBuy ? symbols.company : symbols.currency}`, 'Receive'],
+                    ['If another answer wins', 'var(--text-2)', `${format(split)} ${collateralSymbol}`, 'Recover'],
+                  ].map(([label, color, value, caption]) => (
+                    <div key={caption} className="grid grid-rows-[1fr_auto_auto] justify-items-center gap-1 bg-surface-2 p-3 text-center">
+                      <dt className="self-end text-caption text-fg-2"><i aria-hidden className="mr-2 inline-block size-2 rounded-full align-middle" style={{ background: color }} />{label}</dt>
+                      <dd className="font-mono tabular-nums">{value}</dd>
+                      <dd className="text-xs text-fg-2">{caption}</dd>
+                    </div>
+                  ))}
+                </dl>
               )}
-              {plan.steps.length > 0 && (
-                <dt className="col-span-2">
-                  {split > 0n ? `Splits ${format(split)} ${collateralSymbol} first` : `Splits ${format(plan.steps[0].amount)} ${plan.steps[0].sourceToken.name} first`}
-                  {splitsChained && ', then into the follow-up question\u2019s answers'}. You keep the other answers&apos; and the Invalid tokens it gives.
-                </dt>
+              {quote.trade && !quote.error && amountRaw > split && (
+                <p className="text-xs leading-snug text-fg-2">
+                  {format(amountRaw - split)} of the amount comes from outcome tokens you hold, which are not split from {collateralSymbol} and may return nothing if another answer wins.
+                </p>
               )}
-              {amountRaw > maxAmount && address && <dt className="col-span-2 text-neg!">Not enough {tokenIn.name} or {collateralSymbol}.</dt>}
-            </dl>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 rounded-card bg-surface-2 p-4 text-caption [&_dd]:text-right [&_dd]:font-mono [&_dd]:tabular-nums [&_dt]:text-fg-2">
+                {quote.loading && !quote.trade ? <dt className="col-span-2">Getting a quote…</dt> : quote.error ? (
+                  <dt className="col-span-2 text-neg!">{quote.error}</dt>
+                ) : quote.trade && (
+                  <>
+                    <dt>Minimum</dt>
+                    <dd>
+                      {format(quote.trade.minimumAmountOut())} {isBuy ? symbols.company : symbols.currency}
+                      <span className="block font-sans text-xs text-fg-2">conditional on {row.label} winning</span>
+                    </dd>
+                    <dt>Price</dt>
+                    <dd>{formatPrice(tradePrice)} {symbols.currency}</dd>
+                    {impact !== null && (
+                      <>
+                        <dt>Price impact</dt>
+                        <dd className={impact > 0.05 ? 'text-neg' : ''}>{(impact * 100).toFixed(2)}%</dd>
+                      </>
+                    )}
+                  </>
+                )}
+                {splitsChained && (
+                  <dt className="col-span-2">The split continues into the follow-up question&apos;s answers.</dt>
+                )}
+                {amountRaw > maxAmount && address && <dt className="col-span-2 text-neg!">Not enough {tokenIn.name} or {collateralSymbol}.</dt>}
+              </dl>
+            </div>
           )}
 
           <Button variant="primary" block disabled={!!address && !canTrade} onClick={handleTrade}>
-            {!address ? 'Connect wallet' : `${isBuy ? 'Buy' : 'Sell'} ${row.label}`}
+            {!address ? 'Connect wallet' : `${isBuy ? 'Buy' : 'Sell'} ${symbols.company} conditional on ${row.label}`}
           </Button>
 
           {(status.message || status.error) && (
