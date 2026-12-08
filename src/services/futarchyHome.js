@@ -80,6 +80,49 @@ function fetchPools(chainId, addresses) {
     });
 }
 
+const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
+
+/**
+ * The answers of each categorical proposal on one chain, keyed by proposal
+ * address, as the market page shows them: an answer that a follow-up question
+ * splits again, such as "Other", gives way to that question's answers. Only
+ * the follow-up questions the proposal's registry entry lists
+ * (chainedProposals) count, as on the market page. Yes/No proposals get none.
+ * @returns {Promise<Record<string, Array<{label: string, pool: string|null, price: number|null}>>>}
+ */
+function fetchAnswers(chainId, entries) {
+    const listed = (e) => (Array.isArray(e.metadata.chainedProposals) ? e.metadata.chainedProposals : [])
+        .filter(a => ADDRESS_RE.test(a)).map(a => a.toLowerCase());
+    const ids = [...new Set(entries.flatMap(e => [e.proposalAddress.toLowerCase(), ...listed(e)]))].sort();
+    return cachedOnce(`home:answers:${chainId}:${ids.join(',')}`, async () => {
+        const data = await postGraphql(chainId, `
+            query HomeAnswers($ids: [String!]!) {
+                proposals(where: { id_in: $ids }, first: 1000) {
+                    id
+                    outcomes
+                    parentMarket { id }
+                    parentOutcome
+                    pools(where: { type: "CONDITIONAL" }, first: 100) { id outcomeIndex price }
+                }
+            }`, { ids });
+        const byId = new Map((data.proposals || []).map(p => [p.id.toLowerCase(), p]));
+        const leaves = (proposal, follow) => proposal.outcomes.flatMap((label, index) => {
+            const next = follow.find(c => byId.get(c)?.outcomes?.length
+                && byId.get(c).parentMarket?.id?.toLowerCase() === proposal.id.toLowerCase()
+                && Number(byId.get(c).parentOutcome) === index);
+            if (next) return leaves(byId.get(next), follow.filter(c => c !== next));
+            const pool = proposal.pools?.find(p => Number(p.outcomeIndex) === index);
+            return [{ label, pool: pool?.id || null, price: pool ? Number(pool.price) : null }];
+        });
+        const answers = {};
+        for (const e of entries) {
+            const root = byId.get(e.proposalAddress.toLowerCase());
+            if (root?.outcomes?.length) answers[root.id.toLowerCase()] = leaves(root, listed(e));
+        }
+        return answers;
+    });
+}
+
 /*
  * Mean hourly price over each window (twapFromCandles): the candles in it,
  * plus the last candle before it so the first hours have a price. One aliased request per chain; pool IDs are inlined so
@@ -161,8 +204,9 @@ export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUni
     }
 
     // Prices and on-chain resolutions are independent; read them together
-    const [pools, resolutions] = await Promise.all([
+    const [pools, answers, resolutions] = await Promise.all([
         perChain(entries, (chainId, list) => fetchPools(chainId, list.map(e => e.proposalAddress.toLowerCase()))),
+        perChain(entries, fetchAnswers),
         fetchUnsettledResolutions(entries).catch((e) => {
             console.warn('[futarchyHome] on-chain resolution check failed:', e.message);
             return new Map();
@@ -171,6 +215,7 @@ export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUni
     for (const e of entries) {
         e.onChainResolution = resolutions.get(resolutionKey(e.chainId, e.proposalAddress)) || null;
         e.pools = pools.get(e.chainId)?.[e.proposalAddress.toLowerCase()] || null;
+        e.answers = answers.get(e.chainId)?.[e.proposalAddress.toLowerCase()] || null;
         e.window = twapWindow(e.metadata);
         e.status = resolveMarketStatus({ ...e.metadata, onChainResolution: e.onChainResolution }, nowUnix);
         // Pools keep trading after a proposal closes, so its last prices drift.
@@ -182,10 +227,12 @@ export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUni
             : null;
     }
 
-    // Both sides of every window above, one request per chain
-    const targets = entries.flatMap(e => (e.read && e.pools?.yes && e.pools?.no)
-        ? ['yes', 'no'].map(side => ({ entry: e, side, chainId: e.chainId, pool: e.pools[side].id, startUnix: e.read.startUnix, endUnix: e.read.endUnix }))
-        : []);
+    // Both sides, or every answer with a pool, of every window above, one request per chain
+    const target = (e, side, pool) => ({ entry: e, side, chainId: e.chainId, pool, startUnix: e.read.startUnix, endUnix: e.read.endUnix });
+    const targets = entries.flatMap(e => (!e.read ? []
+        : e.answers ? e.answers.flatMap((a, i) => (a.pool ? [target(e, i, a.pool)] : []))
+        : e.pools?.yes && e.pools?.no ? ['yes', 'no'].map(side => target(e, side, e.pools[side].id))
+        : []));
     const means = await perChain(targets, fetchWindowMeans);
     const readOf = new Map();
     for (const [chainId, values] of means) {
@@ -239,6 +286,11 @@ function buildProposal(e, read) {
         : [e.pools?.yes?.price ?? null, e.pools?.no?.price ?? null];
     const gap = readGap ?? gapPct(pass, fail);
     const signal = gap === null ? null : { value: gap, source: read?.source || 'last prices' };
+    // A categorical proposal has answers instead of pass and fail, highest price first
+    const answers = e.answers
+        ? e.answers.map((a, i) => ({ label: a.label, price: read ? read[i] ?? null : a.price }))
+            .sort((x, y) => (y.price ?? -1) - (x.price ?? -1))
+        : null;
     const rule = ruleOf(metadata);
     const outcome = status.state === 'resolved' ? status.outcome : null;
     const question = (entity.displayNameQuestion || '').trim();
@@ -260,6 +312,7 @@ function buildProposal(e, read) {
         closeTime: status.closeTime,
         pass,
         fail,
+        answers,
         token: e.pools?.token || null,
         currency: e.pools?.currency || null,
         pools: e.pools ? { yes: e.pools.yes?.id || null, no: e.pools.no?.id || null } : null,

@@ -5,7 +5,7 @@ import { AppShell, Breadcrumbs, Button, ChainDot, MoreArrow, PageTitle, cn, more
 import OrganizationManagerModal from '../../debug/OrganizationManagerModal';
 import { useSiteHeader } from '../../site/siteHeader';
 import SignalChart from '../home/SignalChart';
-import { ForkGlyph, LoadError, SignalValue, StateBadge, formatDate, formatPrice, proposalLabel } from '../home/parts';
+import { AnswerPrices, ForkGlyph, LoadError, SignalValue, StateBadge, formatDate, formatPrice, proposalLabel } from '../home/parts';
 import { useFutarchyHome } from '../home/useFutarchyHome';
 import { getFlmPathForOrg } from '../../../utils/flm';
 
@@ -106,7 +106,10 @@ export default function OrganizationPage({ orgRef }) {
     );
 }
 
-/** A proposal: code, state and date; its question; the fork, both prices and the signal */
+/**
+ * A proposal: code, state and date; its question; the fork, both prices and
+ * the signal, or for a categorical proposal its answers and their prices
+ */
 function ProposalCard({ proposal: p }) {
     return (
         <li>
@@ -120,14 +123,18 @@ function ProposalCard({ proposal: p }) {
                     {p.closeTime && <span className="ml-auto shrink-0 text-xs text-fg-2">{formatDate(p.closeTime, { time: false })}</span>}
                 </span>
                 <span className="text-ui leading-snug">{p.title}</span>
-                <span className="mt-auto flex items-center gap-3 border-t border-line pt-3">
-                    <ForkGlyph value={p.signal?.value ?? null} band={p.rule.band} width={88} />
-                    <span className="grid gap-0.5 font-mono text-caption tabular-nums">
-                        <span className="text-pass">Pass {formatPrice(p.pass)}</span>
-                        <span className="text-fail">Fail {formatPrice(p.fail)}</span>
+                {p.answers ? (
+                    <AnswerPrices proposal={p} fork={88} className="mt-auto border-t border-line pt-3" />
+                ) : (
+                    <span className="mt-auto flex items-center gap-3 border-t border-line pt-3">
+                        <ForkGlyph value={p.signal?.value ?? null} band={p.rule.band} width={88} />
+                        <span className="grid gap-0.5 font-mono text-caption tabular-nums">
+                            <span className="text-pass">Pass {formatPrice(p.pass)}</span>
+                            <span className="text-fail">Fail {formatPrice(p.fail)}</span>
+                        </span>
+                        <SignalValue proposal={p} caption={p.signal?.source ?? ''} className="ml-auto" />
                     </span>
-                    <SignalValue proposal={p} caption={p.signal?.source ?? ''} className="ml-auto" />
-                </span>
+                )}
             </Link>
         </li>
     );

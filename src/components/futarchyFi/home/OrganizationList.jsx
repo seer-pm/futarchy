@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ChainDot, Icon, SectionHeader } from '@seer-pm/ui-kit';
 import { formatSignal } from '../../../utils/futarchySignal';
-import { ForkGlyph, proposalLabel } from './parts';
+import { AnswerFork, ForkGlyph, formatPrice, proposalLabel } from './parts';
 
 /** Every visible organization, most proposals first; each row opens its milestones */
 export default function OrganizationList({ organizations }) {
@@ -37,7 +37,15 @@ function OrganizationRow({ org: o }) {
                     </span>
                 </span>
                 <span className="flex min-w-0 items-center gap-2 font-mono text-caption md:col-start-2 md:row-start-2 lg:col-start-auto lg:row-start-auto">
-                    {last ? (
+                    {last?.answers ? (
+                        // A categorical proposal: its answers, and the leading one with its price
+                        <>
+                            <AnswerFork answers={last.answers} width={72} row={Math.max(4, Math.min(8, 32 / last.answers.length))} />
+                            <span className="truncate">
+                                <b className="font-sans font-medium">{last.answers[0].label}</b> {formatPrice(last.answers[0].price)}
+                            </span>
+                        </>
+                    ) : last ? (
                         <>
                             <ForkGlyph value={last.signal?.value ?? null} band={last.rule.band} width={72} />
                             <span className="truncate">

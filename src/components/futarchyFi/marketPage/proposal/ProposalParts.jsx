@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Badge, ChainDot, Icon } from '@seer-pm/ui-kit';
 import { formatSignal } from '../../../../utils/futarchySignal';
-import { formatDate, proposalLabel } from '../../home/parts';
+import { formatDate, formatPrice, proposalLabel } from '../../home/parts';
 import { statusBadge } from '../showcase/useProposalStatus';
 
 // The description's first sentence, as the page's lead
@@ -82,7 +82,7 @@ export function NearbyProposals({ orgName, older, newer }) {
             className={`grid gap-0.5 rounded-card bg-surface px-4 py-3 text-fg no-underline shadow-[inset_0_0_0_1px_var(--border)] hover:shadow-[inset_0_0_0_1px_var(--text-2)] ${next ? 'text-right' : ''}`}
         >
             <span className="text-xs text-fg-2">{word}</span>
-            <b className="truncate font-medium tabular-nums">{proposalLabel(p, 32)} · {p.signal ? formatSignal(p.signal.value) : 'no prices'}</b>
+            <b className="truncate font-medium tabular-nums">{proposalLabel(p, 32)} · {p.answers ? `${p.answers[0].label} ${formatPrice(p.answers[0].price)}` : p.signal ? formatSignal(p.signal.value) : 'no prices'}</b>
         </Link>
     );
     return (

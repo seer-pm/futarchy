@@ -2,9 +2,13 @@ import { Badge, MoreArrow, cn, moreLinkClass } from '@seer-pm/ui-kit';
 import { useEffect, useRef, useState } from 'react';
 import { formatSignal, SIGNAL_LINEAR } from '../../../utils/futarchySignal';
 
-/** What the page calls a proposal: its code, else the start of its title */
+/**
+ * What the page calls a proposal: its code, else for a categorical one its
+ * organization, else the start of its title
+ */
 export function proposalLabel(p, max = 18) {
     if (p.code) return p.code;
+    if (p.answers) return p.orgName;
     const t = (p.event || p.title).replace(/^if\s+/i, '').replace(/\?$/, '');
     return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
@@ -53,6 +57,62 @@ export function SignalValue({ proposal, caption, className }) {
             <b className={cn('font-mono text-lead font-medium tabular-nums', TONE_TEXT[signalTone(v, proposal.rule.band)])}>{formatSignal(v)}</b>
             <small className="text-xs text-fg-2">{caption ?? (proposal.signal ? `${proposal.signal.source}, pass minus fail` : '')}</small>
         </span>
+    );
+}
+
+// Height of one answer row in AnswerPrices, which its fork's branches end on
+const ANSWER_ROW = 20;
+
+/**
+ * A categorical proposal's answers and the price of the token if each wins,
+ * highest first. With `fork` (its width), the answers' fork comes first and
+ * each branch ends on its answer's row.
+ */
+export function AnswerPrices({ proposal: p, max = 4, fork, className }) {
+    const shown = p.answers.slice(0, max), more = p.answers.length - shown.length;
+    return (
+        <span className={cn('flex min-w-0 items-start gap-3', className)}>
+            {fork && <AnswerFork answers={shown} width={fork} row={ANSWER_ROW} />}
+            <span className="grid min-w-0 flex-1 text-caption">
+                {shown.map(a => (
+                    <span key={a.label} style={{ height: ANSWER_ROW }} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                        <span className="truncate">{a.label}</span>
+                        <span className="font-mono tabular-nums">{formatPrice(a.price)}</span>
+                    </span>
+                ))}
+                {more > 0 && <span className="text-xs text-fg-2">and {more} more</span>}
+            </span>
+        </span>
+    );
+}
+
+/**
+ * ForkGlyph for a categorical proposal: the trunk forks into one branch per
+ * answer, `row` px apart, in the order given (highest price first). The
+ * highest price is violet; an answer without a price is a faint dashed branch.
+ */
+export function AnswerFork({ answers, width = 96, row = 8, className }) {
+    const h = Math.max(answers.length * row, 8), mid = h / 2;
+    const priced = (a) => Number.isFinite(a.price) && a.price > 0;
+    const x0 = width * 0.32, xc = width * 0.55, x1 = width - 4;
+    // Drawn bottom up, so the top answer is painted last
+    const branches = answers.map((a, i) => ({
+        y: i * row + row / 2,
+        tone: !priced(a) ? 'none' : i === 0 ? 'top' : 'other',
+    })).reverse();
+    const stroke = { top: 'stroke-violet', other: 'stroke-fg-2', none: 'stroke-fg-3' };
+    return (
+        <svg viewBox={`0 0 ${width} ${h}`} width={width} height={h} aria-hidden className={cn('shrink-0 overflow-visible', className)}>
+            <g fill="none" strokeWidth={2} strokeLinecap="round">
+                <path d={`M2 ${mid}H${x0}`} className="stroke-fg-2" />
+                {branches.map((b, i) => (
+                    <path key={i} d={`M${x0} ${mid}C${xc} ${mid} ${xc} ${b.y} ${x1} ${b.y}`} className={stroke[b.tone]} strokeDasharray={b.tone === 'none' ? '2 3' : undefined} />
+                ))}
+            </g>
+            {branches.filter(b => b.tone !== 'none').map((b, i) => (
+                <circle key={i} cx={x1} cy={b.y} r={2.5} className={b.tone === 'top' ? 'fill-violet' : 'fill-fg-2'} />
+            ))}
+        </svg>
     );
 }
 
