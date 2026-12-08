@@ -185,14 +185,14 @@ export const currentTick = (pool) => TickMath.getTickAtSqrtRatio(JSBI.BigInt(poo
 const usableBounds = (spacing) => [nearestUsableTick(TickMath.MIN_TICK, spacing), nearestUsableTick(TickMath.MAX_TICK, spacing)];
 
 /**
- * The position's ticks: the whole price range, or the range between two
- * prices of token A in token B, widened to the pool's tick spacing.
+ * The position's ticks: the range between two prices of token A in token B,
+ * widened to the pool's tick spacing. Deposits always take a range the user
+ * typed; there is no full-range shortcut.
  * @returns {{tickLower: number, tickUpper: number}}
  */
-export function rangeToTicks(pool, { fullRange, minPrice, maxPrice }) {
+export function rangeToTicks(pool, { minPrice, maxPrice }) {
     const spacing = pool.tickSpacing;
     const [minUsable, maxUsable] = usableBounds(spacing);
-    if (fullRange) return { tickLower: minUsable, tickUpper: maxUsable };
 
     const min = Number(minPrice);
     const max = Number(maxPrice);
@@ -210,7 +210,7 @@ export function rangeToTicks(pool, { fullRange, minPrice, maxPrice }) {
     const tickUpper = Math.ceil(high / spacing) * spacing;
     // Clamping would make it a different range than the one asked for
     if (!Number.isFinite(low) || !Number.isFinite(high) || tickLower < minUsable || tickUpper > maxUsable) {
-        throw new Error('This range goes beyond the prices the pool supports. Use Full range instead.');
+        throw new Error('This range goes beyond the prices the pool supports. Use a narrower range.');
     }
     return { tickLower, tickUpper };
 }

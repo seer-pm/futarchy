@@ -15,6 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeFunctionData, erc20Abi, parseAbi } from 'viem';
+import { TickMath, nearestUsableTick } from '@uniswap/v3-sdk';
 import {
     LiquidityRangeTooNarrowError,
     addLiquidity,
@@ -34,6 +35,12 @@ import {
     removeCall,
     tickToPrice,
 } from '../../src/utils/poolLiquidity.js';
+
+// The widest range the pool accepts, as positions opened outside the app can have
+const fullRangeTicks = (pool) => ({
+    tickLower: nearestUsableTick(TickMath.MIN_TICK, pool.tickSpacing),
+    tickUpper: nearestUsableTick(TickMath.MAX_TICK, pool.tickSpacing),
+});
 
 const ACCOUNT = '0x00000000000000000000000000000000000000ee';
 const LOW = '0x1000000000000000000000000000000000000001';
@@ -148,14 +155,14 @@ test('sides — a range above the current price of A takes only A, below it only
         const pool = makePool({ aIsToken0, priceAinB: 120 });
         assert.deepEqual(depositSides(pool, rangeToTicks(pool, { minPrice: 130, maxPrice: 150 })), { needsA: true, needsB: false });
         assert.deepEqual(depositSides(pool, rangeToTicks(pool, { minPrice: 90, maxPrice: 110 })), { needsA: false, needsB: true });
-        assert.deepEqual(depositSides(pool, rangeToTicks(pool, { fullRange: true })), { needsA: true, needsB: true });
+        assert.deepEqual(depositSides(pool, fullRangeTicks(pool)), { needsA: true, needsB: true });
     }
 });
 
 test('amounts — full range takes both tokens at equal value at the current price', () => {
     for (const aIsToken0 of [true, false]) {
         const pool = makePool({ aIsToken0, decimalsB: 6, priceAinB: 120 });
-        const ticks = rangeToTicks(pool, { fullRange: true });
+        const ticks = fullRangeTicks(pool);
         const fromA = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
         close(Number(fromA.amountB) / 1e6, 120, 1e-4, `B for 1 A, aIsToken0=${aIsToken0}`);
         const fromB = pairedAmounts(pool, ticks, 'B', 240n * 10n ** 6n);
@@ -238,7 +245,7 @@ test('sides — at exactly the lower bound of the range only token0 is taken', (
 test('add — Swapr: exact approvals to the position manager, then a mint in pool order without a fee', async () => {
     // Token A is the pool's token1, so the mint must swap the amounts back
     const pool = makePool({ chainId: 100, aIsToken0: false, priceAinB: 120 });
-    const ticks = rangeToTicks(pool, { fullRange: true });
+    const ticks = fullRangeTicks(pool);
     const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
     const publicClient = fakePublicClient({ balances: { [HIGH]: amountA, [LOW]: amountB } });
     const walletClient = fakeWalletClient();
@@ -266,7 +273,7 @@ test('add — Swapr: exact approvals to the position manager, then a mint in poo
 
 test('add — Uniswap: the mint carries the fee tier of the pool (0.05%)', async () => {
     const pool = makePool({ chainId: 1, tickSpacing: 10, priceAinB: 120 });
-    const ticks = rangeToTicks(pool, { fullRange: true });
+    const ticks = fullRangeTicks(pool);
     const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
     const publicClient = fakePublicClient({
         balances: { [LOW]: amountA, [HIGH]: amountB },
@@ -284,7 +291,7 @@ test('add — Uniswap: the mint carries the fee tier of the pool (0.05%)', async
 
 test('add — a short balance sends nothing', async () => {
     const pool = makePool();
-    const ticks = rangeToTicks(pool, { fullRange: true });
+    const ticks = fullRangeTicks(pool);
     const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
     const publicClient = fakePublicClient({ balances: { [LOW]: amountA, [HIGH]: amountB - 10n ** 17n } });
     const walletClient = fakeWalletClient();
@@ -310,7 +317,7 @@ test('add — one-sided range approves and deposits only the token it takes', as
 
 test('add — with batch, the approvals and the mint are one wallet_sendCalls', async () => {
     const pool = makePool();
-    const ticks = rangeToTicks(pool, { fullRange: true });
+    const ticks = fullRangeTicks(pool);
     const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
     const publicClient = fakePublicClient({ balances: { [LOW]: amountA, [HIGH]: amountB } });
     const walletClient = fakeWalletClient();
@@ -346,7 +353,7 @@ function safeWalletClient({ batchError } = {}) {
 
 function safeSetup(allowances) {
     const pool = makePool();
-    const ticks = rangeToTicks(pool, { fullRange: true });
+    const ticks = fullRangeTicks(pool);
     const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
     const publicClient = fakePublicClient({ balances: { [LOW]: amountA, [HIGH]: amountB }, allowances: allowances(amountA, amountB) });
     publicClient.waitForTransactionReceipt = async () => { throw new Error('a Safe transaction must not be awaited'); };
@@ -488,7 +495,7 @@ test('positions — the positions of a pool match whichever token is named first
 test('positions — held amounts are in token A terms and match what the mint took', () => {
     for (const aIsToken0 of [true, false]) {
         const pool = makePool({ aIsToken0, decimalsB: 6, priceAinB: 120 });
-        const ticks = rangeToTicks(pool, { fullRange: true });
+        const ticks = fullRangeTicks(pool);
         const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
         // The position that deposit would mint: the most liquidity whose amounts fit it
         const position = { ...ticks, liquidity: 0n };
@@ -508,7 +515,7 @@ test('positions — held amounts are in token A terms and match what the mint to
 
 test('remove — a share decreases that share, collects every fee to the owner, and keeps the NFT', () => {
     const pool = makePool({ chainId: 100, priceAinB: 120 });
-    const position = { tokenId: 42n, ...rangeToTicks(pool, { fullRange: true }), liquidity: 10n ** 20n };
+    const position = { tokenId: 42n, ...fullRangeTicks(pool), liquidity: 10n ** 20n };
     const call = removeCall(pool, position, 2_500, ACCOUNT, 1234n);
 
     assert.equal(call.to, SWAPR_NFPM);
@@ -544,13 +551,13 @@ test('remove — the materiality check is exact at the 1% boundary', () => {
 
 test('remove — a share that rounds to no liquidity is refused', () => {
     const pool = makePool();
-    const position = { tokenId: 3n, ...rangeToTicks(pool, { fullRange: true }), liquidity: 3n };
+    const position = { tokenId: 3n, ...fullRangeTicks(pool), liquidity: 3n };
     assert.throws(() => removeCall(pool, position, 2_500, ACCOUNT, 1n), /too small/);
 });
 
 test('remove — everything burns the NFT after collecting, and an invalid share is refused', () => {
     const pool = makePool({ chainId: 1, fee: 10000, tickSpacing: 200 });
-    const position = { tokenId: 9n, ...rangeToTicks(pool, { fullRange: true }), liquidity: 777n * 10n ** 18n };
+    const position = { tokenId: 9n, ...fullRangeTicks(pool), liquidity: 777n * 10n ** 18n };
     const calls = decodeMulticall(removeCall(pool, position, 10_000, ACCOUNT, 1n).data);
     assert.deepEqual(calls.map((c) => c.functionName), ['decreaseLiquidity', 'collect', 'burn']);
     assert.equal(calls[0].args[0].liquidity, position.liquidity);
@@ -561,7 +568,7 @@ test('remove — everything burns the NFT after collecting, and an invalid share
 
 test('collect — sends one collect of every fee to the position manager', async () => {
     const pool = makePool({ chainId: 1, fee: 10000, tickSpacing: 200 });
-    const position = { tokenId: 5n, ...rangeToTicks(pool, { fullRange: true }), liquidity: 1n };
+    const position = { tokenId: 5n, ...fullRangeTicks(pool), liquidity: 1n };
     const sent = [];
     const walletClient = {
         chain: { id: 1 },

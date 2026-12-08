@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient } from 'wagmi';
-import { Button, DetailList, Icon, Notice, Segmented } from '@seer-pm/ui-kit';
+import { Button, DetailList, Icon, Notice } from '@seer-pm/ui-kit';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
 import {
     LIQUIDITY_SLIPPAGE_BPS,
@@ -44,8 +44,6 @@ const parseAmount = (value, decimals) => {
     if ((value.split('.')[1] ?? '').length > decimals) return null;
     return parseUnits(value, decimals);
 };
-// A starting price for a custom range, short enough to read and edit.
-const roundPrice = (value) => String(Number(value.toPrecision(4)));
 
 const STEP_MESSAGES = {
     batch: 'Confirm the approvals and the deposit in your wallet...',
@@ -83,7 +81,6 @@ export default function AddLiquidityForm({
     const [reloadKey, setReloadKey] = useState(0);
     const pairKey = `${address}|${chainId}|${pair.tokenA}|${pair.tokenB}`;
     const [loaded, setLoaded] = useState(null); // { pairKey, reloadKey, positionFees, pools } | { ..., error }
-    const [fullRange, setFullRange] = useState(true);
     const [minPrice, setMinPrice] = useState('');
     const [maxPrice, setMaxPrice] = useState('');
     const [input, setInput] = useState({ field: 'A', value: '' });
@@ -136,12 +133,12 @@ export default function AddLiquidityForm({
     const range = useMemo(() => {
         if (!pool) return {};
         try {
-            const ticks = rangeToTicks(pool, { fullRange, minPrice, maxPrice });
+            const ticks = rangeToTicks(pool, { minPrice, maxPrice });
             return { ticks, sides: depositSides(pool, ticks) };
         } catch (error) {
             return { error: error.message };
         }
-    }, [pool, fullRange, minPrice, maxPrice]);
+    }, [pool, minPrice, maxPrice]);
 
     // The typed amount and the other token's amount it takes at the current
     // price; a token the range does not take stays at 0.
@@ -172,14 +169,6 @@ export default function AddLiquidityForm({
             return error.message;
         }
     }, [amounts, pool, range.ticks]);
-
-    const setRangeMode = (full) => {
-        setFullRange(full);
-        if (!full && price && !minPrice && !maxPrice) {
-            setMinPrice(roundPrice(price * 0.8));
-            setMaxPrice(roundPrice(price * 1.25));
-        }
-    };
 
     const handleSubmit = async () => {
         setStatus({ type: 'pending', message: 'Preparing transaction...' });
@@ -325,44 +314,35 @@ export default function AddLiquidityForm({
                     />
 
                     <div className="grid gap-2">
-                        <Segmented
-                            block
-                            label="Price range"
-                            value={fullRange ? 'full' : 'custom'}
-                            onChange={(value) => setRangeMode(value === 'full')}
-                            options={[{ value: 'full', label: 'Full range' }, { value: 'custom', label: 'Custom range' }]}
-                        />
-                        {!fullRange && (
-                            <>
-                                <div className="grid grid-cols-2 gap-2">
-                                    {[['min', 'Min price', minPrice, setMinPrice], ['max', 'Max price', maxPrice, setMaxPrice]].map(([key, label, value, setValue]) => (
-                                        <div key={key} className="grid gap-1">
-                                            <label htmlFor={`liquidity-${key}-price`} className="text-caption text-fg-2">{label}</label>
-                                            <input
-                                                id={`liquidity-${key}-price`}
-                                                type="text"
-                                                inputMode="decimal"
-                                                autoComplete="off"
-                                                value={value}
-                                                onChange={(e) => setValue(e.target.value.replace(',', '.'))}
-                                                className={fieldClass}
-                                            />
-                                        </div>
-                                    ))}
+                        <h3 className="text-caption font-medium text-fg-2">Price range, {pool.tokenB.symbol} per {pool.tokenA.symbol}</h3>
+                        <div className="grid grid-cols-2 gap-2">
+                            {[['min', 'Min price', minPrice, setMinPrice], ['max', 'Max price', maxPrice, setMaxPrice]].map(([key, label, value, setValue]) => (
+                                <div key={key} className="grid gap-1">
+                                    <label htmlFor={`liquidity-${key}-price`} className="text-caption text-fg-2">{label}</label>
+                                    <input
+                                        id={`liquidity-${key}-price`}
+                                        type="text"
+                                        inputMode="decimal"
+                                        autoComplete="off"
+                                        placeholder="0.00"
+                                        value={value}
+                                        onChange={(e) => setValue(e.target.value.replace(',', '.'))}
+                                        className={fieldClass}
+                                    />
                                 </div>
-                                <p className="text-caption text-fg-2">{pool.tokenB.symbol} per {pool.tokenA.symbol}.</p>
-                                {range.ticks && (
-                                    <p className="text-caption text-fg-2">
-                                        Position range, on the price grid of the pool: {
-                                            [tickToPrice(pool, range.ticks.tickLower), tickToPrice(pool, range.ticks.tickUpper)]
-                                                .sort((a, b) => a - b).map(formatPrice).join(' – ')
-                                        } {pool.tokenB.symbol}.
-                                        {outsideRangeToken && ` The current price is outside this range, so it takes only ${outsideRangeToken}.`}
-                                    </p>
-                                )}
-                                {range.error && <Notice tone="neg">{range.error}</Notice>}
-                            </>
+                            ))}
+                        </div>
+                        {range.ticks && (
+                            <p className="text-caption text-fg-2">
+                                Position range, on the price grid of the pool: {
+                                    [tickToPrice(pool, range.ticks.tickLower), tickToPrice(pool, range.ticks.tickUpper)]
+                                        .sort((a, b) => a - b).map(formatPrice).join(' – ')
+                                } {pool.tokenB.symbol}.
+                                {outsideRangeToken && ` The current price is outside this range, so it takes only ${outsideRangeToken}.`}
+                            </p>
                         )}
+                        {/* Nothing typed yet is not an error */}
+                        {range.error && (minPrice || maxPrice) && <Notice tone="neg">{range.error}</Notice>}
                     </div>
 
                     {amountField('A')}
