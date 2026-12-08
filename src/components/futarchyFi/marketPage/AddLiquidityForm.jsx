@@ -18,13 +18,11 @@ import {
 } from '../../../utils/poolLiquidity';
 import { AMM_BY_CHAIN } from '../../../utils/proposalOutcomes';
 import { describeTxError } from '../../../utils/txErrors';
-import { getExplorerTxUrl } from '../../debug/constants/chainConfig';
-import LiquidityPositions, { formatDeadline } from './LiquidityPositions';
+import LiquidityPositions, { TxStatus, formatDeadline } from './LiquidityPositions';
 import { useWalletOnChain } from './showcase/useWalletOnChain';
 
 // The field style of the kit's dialogs (CreatePoolModal, CollateralModal)
 const fieldClass = 'h-12 w-full rounded-card bg-surface-2 px-4 font-mono text-ui text-fg shadow-[inset_0_0_0_1px_var(--input-border)] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--focus)] disabled:opacity-60';
-const STATUS_TONE = { pending: 'info', success: 'pos', error: 'neg' };
 
 const formatPrice = (value) => {
     if (!Number.isFinite(value)) return '∞';
@@ -256,6 +254,7 @@ export default function AddLiquidityForm({
                         type="button"
                         disabled={!needed}
                         onClick={() => setInput({ field, value: formatUnits(token.balance, token.decimals) })}
+                        aria-label={`Max ${token.symbol}`}
                         className="h-8 cursor-pointer rounded-full bg-surface px-3 text-caption hover:bg-surface-3 disabled:cursor-default disabled:opacity-60"
                     >
                         Max
@@ -376,20 +375,7 @@ export default function AddLiquidityForm({
                         price movement; it fails if the pool would take less than those.
                     </p>
 
-                    {status && (
-                        <Notice tone={STATUS_TONE[status.type]}>
-                            <span className="flex items-center gap-2">
-                                {status.type === 'pending' && <span aria-hidden className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
-                                {status.message}
-                            </span>
-                            {status.hash && (
-                                <a href={getExplorerTxUrl(chainId, status.hash)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-xs text-link no-underline hover:underline">
-                                    {status.hash.slice(0, 10)}…{status.hash.slice(-8)}
-                                    <Icon name="external-link" size={12} />
-                                </a>
-                            )}
-                        </Notice>
-                    )}
+                    <TxStatus status={status} chainId={chainId} />
 
                     <Button variant="primary" block onClick={handleSubmit} disabled={!canSubmit}>
                         {isSubmitting && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}

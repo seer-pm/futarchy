@@ -1,5 +1,5 @@
 import React, { useCallback, useState, useEffect } from 'react';
-import { Badge, Icon, Sheet } from '@seer-pm/ui-kit';
+import { Badge, Icon, Notice, Sheet } from '@seer-pm/ui-kit';
 import { useAccount, usePublicClient } from 'wagmi';
 import { positionsInPool, readPositions } from '../../../utils/poolLiquidity';
 import { AMM_BY_CHAIN, categoricalPoolList } from '../../../utils/proposalOutcomes';
@@ -192,6 +192,13 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
                     {isLoadingCategoricalPools && <p className="animate-pulse text-caption text-fg-2">Loading the pools of each answer…</p>}
                     {isConnected && positions === undefined && !positionsError && (
                         <p className="animate-pulse text-caption text-fg-2">Loading your positions…</p>
+                    )}
+                    {positionsError && (
+                        // Without them, a pair's "yours" count and its positions in other tiers are unknown
+                        <Notice tone="neg">
+                            {positionsError}{' '}
+                            <button type="button" className="cursor-pointer text-link underline" onClick={reloadPositions}>Retry</button>
+                        </Notice>
                     )}
 
                     {renderPoolSection('Conditional pools', conditionalPools)}

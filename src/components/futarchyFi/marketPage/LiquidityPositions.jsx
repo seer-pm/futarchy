@@ -33,6 +33,40 @@ const formatAmount = (raw, decimals) => {
 };
 export const formatDeadline = (deadline) => new Date(Number(deadline) * 1000).toLocaleString();
 
+/**
+ * A transaction's progress or result, with its explorer link. Errors are
+ * alerts (the kit's negative Notice); progress and results are read out by a
+ * live region that stays mounted, so each new message is announced.
+ * @param {{type: 'pending'|'success'|'error', message: string, hash?: string}|null} props.status
+ */
+export function TxStatus({ status, chainId }) {
+    return (
+        <>
+            <p role="status" className="sr-only">{status && status.type !== 'error' ? status.message : ''}</p>
+            {status && (
+                <Notice tone={{ pending: 'info', success: 'pos', error: 'neg' }[status.type]}>
+                    <span className="flex items-center gap-2">
+                        {status.type === 'pending' && <span aria-hidden className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
+                        {status.message}
+                    </span>
+                    {status.hash && (
+                        <a
+                            href={getExplorerTxUrl(chainId, status.hash)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`View transaction on ${chainId === 1 ? 'Etherscan' : 'Gnosisscan'}`}
+                            className="mt-2 inline-flex items-center gap-1 font-mono text-xs text-link no-underline hover:underline"
+                        >
+                            {status.hash.slice(0, 10)}…{status.hash.slice(-8)}
+                            <Icon name="external-link" size={12} />
+                        </a>
+                    )}
+                </Notice>
+            )}
+        </>
+    );
+}
+
 // Whether removing this share would leave a material side without a minimum.
 const isUnprotected = (pool, position, bps) => {
     try {
@@ -243,20 +277,7 @@ export default function LiquidityPositions({
                 <h3 className="text-caption font-medium text-fg-2">Your positions</h3>
                 {refreshing && <span className="animate-pulse text-caption text-fg-2">Refreshing…</span>}
             </div>
-            {status && (
-                <Notice tone={{ pending: 'info', success: 'pos', error: 'neg' }[status.type]}>
-                    <span className="flex items-center gap-2">
-                        {status.type === 'pending' && <span aria-hidden className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
-                        {status.message}
-                    </span>
-                    {status.hash && (
-                        <a href={getExplorerTxUrl(chainId, status.hash)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-xs text-link no-underline hover:underline">
-                            {status.hash.slice(0, 10)}…{status.hash.slice(-8)}
-                            <Icon name="external-link" size={12} />
-                        </a>
-                    )}
-                </Notice>
-            )}
+            <TxStatus status={status} chainId={chainId} />
             <ul className="grid gap-2">
                 {rows.map(({ pool, position }) => (
                     <PositionRow
