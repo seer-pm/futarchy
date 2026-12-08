@@ -31,6 +31,11 @@ const formatAmount = (raw, decimals) => {
     const text = trimmed ? `${whole}.${trimmed}` : whole;
     return text === '0' && raw > 0n ? '<0.000001' : text;
 };
+// The position's page in the DEX's own interface, as Seer links Swapr positions
+const positionUrl = (chainId, tokenId) => (chainId === 1
+    ? `https://app.uniswap.org/positions/v3/ethereum/${tokenId}`
+    : `https://v3.swapr.eth.limo/#/pool/${tokenId}`);
+
 export const formatDeadline = (deadline) => new Date(Number(deadline) * 1000).toLocaleString();
 
 /**
@@ -109,7 +114,16 @@ function PositionRow({ pool, position, disabled, pendingKind, onAction }) {
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">Position #{position.tokenId.toString()}</span>
+                        <a
+                            href={positionUrl(pool.chainId, position.tokenId)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Position #${position.tokenId} on ${pool.chainId === 1 ? 'Uniswap' : 'Swapr'}`}
+                            className="inline-flex items-center gap-1 font-medium text-fg no-underline hover:text-link hover:underline"
+                        >
+                            Position #{position.tokenId.toString()}
+                            <Icon name="external-link" size={12} className="text-fg-2" />
+                        </a>
                         {hasLiquidity
                             ? <Badge tone={inRange ? 'pos' : 'warn'}>{inRange ? 'In range' : 'Out of range'}</Badge>
                             : <Badge tone="neutral">Closed</Badge>}
