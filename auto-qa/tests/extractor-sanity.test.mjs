@@ -64,7 +64,6 @@ test('finds known queries authored in this session', () => {
         // here in 0240c3d, shared with usePoolData.
         'src/services/proposalMarketData.js',
         'src/hooks/useAggregatorProposals.js',  // PR #64 area
-        'src/utils/SubgraphBulkPriceFetcher.js',// PR #64 area
     ];
 
     for (const f of expected) {

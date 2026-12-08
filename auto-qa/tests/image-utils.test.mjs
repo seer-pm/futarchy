@@ -1,12 +1,10 @@
 /**
  * imageUtils tests (auto-qa).
  *
- * Pins src/utils/imageUtils.js — the company-logo fallback chain used
- * across the Companies card, ResolvedEvents data transformer, and
- * useAggregatorCompanies hook. The priority chain (image → logo →
- * logo_url → generated avatar) is subtle enough that a refactor that
- * reorders or short-circuits would silently degrade thousands of
- * cards to UI-Avatar placeholders.
+ * Pins src/utils/imageUtils.js — the company-logo fallback chain. The
+ * priority chain (image → logo → logo_url → generated avatar) is subtle
+ * enough that a refactor that reorders or short-circuits would silently
+ * degrade thousands of cards to UI-Avatar placeholders.
  *
  * Spec mirrors src/utils/imageUtils.js for the pure functions
  * (getCompanyImage, generateFallbackImage, getInitials,

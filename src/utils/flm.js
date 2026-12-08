@@ -69,7 +69,7 @@ export function getFlmConfigByOrgId(orgId) {
     const normalized = String(orgId || '').toLowerCase();
     return getFlmConfigs().find((config) => {
         return String(config.companyId) === normalized
-            || config.organizationAddress.toLowerCase() === normalized;
+            || config.organizationAddresses.some((address) => address.toLowerCase() === normalized);
     }) || null;
 }
 

@@ -25,12 +25,12 @@ const SwitchButton = ({
       rightActive: "bg-black text-danger font-bold border-danger",
     },
     trading: {
-      container: "bg-gradient-to-r from-futarchyGreenYes/60 to-futarchyRedNo/60",
+      container: "bg-linear-to-r from-futarchyGreenYes/60 to-futarchyRedNo/60",
       leftActive: "bg-futarchyGreenYes text-white",
       rightActive: "bg-futarchyRedNo text-white",
     },
     outcome: {
-      container: "bg-gradient-to-r from-futarchyPurple/60 to-futarchyBlue/60",
+      container: "bg-linear-to-r from-futarchyPurple/60 to-futarchyBlue/60",
       leftActive: "bg-futarchyPurple text-white",
       rightActive: "bg-futarchyBlue text-white",
     }

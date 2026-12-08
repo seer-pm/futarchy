@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { createChart, LineSeries } from 'lightweight-charts';
 import { fetchPoolCandles } from '../../../utils/SubgraphPoolFetcher';
 
-// One color per answer, shared with the outcome list's legend dots.
-const ANSWER_COLORS = [
-  'rgb(0, 144, 255)', 'rgb(245, 196, 0)', 'rgb(139, 92, 246)', 'rgb(16, 185, 129)',
-  'rgb(239, 68, 68)', 'rgb(236, 72, 153)', 'rgb(20, 184, 166)', 'rgb(249, 115, 22)',
-];
-export const answerColor = (index) => ANSWER_COLORS[index % ANSWER_COLORS.length];
+import { answerColor } from './answerColor';
+
+export { answerColor };
+
+// The canvas cannot read CSS variables: resolve var(--chart-n) to its value in the current theme
+const canvasColor = (index) => {
+  const name = /var\((--[\w-]+)\)/.exec(answerColor(index))?.[1];
+  return (name && getComputedStyle(document.documentElement).getPropertyValue(name).trim()) || '#8E8E99';
+};
 
 const PERIOD = 3600;
 
@@ -98,7 +101,7 @@ const CategoricalHistoryChart = ({ pools, chainId, metric, selectedKey, height =
       if (data.length === 0) continue;
       const selected = row.key === selectedKey;
       chart.addSeries(LineSeries, {
-        color: answerColor(index),
+        color: canvasColor(index),
         lineWidth: selected ? 3 : 2,
         title: row.label,
         lastValueVisible: selected,
@@ -118,7 +121,7 @@ const CategoricalHistoryChart = ({ pools, chainId, metric, selectedKey, height =
     <div className="relative w-full" style={{ height }}>
       <div ref={containerRef} className="absolute inset-0" />
       {!hasHistory && (
-        <p className="absolute inset-0 flex items-center justify-center text-center text-sm text-futarchyGray11 dark:text-white/70">
+        <p className="absolute inset-0 flex items-center justify-center text-center text-ui text-fg-2">
           {candles === null ? 'Loading price history…' : 'No price history yet: the indexer has no trades in these pools.'}
         </p>
       )}

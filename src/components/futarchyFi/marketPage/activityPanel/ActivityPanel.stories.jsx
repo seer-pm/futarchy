@@ -56,19 +56,19 @@ const Template = (args) => {
       <div className="flex gap-4 mb-4">
         <button
           onClick={() => panelRef.current?.addPosition(generateMockPosition())}
-          className="px-4 py-2 bg-black text-white rounded hover:bg-gray-800"
+          className="px-4 py-2 bg-black text-white rounded-sm hover:bg-gray-800"
         >
           Simulate New Position
         </button>
         <button
           onClick={() => panelRef.current?.addOrder(generateMockOrder())}
-          className="px-4 py-2 bg-black text-white rounded hover:bg-gray-800"
+          className="px-4 py-2 bg-black text-white rounded-sm hover:bg-gray-800"
         >
           Simulate New Order
         </button>
         <button
           onClick={() => panelRef.current?.addTrade(generateMockTrade())}
-          className="px-4 py-2 bg-black text-white rounded hover:bg-gray-800"
+          className="px-4 py-2 bg-black text-white rounded-sm hover:bg-gray-800"
         >
           Simulate New Trade
         </button>

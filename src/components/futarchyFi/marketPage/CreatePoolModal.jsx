@@ -6,7 +6,7 @@
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Badge, Button, ChainDot, DetailList, Icon, Notice, Sheet, cn } from '@seer-pm/ui-kit';
 import { useCreatePool } from '../../../hooks/useCreatePool';
 import { CHAIN_CONFIG, getExplorerTxUrl } from '../../debug/constants/chainConfig';
 import { useSubgraphRefresh } from '../../../contexts/SubgraphRefreshContext';
@@ -98,16 +98,6 @@ const POOL_TYPES = {
     }
 };
 
-const backdropVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1 }
-};
-
-const modalVariants = {
-    hidden: { opacity: 0, scale: 0.8 },
-    visible: { opacity: 1, scale: 1 }
-};
-
 export default function CreatePoolModal({ isOpen, onClose, config, categorical, missingPools = [], onPoolCreated }) {
     const [selectedPoolType, setSelectedPoolType] = useState(null);
     const [initialPrice, setInitialPrice] = useState('');
@@ -130,9 +120,7 @@ export default function CreatePoolModal({ isOpen, onClose, config, categorical, 
     // Trigger chart refresh and config refetch after successful pool creation
     useEffect(() => {
         if (status.type === 'success' && poolAddress) {
-            console.log('[CreatePoolModal] Pool created, scheduling refreshes in 3s');
             const timer = setTimeout(() => {
-                console.log('[CreatePoolModal] Triggering chart refresh and config refetch');
                 refreshChart();
                 // Refetch config to update pool addresses
                 if (onPoolCreated) {
@@ -245,250 +233,148 @@ export default function CreatePoolModal({ isOpen, onClose, config, categorical, 
 
     if (!isOpen) return null;
 
+    const ammName = chainConfig?.amm === 'uniswap' ? 'Uniswap V3' : 'Swapr (Algebra)';
+    const canCreate = isConnected && selectedPoolType && initialPrice && !isCreating && status.type !== 'success';
+    const fieldClass = 'h-12 w-full rounded-card bg-surface-2 px-4 text-ui text-fg shadow-[inset_0_0_0_1px_var(--input-border)] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--focus)] disabled:opacity-60';
+    const statusTone = { pending: 'info', success: 'pos', error: 'neg' }[status.type] || 'neutral';
+
     return (
-        <AnimatePresence>
-            {isOpen && (
-                <motion.div
-                    className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-                    onClick={onClose}
-                    variants={backdropVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="hidden"
-                >
-                    <motion.div
-                        className="bg-white dark:bg-futarchyDarkGray3 dark:border dark:border-futarchyGray112/20 rounded-xl p-6 max-w-md w-full mx-4 max-h-[80dvh] overflow-y-auto shadow-lg"
-                        onClick={(e) => e.stopPropagation()}
-                        variants={modalVariants}
-                        initial="hidden"
-                        animate="visible"
-                        exit="hidden"
-                    >
-                        {/* Header */}
-                        <div className="flex items-center justify-between mb-6">
-                            <h2 className="text-xl font-bold text-futarchyGray12 dark:text-futarchyGray3">Create Pool</h2>
-                            <button
-                                onClick={onClose}
-                                className="text-futarchyGray11 hover:text-futarchyGray12 dark:text-futarchyGray112 dark:hover:text-futarchyGray3 transition-colors"
-                            >
-                                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
+        <Sheet
+            open
+            onClose={onClose}
+            // A pool the wallet is creating finishes before the sheet closes
+            dismissible={!isCreating}
+            title="Create pool"
+            description={`Create the pools this proposal is missing, on ${ammName}.`}
+        >
+            <div className="grid gap-4">
+                <ChainDot chainId={chainId} className="text-caption text-fg-2" />
 
-                        {/* Description */}
-                        <div className="text-sm text-futarchyGray11 dark:text-futarchyGray112 mb-6">
-                            Create missing pools for this proposal.
-                            {chainConfig?.amm === 'uniswap'
-                                ? " Pools will be created on Uniswap V3."
-                                : " Pools will be created on Swapr (Algebra)."
-                            }
-                        </div>
+                {/* Categorical: every answer's pools, created or not */}
+                {isCategorical && (
+                    <section className="grid gap-2">
+                        <h3 className="text-caption font-medium text-fg-2">Pools of each answer</h3>
+                        {!categoricalPools ? (
+                            <p className="animate-pulse text-caption text-fg-2">Loading the pools of each answer…</p>
+                        ) : (
+                            <ul className="grid gap-1">
+                                {categoricalPools.map((pool) => (
+                                    <li key={pool.key} className="flex items-center justify-between gap-3 rounded-row bg-surface-2 px-4 py-2 text-caption">
+                                        <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{pool.token0.name} / {pool.token1.name}</span>
+                                        {pool.address
+                                            ? <Badge tone="pos" className="shrink-0"><span title={pool.address}>Created</span></Badge>
+                                            : <Badge tone="warn" className="shrink-0">Missing</Badge>}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {categoricalPools && categoricalPools.every((pool) => pool.address) && (
+                            <p className="text-caption text-fg-2">Every pool of this market exists. Invalid has no pools.</p>
+                        )}
+                    </section>
+                )}
 
-                        {/* Chain Info */}
-                        <div className="p-3 bg-futarchyGray3 dark:bg-futarchyDarkGray4 rounded-lg border border-futarchyGray6 dark:border-futarchyGray112/20 mb-4">
-                            <div className="flex items-center gap-2 text-sm text-futarchyGray11 dark:text-futarchyGray112">
-                                <div className={`w-2 h-2 rounded-full ${chainId === 1 ? 'bg-blue-500' : 'bg-green-500'}`} />
-                                <span className="text-futarchyGray12 dark:text-futarchyGray3">{chainConfig?.name || 'Unknown'} Chain</span>
-                                <span className="text-futarchyGray6 dark:text-futarchyGray112">|</span>
-                                <span>{chainConfig?.amm === 'uniswap' ? 'Uniswap V3' : 'Algebra'}</span>
-                            </div>
-                        </div>
-
-                        {/* Categorical: every answer's pools, created or not */}
-                        {isCategorical && (
-                            <div className="mb-4">
-                                <div className="block text-sm font-medium text-futarchyGray11 dark:text-futarchyGray112 mb-2">
-                                    Pools of each answer
-                                </div>
-                                {!categoricalPools ? (
-                                    <div className="text-center py-2 text-xs text-futarchyGray11 animate-pulse">Loading the pools of each answer...</div>
-                                ) : (
-                                    <div className="space-y-1">
-                                        {categoricalPools.map((pool) => (
-                                            <div key={pool.key} className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 text-sm">
-                                                <span className="font-mono text-futarchyGray12 dark:text-futarchyGray3 break-all">
-                                                    {pool.token0.name} / {pool.token1.name}
-                                                </span>
-                                                {pool.address ? (
-                                                    <span className="text-xs text-green-700 dark:text-green-400 whitespace-nowrap" title={pool.address}>✓ Created</span>
-                                                ) : (
-                                                    <span className="text-xs text-futarchyGold11 dark:text-futarchyGold6 whitespace-nowrap">Missing</span>
-                                                )}
-                                            </div>
+                {offersCreation && (
+                    <>
+                        <div className="grid gap-2">
+                            <label htmlFor="create-pool-type" className="text-caption text-fg-2">Pool to create</label>
+                            <div className="relative">
+                                <select
+                                    id="create-pool-type"
+                                    value={selectedPoolType || ''}
+                                    onChange={(e) => setSelectedPoolType(e.target.value)}
+                                    disabled={isCreating}
+                                    className={cn(fieldClass, 'cursor-pointer appearance-none pr-10')}
+                                >
+                                    <option value="">Choose a pool</option>
+                                    {isCategorical
+                                        ? categoricalPools.filter((pool) => !pool.address).map((pool) => (
+                                            <option key={pool.key} value={pool.key}>
+                                                {pool.answer}: {pool.kind === 'conditional' ? 'conditional' : 'prediction'} pool
+                                            </option>
+                                        ))
+                                        : availablePoolTypes.map((poolType) => (
+                                            <option key={poolType} value={poolType}>
+                                                {POOL_TYPES[poolType]?.label || poolType}
+                                            </option>
                                         ))}
-                                    </div>
-                                )}
-                                {categoricalPools && categoricalPools.every((pool) => pool.address) && (
-                                    <div className="mt-3 text-sm text-futarchyGray11 dark:text-futarchyGray112">
-                                        Every pool of this market exists. Invalid has no pools.
-                                    </div>
-                                )}
+                                </select>
+                                <Icon name="chevron-down" size={16} className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-fg-2" />
                             </div>
-                        )}
-
-                        {/* Pool Type Selector */}
-                        {offersCreation && (
-                        <div className="mb-4">
-                            <label className="block text-sm font-medium text-futarchyGray11 dark:text-futarchyGray112 mb-2">
-                                Select Pool to Create
-                            </label>
-                            <select
-                                value={selectedPoolType || ''}
-                                onChange={(e) => setSelectedPoolType(e.target.value)}
-                                className="w-full bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 rounded-lg px-4 py-3 text-futarchyGray12 dark:text-futarchyGray3 focus:border-futarchyBlue focus:ring-1 focus:ring-futarchyBlue outline-none"
-                            >
-                                <option value="">Select a pool...</option>
-                                {isCategorical
-                                    ? categoricalPools.filter((pool) => !pool.address).map((pool) => (
-                                        <option key={pool.key} value={pool.key}>
-                                            {pool.answer}: {pool.kind === 'conditional' ? 'Conditional' : 'Prediction'} Pool
-                                        </option>
-                                    ))
-                                    : availablePoolTypes.map((poolType) => (
-                                        <option key={poolType} value={poolType}>
-                                            {POOL_TYPES[poolType]?.label || poolType}
-                                        </option>
-                                    ))}
-                            </select>
                         </div>
-                        )}
 
-                        {/* Token Pair Display */}
                         {selectedTokens && (
-                            <div className="p-4 bg-futarchyGray3 dark:bg-futarchyDarkGray4 rounded-lg border border-futarchyGray6 dark:border-futarchyGray112/20 mb-4">
-                                <div className="text-sm text-futarchyGray11 dark:text-futarchyGray112 mb-2">Token Pair:</div>
-                                <div className="flex items-center justify-between">
-                                    <div className="text-futarchyGray12 dark:text-futarchyGray3 font-mono text-sm">
-                                        {selectedTokens.token0Symbol || 'Token0'}
-                                    </div>
-                                    <div className="text-futarchyGray11 dark:text-futarchyGray112">/</div>
-                                    <div className="text-futarchyGray12 dark:text-futarchyGray3 font-mono text-sm">
-                                        {selectedTokens.token1Symbol || 'Token1'}
-                                    </div>
-                                </div>
-                                <div className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-2 break-all">
-                                    {selectedTokens.token0?.slice(0, 10)}...{selectedTokens.token0?.slice(-6)}
-                                </div>
-                            </div>
+                            <DetailList
+                                className="rounded-row bg-surface-2 p-4"
+                                rows={[
+                                    { key: 'pair', label: 'Pair', value: <span className="font-mono">{selectedTokens.token0Symbol || 'Token0'} / {selectedTokens.token1Symbol || 'Token1'}</span> },
+                                    { key: 'token0', label: selectedTokens.token0Symbol || 'Token0', value: <span className="font-mono text-caption" title={selectedTokens.token0}>{selectedTokens.token0?.slice(0, 10)}…{selectedTokens.token0?.slice(-6)}</span> },
+                                ]}
+                            />
                         )}
 
-                        {/* Initial Price Input */}
-                        {offersCreation && (
-                        <div className="mb-6">
-                            <label className="block text-sm font-medium text-futarchyGray11 dark:text-futarchyGray112 mb-2">
-                                Initial Price {selectedTokens ? `(${selectedTokens.token1Symbol} per ${selectedTokens.token0Symbol})` : ''}
+                        <div className="grid gap-2">
+                            <label htmlFor="create-pool-price" className="text-caption text-fg-2">
+                                Initial price{selectedTokens ? `, ${selectedTokens.token1Symbol} per ${selectedTokens.token0Symbol}` : ''}
                             </label>
                             <input
+                                id="create-pool-price"
                                 type="text"
                                 inputMode="decimal"
+                                autoComplete="off"
                                 value={initialPrice}
                                 onChange={(e) => setInitialPrice(e.target.value)}
-                                placeholder={selectedTokens?.kind === 'prediction' ? 'e.g., 0.25' : 'e.g., 120'}
-                                className="w-full bg-futarchyGray3 dark:bg-futarchyDarkGray4 border border-futarchyGray6 dark:border-futarchyGray112/20 rounded-lg px-4 py-3 text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray11 dark:placeholder-futarchyGray112 focus:border-futarchyBlue9 focus:ring-1 focus:ring-futarchyBlue9 outline-none"
+                                placeholder={selectedTokens?.kind === 'prediction' ? '0.25' : '120'}
+                                className={cn(fieldClass, 'font-mono')}
                                 disabled={isCreating}
                             />
-                            <div className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-1">
+                            <p className="text-xs text-fg-2">
                                 {selectedTokens?.kind === 'prediction'
-                                    ? "For prediction pools, this is the answer's chance, between 0 and 1"
-                                    : 'For conditional pools, this is typically the spot price of the company token'}
-                            </div>
+                                    ? "For a prediction pool, the answer's chance, between 0 and 1."
+                                    : 'For a conditional pool, usually the spot price of the company token.'}
+                            </p>
                         </div>
-                        )}
+                    </>
+                )}
 
-                        {/* Status Display */}
-                        {status.type !== 'idle' && (
-                            <div className={`rounded-lg p-3 mb-4 ${status.type === 'pending' ? 'bg-yellow-100 dark:bg-yellow-900/30 border border-yellow-300 dark:border-yellow-700/50' :
-                                status.type === 'success' ? 'bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700/50' :
-                                    status.type === 'error' ? 'bg-red-100 dark:bg-red-900/30 border border-red-300 dark:border-red-700/50' :
-                                        'bg-futarchyGray3 dark:bg-futarchyDarkGray4'
-                                }`}>
-                                <div className="flex items-center gap-2">
-                                    {status.type === 'pending' && (
-                                        <div className="animate-spin h-4 w-4 border-2 border-yellow-500 border-t-transparent rounded-full" />
-                                    )}
-                                    {status.type === 'success' && (
-                                        <svg className="w-4 h-4 text-green-600 dark:text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    )}
-                                    {status.type === 'error' && (
-                                        <svg className="w-4 h-4 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                        </svg>
-                                    )}
-                                    <span className={`text-sm ${status.type === 'pending' ? 'text-yellow-700 dark:text-yellow-400' :
-                                        status.type === 'success' ? 'text-green-700 dark:text-green-400' :
-                                            status.type === 'error' ? 'text-red-700 dark:text-red-400' :
-                                                'text-futarchyGray11 dark:text-futarchyGray112'
-                                        }`}>
-                                        {status.message}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-
-                        {/* Transaction Hash */}
+                {status.type !== 'idle' && (
+                    <Notice tone={statusTone}>
+                        <span className="flex items-center gap-2">
+                            {status.type === 'pending' && <span aria-hidden className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
+                            {status.message}
+                        </span>
                         {txHash && (
-                            <div className="p-3 bg-futarchyGray3 dark:bg-futarchyDarkGray4 rounded-lg border border-futarchyGray6 dark:border-futarchyGray112/20 mb-4">
-                                <div className="text-sm text-futarchyGray11 dark:text-futarchyGray112 mb-1">Transaction Hash:</div>
-                                <a
-                                    href={getExplorerTxUrl(chainId, txHash)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-futarchyBlue hover:text-futarchyBlue/80 text-sm font-mono break-all"
-                                >
-                                    {txHash}
-                                </a>
-                            </div>
+                            <a href={getExplorerTxUrl(chainId, txHash)} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 font-mono text-xs text-link no-underline hover:underline">
+                                {txHash.slice(0, 10)}…{txHash.slice(-8)}
+                                <Icon name="external-link" size={12} />
+                            </a>
                         )}
+                    </Notice>
+                )}
 
-                        {/* Pool Address */}
-                        {poolAddress && (
-                            <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-lg border border-green-300 dark:border-green-700/50 mb-4">
-                                <div className="text-sm text-green-700 dark:text-green-400 mb-1">Pool Created:</div>
-                                <div className="text-futarchyGray12 dark:text-futarchyGray3 text-sm font-mono break-all">{poolAddress}</div>
-                                <div className="text-xs text-futarchyGray11 dark:text-futarchyGray112 mt-2">
-                                    The pool may take a few minutes to appear in the subgraph
-                                </div>
-                            </div>
-                        )}
+                {poolAddress && (
+                    <Notice tone="pos" title="Pool created">
+                        <span className="block font-mono text-xs [overflow-wrap:anywhere]">{poolAddress}</span>
+                        <span className="mt-1 block text-fg-2">It can take a few minutes to show up on the page.</span>
+                    </Notice>
+                )}
 
-                        {/* Action Buttons */}
-                        <div className="flex gap-3">
-                            <button
-                                onClick={onClose}
-                                className="flex-1 px-4 py-3 rounded-lg border border-futarchyGray6 dark:border-futarchyGray112/20 text-futarchyGray11 dark:text-futarchyGray112 hover:bg-futarchyGray3 dark:hover:bg-futarchyDarkGray4 transition-colors"
-                                disabled={isCreating}
-                            >
-                                Cancel
-                            </button>
-                            {offersCreation && (
-                            <button
-                                onClick={handleCreatePool}
-                                disabled={!isConnected || !selectedPoolType || !initialPrice || isCreating || status.type === 'success'}
-                                className={`flex-1 px-4 py-3 rounded-lg font-semibold transition-colors ${!isConnected || !selectedPoolType || !initialPrice || isCreating || status.type === 'success'
-                                    ? 'bg-futarchyGray4 dark:bg-futarchyDarkGray42 text-futarchyGray11 dark:text-futarchyGray112 border-2 border-futarchyGray62 dark:border-futarchyGray112/20 cursor-not-allowed'
-                                    : selectedPoolType?.includes('YES')
-                                        ? 'bg-futarchyBlue3 dark:bg-futarchyBlue6/40 text-futarchyBlue11 dark:text-futarchyBlue6 border-2 border-futarchyBlue7 hover:bg-futarchyBlue4'
-                                        : 'bg-futarchyGold3 dark:bg-futarchyGold6/30 text-futarchyGold11 dark:text-futarchyGold6 border-2 border-futarchyGold9 hover:bg-futarchyGold4'
-                                    }`}
-                            >
-                                {isCreating ? 'Creating...' : status.type === 'success' ? 'Pool Created!' : 'Create Pool'}
-                            </button>
-                            )}
-                        </div>
+                {!isConnected && offersCreation && (
+                    <Notice tone="warn">Connect your wallet to create pools.</Notice>
+                )}
+            </div>
 
-                        {/* Wallet Connection Warning */}
-                        {!isConnected && (
-                            <div className="mt-4 text-center text-sm text-yellow-600 dark:text-yellow-400">
-                                Please connect your wallet to create pools
-                            </div>
-                        )}
-                    </motion.div>
-                </motion.div>
-            )}
-        </AnimatePresence>
+            <div className={cn('mt-6 grid gap-3', offersCreation && 'grid-cols-2')}>
+                <Button variant="secondary" block onClick={onClose} disabled={isCreating}>
+                    {status.type === 'success' ? 'Close' : 'Cancel'}
+                </Button>
+                {offersCreation && (
+                    <Button variant="primary" block onClick={handleCreatePool} disabled={!canCreate}>
+                        {isCreating && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
+                        {isCreating ? 'Creating…' : status.type === 'success' ? 'Pool created' : 'Create pool'}
+                    </Button>
+                )}
+            </div>
+        </Sheet>
     );
 }

@@ -67,7 +67,7 @@ const CloseModalButton = ({ onClick, type = 'icon', text = 'Cancel', failsafe = 
                     case true:
                         return (
                             <div
-                                className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999] p-4"
+                                className="fixed inset-0 bg-black/50 flex items-center justify-center z-9999 p-4"
                             // Do not close on backdrop click for this mini-modal, only via buttons
                             >
                                 <div

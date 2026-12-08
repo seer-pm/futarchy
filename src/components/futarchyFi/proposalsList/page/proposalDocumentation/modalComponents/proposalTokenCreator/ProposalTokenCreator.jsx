@@ -168,9 +168,9 @@ const ProposalTokenCreator = ({ initialData, onCompletionChange, stepId, priceTi
           value={totalTokensToCreate}
           onChange={(e) => handleInputChange(setTotalTokensToCreate, e.target.value)}
           placeholder="e.g., 10000"
-          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-sm transition-colors duration-150 ease-in-out
+          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-xs transition-colors duration-150 ease-in-out
                      text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray9 dark:placeholder-futarchyGray8
-                     focus:outline-none focus:ring-2 focus:ring-futarchyViolet7 dark:focus:ring-futarchyViolet6
+                     focus:outline-hidden focus:ring-2 focus:ring-futarchyViolet7 dark:focus:ring-futarchyViolet6
                      ${totalTokensError ? 'border-futarchyCrimson9 dark:border-futarchyCrimson9 focus:ring-futarchyCrimson7' : 'border-futarchyGray6 dark:border-futarchyDarkGray5'}`}
         />
         {totalTokensError && <p className="mt-1 text-xs text-futarchyCrimson9 dark:text-futarchyCrimson9">{totalTokensError}</p>}
@@ -195,9 +195,9 @@ const ProposalTokenCreator = ({ initialData, onCompletionChange, stepId, priceTi
           value={tokensToMint}
           onChange={(e) => handleInputChange(setTokensToMint, e.target.value)}
           placeholder="e.g., 100"
-          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-sm transition-colors duration-150 ease-in-out
+          className={`w-full px-3 py-2 bg-white dark:bg-futarchyDarkGray4 border rounded-md shadow-xs transition-colors duration-150 ease-in-out
                      text-futarchyGray12 dark:text-futarchyGray3 placeholder-futarchyGray9 dark:placeholder-futarchyGray8
-                     focus:outline-none focus:ring-2 focus:ring-futarchyViolet7 dark:focus:ring-futarchyViolet6
+                     focus:outline-hidden focus:ring-2 focus:ring-futarchyViolet7 dark:focus:ring-futarchyViolet6
                      ${tokensToMintError ? 'border-futarchyCrimson9 dark:border-futarchyCrimson9 focus:ring-futarchyCrimson7' : 'border-futarchyGray6 dark:border-futarchyDarkGray5'}`}
         />
         {tokensToMintError && <p className="mt-1 text-xs text-futarchyCrimson9 dark:text-futarchyCrimson9">{tokensToMintError}</p>}
@@ -229,7 +229,7 @@ const ProposalTokenCreator = ({ initialData, onCompletionChange, stepId, priceTi
           type="button"
           // onClick={handleInitiateMetaMaskTx} // Example future function
           disabled={!isStepComplete} // Enable when inputs are valid
-          className="w-full px-6 py-3 text-base font-medium rounded-md text-white bg-futarchyGreen10 hover:bg-futarchyGreen9 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-futarchyGreen8 dark:bg-futarchyGreen9 dark:hover:bg-futarchyGreen8 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          className="w-full px-6 py-3 text-base font-medium rounded-md text-white bg-futarchyGreen10 hover:bg-futarchyGreen9 focus:outline-hidden focus:ring-2 focus:ring-offset-2 focus:ring-futarchyGreen8 dark:bg-futarchyGreen9 dark:hover:bg-futarchyGreen8 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           Proceed to Mint with MetaMask (Future)
         </button>

@@ -1,7 +1,8 @@
 /**
- * Splitting collateral into YES/NO outcome tokens and merging them back,
- * through the futarchy router. One implementation for every dialog that does
- * either (the collateral dialog and the trade dialog's automatic split).
+ * Splitting collateral into YES/NO outcome tokens, merging them back and
+ * redeeming the winning ones, through the futarchy router. One implementation
+ * for every dialog that does any of these (the collateral dialog, the trade
+ * dialog's automatic split, the categorical positions panel and redemption).
  *
  * Everything goes through the wagmi clients, so the transaction is signed by
  * the connected wallet. Approvals are for the exact amount unless the user
@@ -28,12 +29,13 @@ import { waitForSafeTxReceipt } from './waitForSafeTxReceipt.js';
 const ROUTER_ABI = parseAbi([
     'function splitPosition(address proposal, address collateralToken, uint256 amount)',
     'function mergePositions(address proposal, address collateralToken, uint256 amount)',
+    'function redeemProposal(address proposal, uint256 amount1, uint256 amount2)',
 ]);
 
 const toBigInt = (value) => BigInt(value.toString());
 
 // Waits for a sent transaction and returns its receipt.
-const confirm = async ({ hash, publicClient, walletClient, isSafe, waitForSafeExecution }) => {
+export const confirm = async ({ hash, publicClient, walletClient, isSafe, waitForSafeExecution }) => {
     if (!isSafe) {
         return assertReceiptSucceeded(await publicClient.waitForTransactionReceipt({ hash }), hash);
     }
@@ -325,6 +327,82 @@ export async function mergeThrough({
             publicClient, walletClient, account, router, proposal: merge.proposal, collateralToken: merge.collateralToken,
             outcomeTokens: merge.outcomeTokens, amount: merge.amount, useUnlimitedApproval, isSafe, waitForSafeExecution,
         });
+    }
+    onStep?.('done');
+    return result;
+}
+
+const REDEEM_SIDES = ['company', 'currency'];
+
+const assertRedeemBalances = async (publicClient, account, redeem) => {
+    for (const side of REDEEM_SIDES) {
+        const amount = toBigInt(redeem.amounts[side]);
+        if (amount > 0n && await balanceOf(publicClient, redeem[side], account) < amount) {
+            throw new Error(`Insufficient ${side} token balance to redeem`);
+        }
+    }
+};
+
+/**
+ * Redeems winning outcome tokens for what they were split from, one router
+ * redeemProposal per proposal: a binary proposal's winning YES or NO tokens,
+ * or a categorical market's winning answer through its follow-up questions,
+ * deepest first (utils/proposalFamily.js familyRedeemPlan), so each redeem
+ * after the first may spend tokens an earlier one pays. With `batch` the
+ * approvals and redeems are one transaction; otherwise each is its own.
+ *
+ * @param {object} p
+ * @param {Array<{proposal: string, company: string, currency: string, amounts: {company: bigint, currency: bigint}}>} p.steps
+ *   the winning company and currency outcome tokens of each proposal and the raw amounts to redeem
+ * @param {boolean} [p.batch] the wallet supports atomic batches (hooks/useAtomicBatch.js)
+ * @param {(step: 'batch'|'approval'|'approved'|'redeem'|'done', index?: number, side?: 'company'|'currency') => void} [p.onStep]
+ *   index is the redeem's in `steps`; 'batch': everything was sent together, the next step is 'done'
+ * @returns {Promise<{hash: string, receipt: object}>} the last transaction
+ */
+export async function redeemThrough({
+    publicClient, walletClient, account, router, steps,
+    useUnlimitedApproval = false, isSafe = false, waitForSafeExecution = false, batch = false, onStep,
+}) {
+    const redeemArgs = (redeem) => [redeem.proposal, toBigInt(redeem.amounts.company), toBigInt(redeem.amounts.currency)];
+    const sidesToApprove = (redeem) => REDEEM_SIDES.filter((side) => toBigInt(redeem.amounts[side]) > 0n);
+
+    if (shouldBatch({ batch, isSafe, account, walletClient })) {
+        // Later redeems spend what earlier ones pay, so only the first can be checked now
+        await assertRedeemBalances(publicClient, account, steps[0]);
+        const calls = await Promise.all(steps.map(async (redeem) => {
+            const approvals = await Promise.all(sidesToApprove(redeem).map((side) => approvalCalls({
+                publicClient, account, token: redeem[side], spender: router, amount: redeem.amounts[side], useUnlimitedApproval,
+            })));
+            return [...approvals.flat(), {
+                to: router,
+                data: encodeFunctionData({ abi: ROUTER_ABI, functionName: 'redeemProposal', args: redeemArgs(redeem) }),
+            }];
+        }));
+        const sent = await sendAsBatch({ walletClient, account, calls: calls.flat(), onStep });
+        if (sent) return sent;
+    }
+
+    let result;
+    for (const [index, redeem] of steps.entries()) {
+        await assertRedeemBalances(publicClient, account, redeem);
+        for (const side of sidesToApprove(redeem)) {
+            onStep?.('approval', index, side);
+            await approveIfNeeded({
+                publicClient, walletClient, account, token: redeem[side], spender: router, amount: redeem.amounts[side],
+                useUnlimitedApproval, isSafe, waitForSafeExecution,
+            });
+            onStep?.('approved', index, side);
+        }
+        onStep?.('redeem', index);
+        const hash = await walletClient.writeContract({
+            address: router,
+            abi: ROUTER_ABI,
+            functionName: 'redeemProposal',
+            args: redeemArgs(redeem),
+            account,
+            chain: walletClient.chain,
+        });
+        result = { hash, receipt: await confirm({ hash, publicClient, walletClient, isSafe, waitForSafeExecution }) };
     }
     onStep?.('done');
     return result;

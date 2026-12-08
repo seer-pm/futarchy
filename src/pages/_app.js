@@ -7,7 +7,6 @@ import metadata from "../../app/metadata";
 import Providers from "../providers/providers";
 import { useRouter } from "next/router";
 import { CurrencyProvider } from "../contexts/CurrencyContext";
-import { ThemeProvider } from "../contexts/ThemeContext";
 
 const oxanium = Oxanium({
   subsets: ["latin"],
@@ -30,71 +29,67 @@ export default function App({ Component, pageProps }) {
 
   return (
     <Providers>
-      <ThemeProvider>
-        <CurrencyProvider>
-          <Head>
-            {/* Google Tag Manager */}
-            <script
-              dangerouslySetInnerHTML={{
-                __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+      <CurrencyProvider>
+        <Head>
+          {/* Google Tag Manager */}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
 new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
 j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
 'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
 })(window,document,'script','dataLayer','GTM-WGGQ4VXS');`,
-              }}
-            />
-            {/* End Google Tag Manager */}
+            }}
+          />
+          {/* End Google Tag Manager */}
 
-            <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-            {!isMarketPage && (
-              <>
-                <title>{metadata.title}</title>
-                <meta name="description" content={metadata.description} />
+          {!isMarketPage && (
+            <>
+              <title>{metadata.title}</title>
+              <meta name="description" content={metadata.description} />
 
-                {/* Open Graph / Facebook */}
-                <meta property="og:type" content={metadata.openGraph.type} />
-                <meta property="og:url" content={metadata.openGraph.url} />
-                <meta property="og:title" content={metadata.openGraph.title} />
-                <meta
-                  property="og:description"
-                  content={metadata.openGraph.description}
-                />
-                <meta property="og:site_name" content={metadata.openGraph.siteName} />
-                <meta property="og:image" content={metadata.openGraph.image} />
+              {/* Open Graph / Facebook */}
+              <meta property="og:type" content={metadata.openGraph.type} />
+              <meta property="og:url" content={metadata.openGraph.url} />
+              <meta property="og:title" content={metadata.openGraph.title} />
+              <meta
+                property="og:description"
+                content={metadata.openGraph.description}
+              />
+              <meta property="og:site_name" content={metadata.openGraph.siteName} />
+              <meta property="og:image" content={metadata.openGraph.image} />
 
-                {/* Twitter */}
-                <meta name="twitter:card" content={metadata.twitter.card} />
-                <meta name="twitter:title" content={metadata.twitter.title} />
-                <meta
-                  name="twitter:description"
-                  content={metadata.twitter.description}
-                />
-                <meta name="twitter:image" content={metadata.twitter.image} />
-              </>
-            )}
+              {/* Twitter */}
+              <meta name="twitter:card" content={metadata.twitter.card} />
+              <meta name="twitter:title" content={metadata.twitter.title} />
+              <meta
+                name="twitter:description"
+                content={metadata.twitter.description}
+              />
+              <meta name="twitter:image" content={metadata.twitter.image} />
+            </>
+          )}
 
-            {/* Icons */}
-            <link rel="icon" href="/favicon.ico" sizes="32x32" />
-            <link rel="icon" href={metadata.icons.icon} type="image/svg+xml" />
-          </Head>
+          {/* Icons */}
+          <link rel="icon" href="/favicon.ico" sizes="32x32" />
+          <link rel="icon" href={metadata.icons.icon} type="image/svg+xml" />
+        </Head>
 
-          {/* Google Tag Manager (noscript) */}
-          <noscript>
-            <iframe
-              src="https://www.googletagmanager.com/ns.html?id=GTM-WGGQ4VXS"
-              height="0"
-              width="0"
-              style={{ display: 'none', visibility: 'hidden' }}
-            />
-          </noscript>
-          {/* End Google Tag Manager (noscript) */}
+        {/* Google Tag Manager (noscript) */}
+        <noscript>
+          <iframe
+            src="https://www.googletagmanager.com/ns.html?id=GTM-WGGQ4VXS"
+            height="0"
+            width="0"
+            style={{ display: 'none', visibility: 'hidden' }}
+          />
+        </noscript>
+        {/* End Google Tag Manager (noscript) */}
 
-          <main>
-            <Component {...pageProps} />
-          </main>
-        </CurrencyProvider>
-      </ThemeProvider>
+        <Component {...pageProps} />
+      </CurrencyProvider>
     </Providers>
   );
 }

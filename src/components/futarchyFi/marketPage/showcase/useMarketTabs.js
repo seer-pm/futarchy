@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 
 const useMarketTabs = (config) => {
-  const [marketHasClosed, setMarketHasClosed] = useState(false);
+  // From the config itself, so the trade panel never renders a resolved market as open
+  const marketHasClosed = !!config?.marketInfo?.resolved;
 
   // Add state for active tab - default to redeem-tokens if market is resolved, otherwise recent-trades-sdk
   const [activeTab, setActiveTab] = useState(
@@ -14,16 +15,8 @@ const useMarketTabs = (config) => {
 
   // Split Configuration
   useEffect(() => {
-    if (config?.marketInfo) {
-      // Check if market is resolved based on resolution status only
-      if (config.marketInfo.resolved) {
-        setMarketHasClosed(true);
-        // Switch to redeem-tokens tab when market is resolved
-        setActiveTab('redeem-tokens');
-      } else {
-        setMarketHasClosed(false);
-      }
-    }
+    // Switch to redeem-tokens tab when market is resolved
+    if (config?.marketInfo?.resolved) setActiveTab('redeem-tokens');
   }, [config]);
 
   return {

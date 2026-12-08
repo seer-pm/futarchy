@@ -115,8 +115,8 @@ export default function OrganizationManagerModal({
                             </h2>
                             <div className="flex items-center gap-2 text-xs text-futarchyGray11 dark:text-futarchyGray6">
                                 <span className="font-mono">{entityId?.slice(0, 8)}...{entityId?.slice(-6)}</span>
-                                {isOwner && <span className="text-green-600 bg-green-100 px-1.5 rounded">Owner</span>}
-                                {isEditor && <span className="text-yellow-600 bg-yellow-100 px-1.5 rounded">Editor</span>}
+                                {isOwner && <span className="text-green-600 bg-green-100 px-1.5 rounded-sm">Owner</span>}
+                                {isEditor && <span className="text-yellow-600 bg-yellow-100 px-1.5 rounded-sm">Editor</span>}
                             </div>
                         </div>
                     </div>
@@ -596,13 +596,13 @@ function Input({ label, value, onChange, placeholder, mono, isTextArea }) {
             {isTextArea ? (
                 <textarea
                     value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-                    className={`w-full p-2.5 rounded-lg border border-futarchyGray6 dark:border-futarchyGray11 bg-white dark:bg-futarchyDarkGray3 dark:text-white text-sm focus:outline-none focus:border-futarchyLavender ${mono ? 'font-mono' : ''}`}
+                    className={`w-full p-2.5 rounded-lg border border-futarchyGray6 dark:border-futarchyGray11 bg-white dark:bg-futarchyDarkGray3 dark:text-white text-sm focus:outline-hidden focus:border-futarchyLavender ${mono ? 'font-mono' : ''}`}
                     rows={4}
                 />
             ) : (
                 <input
                     type="text" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-                    className={`w-full p-2.5 rounded-lg border border-futarchyGray6 dark:border-futarchyGray11 bg-white dark:bg-futarchyDarkGray3 dark:text-white text-sm focus:outline-none focus:border-futarchyLavender ${mono ? 'font-mono' : ''}`}
+                    className={`w-full p-2.5 rounded-lg border border-futarchyGray6 dark:border-futarchyGray11 bg-white dark:bg-futarchyDarkGray3 dark:text-white text-sm focus:outline-hidden focus:border-futarchyLavender ${mono ? 'font-mono' : ''}`}
                 />
             )}
         </div>

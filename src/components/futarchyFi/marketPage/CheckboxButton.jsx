@@ -44,7 +44,7 @@ const CheckboxButton = ({
         <div
           className={`${
             toggleButtonDisabled ? "bg-gray" : backgroundColorClass
-          } w-3/4 h-[1px] transition duration-200 ease-in-out`}
+          } w-3/4 h-px transition duration-200 ease-in-out`}
           style={{
             position: "absolute",
             top: "50%",

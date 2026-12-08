@@ -11,7 +11,7 @@ export default function MarketReliabilityBanner({ warnings }) {
       <p className="text-sm font-semibold">Proceed with caution: this market may not be what it shows</p>
       <ul className="mt-2 pl-5 list-disc space-y-1 text-xs">
         {warnings.map((warning, i) => (
-          <li key={`${warning.code}-${i}`} className="break-words">{warning.message}</li>
+          <li key={`${warning.code}-${i}`} className="wrap-break-word">{warning.message}</li>
         ))}
       </ul>
     </div>

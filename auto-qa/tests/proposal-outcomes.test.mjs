@@ -254,3 +254,47 @@ test('trades find their answer by either outcome token, whatever its case; INVAL
     assert.equal(answers.get('0xc1'), undefined);
     assert.equal(answers.size, 4);
 });
+
+test('fetchOutcomePools — on Ethereum a pair is priced by its 0.05% pool, not by a pool in another tier', async () => {
+    const { decodeFunctionData, encodeFunctionResult, parseAbi } = await import('viem');
+    const { fetchOutcomePools } = await import('../../src/utils/proposalOutcomes.js');
+    const abi = parseAbi([
+        'function getPool(address, address, uint24) view returns (address)',
+        'function token0() view returns (address)',
+        'function liquidity() view returns (uint128)',
+        'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)',
+        'function balanceOf(address) view returns (uint256)',
+    ]);
+    const COMPANY = '0x00000000000000000000000000000000000000a1';
+    const CURRENCY = '0x00000000000000000000000000000000000000b1';
+    const COLLATERAL = '0x00000000000000000000000000000000000000c2';
+    const POOL_500 = '0x0000000000000000000000000000000000000500';
+    const POOL_10000 = '0x0000000000000000000000000000000000010000';
+    const ZERO = '0x0000000000000000000000000000000000000000';
+    // The conditional pair has a 0.05% pool at price 4 and a deeper 1% pool at
+    // price 1; the prediction pair has no pool.
+    const results = {
+        getPool: ([a, , fee]) => (a.toLowerCase() === COMPANY ? { 500: POOL_500, 10000: POOL_10000 }[fee] ?? ZERO : ZERO),
+        token0: () => COMPANY,
+        liquidity: (_, to) => (to === POOL_10000 ? 1000n : 10n),
+        slot0: (_, to) => [to === POOL_10000 ? 2n ** 96n : 2n ** 97n, 0, 0, 0, 0, 0, false],
+        balanceOf: () => 0n,
+    };
+    const provider = {
+        async send(method, [{ to, data }]) {
+            assert.equal(method, 'eth_call');
+            const { functionName, args = [] } = decodeFunctionData({ abi, data });
+            return encodeFunctionResult({ abi, functionName, result: results[functionName](args, to.toLowerCase()) });
+        },
+    };
+    const proposal = {
+        currencyToken: COLLATERAL,
+        outcomes: [{ label: 'A', company: token(COMPANY, 'A_WETH'), currency: token(CURRENCY, 'A_USDS') }],
+    };
+
+    const [row] = await fetchOutcomePools(proposal, provider, { chainId: 1 });
+
+    assert.equal(row.conditional.address.toLowerCase(), POOL_500);
+    assert.equal(row.conditional.price, 4);
+    assert.equal(row.prediction, null);
+});

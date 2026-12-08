@@ -76,7 +76,7 @@ const ProcessingSteps = ({ currentStep }) => {
 
     return (
         <div className="flex items-center gap-3 p-4 bg-futarchyGray4 rounded-lg">
-            <div className="flex-shrink-0">
+            <div className="shrink-0">
                 {currentStep === 'done' ? (
                     <svg className="w-5 h-5 text-futarchyEmerald11" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />

@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
-import FutarchyCartridge from 'futarchy-sdk/executors/FutarchyCartridge';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
 import { useRequiredChain } from '../../../hooks/useChainValidation';
 import { useSafeConnection } from '../../../hooks/useSafeConnection';
-import { mergeThrough, splitThrough } from '../../../utils/collateralActions';
+import { mergeThrough, redeemThrough, splitThrough } from '../../../utils/collateralActions';
 import { formatWith } from '../../../utils/precisionFormatter';
 import { familyLeaves, familyMergeable, familyMergePlan, familyRedeemPlan, familySlots, familySplitPlan } from '../../../utils/proposalFamily';
 import { CATEGORICAL_ROUTER_BY_CHAIN } from '../../../utils/proposalOutcomes';
 import { describeRedeemError } from '../../../utils/redeemPlan';
+import { buttonClass as kitButtonClass } from '@seer-pm/ui-kit';
 
 // Outcome tokens are wrapped with 18 decimals by both futarchy factories.
 const DECIMALS = 18;
@@ -25,11 +25,11 @@ const parseAmount = (value) => {
   }
 };
 
-const pill = (active) => `px-3 py-1 rounded-full text-xs font-semibold transition-colors ${active
-  ? 'bg-futarchyGray12 text-white dark:bg-white dark:text-black'
-  : 'bg-futarchyGray4 dark:bg-futarchyDarkGray42 text-futarchyGray11 dark:text-white/80 hover:bg-futarchyGray5 dark:hover:bg-futarchyGray6'}`;
+const pill = (active) => `h-8 cursor-pointer rounded-full px-3 text-caption font-medium transition-colors ${active
+  ? 'bg-violet text-on-violet'
+  : 'bg-surface-2 text-fg hover:bg-surface-3'}`;
 
-const buttonClass = 'w-full py-3 px-4 rounded-xl font-semibold text-sm border-2 border-futarchyGray62 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2 text-black dark:text-white disabled:opacity-50 disabled:cursor-not-allowed';
+const buttonClass = kitButtonClass('primary', { block: true });
 
 /**
  * Positions of a categorical futarchy market (N answers plus INVALID, and the
@@ -141,55 +141,49 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
   const redeemSteps = resolution ? familyRedeemPlan(resolution, balances) : [];
   const redeemTotal = redeemSteps.length > 0 ? redeemSteps[redeemSteps.length - 1].amounts : null;
   const redeemsCollateral = redeemSteps.length > 0 && redeemSteps[redeemSteps.length - 1].node.parent === null;
-  const handleRedeem = () => run(`Redeem ${winner?.label ?? 'winnings'}`, async ({ report }) => {
-    const cartridge = new FutarchyCartridge(router, { isSafeConnection });
-    for (const [index, redeem] of redeemSteps.entries()) {
-      for await (const update of cartridge.completeRedeemOutcomes({
-        proposal: redeem.proposal,
-        token1Address: redeem.company.address,
-        token2Address: redeem.currency.address,
-        amount1: formatUnits(redeem.amounts.company, DECIMALS),
-        amount2: formatUnits(redeem.amounts.currency, DECIMALS),
-        exactApproval: true,
-      }, { publicClient, walletClient, account })) {
-        if (update.status === 'error') throw new Error(update.error || update.message);
-        const of = redeemSteps.length > 1 ? ` (${index + 1} of ${redeemSteps.length})` : '';
-        if (update.step?.startsWith('approving')) report(`Approving the winning tokens${of}…`);
-        if (update.step === 'redeem' || update.step === 'redeeming') report(`Redeeming${of}…`);
-      }
-    }
-  });
+  const handleRedeem = () => run(`Redeem ${winner?.label ?? 'winnings'}`, ({ isSafe, report }) => redeemThrough({
+    ...common, isSafe,
+    steps: redeemSteps.map((redeem) => ({
+      proposal: redeem.proposal, company: redeem.company.address, currency: redeem.currency.address, amounts: redeem.amounts,
+    })),
+    onStep: (step, index) => {
+      const of = redeemSteps.length > 1 ? ` (${index + 1} of ${redeemSteps.length})` : '';
+      if (step === 'batch') report('Approving and redeeming the winning tokens in one transaction…');
+      if (step === 'approval') report(`Approving the winning tokens${of}…`);
+      if (step === 'redeem') report(`Redeeming${of}…`);
+    },
+  }));
 
   return (
-    <div className="flex flex-col bg-futarchyGray3 dark:bg-futarchyDarkGray3 rounded-3xl border-2 border-futarchyGray62 dark:border-futarchyGray11/70 overflow-hidden">
-      <div className="flex h-16 py-3 px-4 bg-futarchyGray2 dark:bg-futarchyDarkGray2 border-b-2 border-futarchyGray62 dark:border-futarchyGray11/70 items-center justify-between">
-        <h3 className="text-futarchyGray12 dark:text-white text-sm font-semibold">Positions</h3>
-        <span className="text-xs text-futarchyGray11 dark:text-white/70">
+    <section aria-labelledby="pp-cat-positions" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1 wrap-anywhere">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="pp-cat-positions" className="text-lead font-medium">Your positions</h2>
+        <span className="text-xs text-fg-2">
           {questions ? `${familyLeaves(family).length} outcomes` : `${proposal.outcomes.length} outcomes + Invalid`}
         </span>
       </div>
 
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-col gap-4">
         {!address ? (
           <div className="flex flex-col items-center gap-3 py-4">
-            <p className="text-sm text-futarchyGray11 dark:text-white/70">Connect a wallet to see your positions</p>
-            <button onClick={onConnectWallet} className="px-4 py-2 rounded-lg text-xs font-semibold bg-futarchyGray4 dark:bg-futarchyDarkGray42 text-futarchyGray12 dark:text-white border border-futarchyGray6">
+            <p className="text-sm text-fg-2">Connect a wallet to see your positions</p>
+            <button onClick={onConnectWallet} className={kitButtonClass('secondary', { small: true })}>
               Connect Wallet
             </button>
           </div>
         ) : balanceError && !balances ? (
           <div className="flex flex-col items-center gap-3 py-4 text-center">
-            <p className="text-sm font-semibold text-futarchyGray12 dark:text-white">Couldn&apos;t load balances</p>
-            <p className="text-xs text-futarchyGray11 dark:text-futarchyGray112">{balanceError}</p>
-            <button onClick={refetch} className="px-4 py-2 rounded-lg text-xs font-semibold bg-futarchyGray4 dark:bg-futarchyDarkGray42 text-futarchyGray12 dark:text-white border border-futarchyGray6">Try Again</button>
+            <p className="text-sm font-semibold text-fg">Couldn&apos;t load balances</p>
+            <p className="text-xs text-fg-2">{balanceError}</p>
+            <button onClick={refetch} className={kitButtonClass('secondary', { small: true })}>Try Again</button>
           </div>
         ) : !balances ? (
-          <p className="py-4 text-center text-sm text-futarchyGray11 dark:text-white/70">{isLoadingBalances ? 'Loading balances…' : ''}</p>
+          <p className="py-4 text-center text-sm text-fg-2">{isLoadingBalances ? 'Loading balances…' : ''}</p>
         ) : (
           <>
-            <table className="w-full text-sm">
+            <table className="w-full text-caption tabular-nums">
               <thead>
-                <tr className="text-xs text-futarchyGray11 dark:text-white/70">
+                <tr className="text-xs text-fg-2">
                   <th className="text-left font-medium pb-2">Outcome</th>
                   <th className="text-right font-medium pb-2">{symbols.company}</th>
                   <th className="text-right font-medium pb-2">{symbols.currency}</th>
@@ -201,7 +195,7 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
                   return (
                     <tr
                       key={row.key}
-                      className={`border-t border-futarchyGray62 dark:border-futarchyGray112/40 ${row.isInvalid || row.chained ? 'text-futarchyGray11 dark:text-white/60' : 'text-futarchyGray12 dark:text-white'} ${won ? 'bg-futarchyGreen3 dark:bg-futarchyGreen11/20' : ''}`}
+                      className={`border-t border-line ${row.isInvalid || row.chained ? 'text-fg-2' : 'text-fg'} ${won ? 'bg-pass-soft' : ''}`}
                     >
                       <td className="py-2 pr-2">
                         <span
@@ -210,19 +204,19 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
                         >
                           {row.label}{row.chained && ' \u2192'}
                         </span>
-                        {won && <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-futarchyGreen9 text-white">Won</span>}
+                        {won && <span className="ml-2 px-1.5 py-0.5 rounded-sm text-[10px] font-semibold bg-pass-soft text-pass">Won</span>}
                       </td>
                       <td className="py-2 text-right tabular-nums" title={row.company.name || undefined}>{format(balanceOf(row.company.address))}</td>
                       <td className="py-2 text-right tabular-nums" title={row.currency.name || undefined}>{format(balanceOf(row.currency.address))}</td>
                     </tr>
                   );
                 })}
-                <tr className="border-t-2 border-futarchyGray62 dark:border-futarchyGray112/40 text-xs text-futarchyGray11 dark:text-white/70">
+                <tr className="border-t border-line text-xs text-fg-2">
                   <td className="pt-2" title="Merging takes the same amount of every outcome token, Invalid included">Mergeable</td>
                   <td className="pt-2 text-right tabular-nums">{format(mergeable.company)}</td>
                   <td className="pt-2 text-right tabular-nums">{format(mergeable.currency)}</td>
                 </tr>
-                <tr className="text-xs text-futarchyGray11 dark:text-white/70">
+                <tr className="text-xs text-fg-2">
                   <td className="pt-1">Wallet</td>
                   <td className="pt-1 text-right tabular-nums">{format(balanceOf(collateral.company))}</td>
                   <td className="pt-1 text-right tabular-nums">{format(balanceOf(collateral.currency))}</td>
@@ -230,24 +224,24 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
               </tbody>
             </table>
 
-            <p className="text-xs text-futarchyGray11 dark:text-white/70">
+            <p className="text-xs text-fg-2">
               Invalid tokens pay your collateral back if Reality answers Invalid, which undoes every trade. They have
               no pool: keep them, merging needs them.
               {visibleRows.some((row) => row.chained) && ' Answers marked \u2192 are split again by a follow-up question into answers listed above.'}
             </p>
 
             {!router ? (
-              <p className="text-xs text-futarchyGray11 dark:text-white/70">
+              <p className="text-xs text-fg-2">
                 Split, merge and redeem are not available: the categorical futarchy router is not deployed on this chain yet.
               </p>
             ) : resolution?.resolved || resolution?.pending ? (
               <div className="flex flex-col gap-2">
                 {resolution.resolved ? (
-                  <p className="text-sm text-futarchyGray12 dark:text-white">
+                  <p className="text-sm text-fg">
                     Resolved: <span className="font-semibold">{winner?.label ?? 'unknown'}</span>
                   </p>
                 ) : (
-                  <p className="text-sm text-futarchyGray12 dark:text-white">
+                  <p className="text-sm text-fg">
                     <span className="font-semibold">{resolution.paid.map(({ node, index }) => node.proposal.outcomes[index]?.label ?? 'Invalid').join(' \u2192 ')}</span>
                     {' '}won. Its follow-up question is not resolved yet: its tokens can be redeemed once it is.
                   </p>
@@ -258,7 +252,7 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
                     {' + '}{format(redeemTotal.currency)} {redeemsCollateral ? symbols.currency : redeemSteps[redeemSteps.length - 1].currency.name}
                   </button>
                 ) : (
-                  <p className="text-xs text-futarchyGray11 dark:text-white/70">You hold no {winner?.label ?? 'winning'} tokens to redeem.</p>
+                  <p className="text-xs text-fg-2">You hold no {winner?.label ?? 'winning'} tokens to redeem.</p>
                 )}
               </div>
             ) : (
@@ -273,17 +267,17 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
                     <button className={pill(side === 'currency')} onClick={() => setSide('currency')}>{symbols.currency}</button>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 rounded-xl border-2 border-futarchyGray62 dark:border-futarchyGray112/40 bg-futarchyGray2 dark:bg-futarchyDarkGray2 px-3 py-2">
+                <div className="flex items-center gap-2 h-12 rounded-card bg-surface-2 px-4 shadow-[inset_0_0_0_1px_var(--input-border)] focus-within:shadow-[inset_0_0_0_2px_var(--focus)]">
                   <input
                     aria-label={`Amount of ${symbols[side]} to ${action}`}
                     inputMode="decimal"
                     placeholder="0.0"
                     value={amount}
                     onChange={(event) => setAmount(event.target.value)}
-                    className="flex-1 min-w-0 bg-transparent text-sm text-futarchyGray12 dark:text-white outline-none"
+                    className="w-0 flex-1 min-w-0 bg-transparent text-sm text-fg outline-none font-mono"
                   />
                   <button
-                    className="text-xs font-semibold text-futarchyGray11 dark:text-white/70 hover:text-futarchyGray12 dark:hover:text-white"
+                    className="cursor-pointer text-xs font-medium text-fg-2 hover:text-fg"
                     onClick={() => setAmount(formatUnits(maxAmount, DECIMALS))}
                   >
                     Max {format(maxAmount)}
@@ -302,14 +296,14 @@ const CategoricalPositionsPanel = ({ categorical, config, address, onConnectWall
             )}
 
             {(status.message || status.error) && (
-              <p role="status" className={`text-xs ${status.error ? 'text-futarchyCrimson11' : 'text-futarchyGray11 dark:text-white/70'}`}>
+              <p role="status" className={`text-xs ${status.error ? 'text-neg' : 'text-fg-2'}`}>
                 {status.error || status.message}
               </p>
             )}
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 };
 

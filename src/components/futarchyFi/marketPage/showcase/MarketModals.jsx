@@ -36,8 +36,7 @@ const MarketModals = ({
     isCollateralModalOpen,
     collateralModalType,
     processingStep,
-    handleCloseCollateralModal,
-    handleBackdropClick
+    handleCloseCollateralModal
   } = collateral;
   const {
     isConfirmModalOpen,
@@ -61,33 +60,21 @@ const MarketModals = ({
 
   return (
     <>
-      {/* ... existing CollateralModal rendering ... */}
-      <AnimatePresence>
-        {isCollateralModalOpen && (
-          <div
-            className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]"
-            onClick={handleBackdropClick}
-          >
-            <CollateralModal
-              onSafeTransaction={handleSafeTransaction}
-              // ... props ...
-              title={collateralModalType === 'add' ? 'Add Collateral' : 'Merge Collateral'}
-              supportText=""
-              handleClose={handleCloseCollateralModal}
-              connectedWalletAddress={address}
-              alertContainerTitle="Collateral Information"
-              alertSupportText="Only deposit funds you intend to use for interactions within this proposal. Your collateral remains yours and can be retrieved at any time when not actively used in ongoing trades."
-              tokenConfig={config?.BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG}
-              balances={positions}
-              processingStep={processingStep}
-              action={collateralModalType}
-              proposalId={proposalId}
-              config={config}
-              configLoading={configLoading}
-            />
-          </div>
-        )}
-      </AnimatePresence>
+      {isCollateralModalOpen && (
+        <CollateralModal
+          onSafeTransaction={handleSafeTransaction}
+          title={collateralModalType === 'add' ? 'Split collateral' : 'Merge collateral'}
+          handleClose={handleCloseCollateralModal}
+          connectedWalletAddress={address}
+          tokenConfig={config?.BASE_TOKENS_CONFIG || DEFAULT_BASE_TOKENS_CONFIG}
+          balances={positions}
+          processingStep={processingStep}
+          action={collateralModalType}
+          proposalId={proposalId}
+          config={config}
+          configLoading={configLoading}
+        />
+      )}
 
       {/* ... existing ConfirmSwapModal rendering ... */}
       <AnimatePresence>

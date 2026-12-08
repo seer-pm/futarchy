@@ -45,24 +45,31 @@
   force = true
 
 # Retired routes. /gnosis/milestones was a Gnosis-only proposal list (its
-# pages are gone) and bare /markets has no market to show; send both to the
-# company list. Bare /market can't be matched here (rules ignore whether a
-# query is present), so src/pages/market.js redirects it client-side.
+# pages are gone), bare /markets has no market to show and /companies listed
+# the organizations the home lists now; send them all to the home. Bare
+# /market can't be matched here (rules ignore whether a query is present),
+# so src/pages/market.js redirects it client-side.
+[[redirects]]
+  from = "/companies"
+  to = "/"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/gnosis/milestones"
-  to = "/companies"
+  to = "/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/gnosis/milestones/*"
-  to = "/companies"
+  to = "/"
   status = 301
   force = true
 
 [[redirects]]
   from = "/markets"
-  to = "/companies"
+  to = "/"
   status = 301
   force = true
 

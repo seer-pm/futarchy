@@ -61,7 +61,7 @@ npm run merge <proposalAddr>                # Merge conditional tokens back to c
 src/
 ├── pages/              # Next.js pages (routing); markets/[address].js is the market page
 ├── components/
-│   └── futarchyFi/    # Main app components (marketPage/, companyList/, ...)
+│   └── futarchyFi/    # Main app components (home/, organization/, marketPage/, ...)
 ├── hooks/             # Custom React hooks (useContractConfig, usePoolData, ...)
 ├── adapters/          # Registry / subgraph -> app config adapters
 ├── services/          # Shared GraphQL fetchers + request dedup (requestCache.js)
@@ -98,13 +98,12 @@ docs/                  # Notes and integration write-ups; docs/archive/ holds ol
      parallel (`utils/FutarchyQuoteHelper.js` on Gnosis) supplies current price,
      price after and impact
 
-3. **Split and merge**: `src/utils/collateralActions.js`
+3. **Split, merge and redeem**: `src/utils/collateralActions.js`
    - `splitCollateral` / `mergeCollateral` (approval, then the futarchy router
      call) for both `CollateralModal.jsx` and the trade dialog's automatic split
-   - **Redeem**: `futarchy-sdk/executors/FutarchyCartridge.js`, used by
-     `RedemptionModal.jsx`. It is the only executor the app imports; the other
-     cartridges in `futarchy-sdk/executors/` (`SwaprAlgebraCartridge`,
-     `UniswapRouterCartridge`, `CoWSwapCartridge`, ...) are not used by `src/`
+   - `redeemThrough` (approvals, then the router's `redeemProposal`) for
+     `RedemptionModal.jsx` and the categorical `CategoricalPositionsPanel.jsx`.
+     The app imports no executor from `futarchy-sdk/executors/`
 
 4. **Web3 Integration**:
    - `src/providers/providers.jsx` - Wagmi configuration
@@ -132,16 +131,15 @@ docs/                  # Notes and integration write-ups; docs/archive/ holds ol
 
 3. **Batched transactions (EIP-5792 / EIP-7702)**
    - When the wallet reports the `atomic` capability on the chain
-     (`hooks/useAtomicBatch.js`), split, merge and trades (with their automatic
-     split and approvals) go out as one `wallet_sendCalls` (`utils/batchCalls.js`)
+     (`hooks/useAtomicBatch.js`), split, merge, redeem and trades (with their
+     automatic split and approvals) go out as one `wallet_sendCalls` (`utils/batchCalls.js`)
    - Otherwise, for a Safe, or when the wallet declines the batch (e.g. a rejected
      smart-account upgrade), the same helpers send one transaction per step
 
 4. **RPC Resilience**
    - Endpoint list in `config/rpcEndpoints.js`; endpoint choice is viem's `fallback`
      transport from `utils/rpcClient.js`, used by wagmi, the viem clients and the ethers
-     provider. Nothing rotates endpoints by hand (`activeMarketLiquidity.js` posts
-     batched eth_calls to the primary only)
+     provider. Nothing rotates endpoints by hand
    - Each request starts at the configured endpoint; a transient failure moves only that
      request on. Contract errors (reverts) are answers and never switch endpoints
    - `utils/retryWithBackoff.js` exists but nothing in `src/` imports it

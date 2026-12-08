@@ -75,7 +75,7 @@ const Slider = ({
         {/* Track with active and inactive segments */}
         <div className={`absolute w-full h-[2px] ${inactiveTrackColor}`}>
           <div
-            className={`h-full ${activeTrackColor} rounded`}
+            className={`h-full ${activeTrackColor} rounded-sm`}
             style={{ width: `${((value - min) / (max - min)) * 100}%` }}
           ></div>
         </div>
@@ -102,7 +102,7 @@ const Slider = ({
           step={stepArray ? (max - min) / stepArray.length : "1"}
           value={value}
           onChange={handleChange}
-          className="slider appearance-none w-full h-full bg-transparent outline-none opacity-0 cursor-pointer"
+          className="slider appearance-none w-full h-full bg-transparent outline-hidden opacity-0 cursor-pointer"
           style={{ zIndex: 2 }}
         />
 
@@ -110,7 +110,7 @@ const Slider = ({
         <div
           className={`absolute ${thumbBgColor} shadow border-2 ${thumbBorderColor} flex items-center justify-center select-none ${
             numberHandleSlider
-              ? "text-[10px] text-white py-[2px] px-[6px] rounded whitespace-nowrap"
+              ? "text-[10px] text-white py-[2px] px-[6px] rounded-sm whitespace-nowrap"
               : "w-4 h-4 rounded-full"
           }`}
           style={thumbStyle}

@@ -70,7 +70,7 @@ const ActionButton = ({
                 <span>{currentText}</span>
             </div>
             {isShineEnabled && (
-                 <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-black/10 dark:via-white/10 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
+                 <div className="absolute top-0 left-0 w-full h-full bg-linear-to-r from-transparent via-black/10 dark:via-white/10 to-transparent transform -translate-x-full -skew-x-12 group-hover:translate-x-full transition-transform duration-500 ease-in-out pointer-events-none"></div>
             )}
         </button>
     );

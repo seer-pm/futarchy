@@ -20,13 +20,10 @@ const Template = (args) => <CollateralModal {...args} />;
 
 export const Connected = Template.bind({});
 Connected.args = {
-  title: 'Add Collateral',
-  supportText: '',
+  title: 'Split collateral',
   handleClose: () => console.log('Close clicked'),
   handleActionButtonClick: () => console.log('Action button clicked'),
   connectedWalletAddress: '0x1234567890abcdef1234567890abcdef12345678',
-  alertContainerTitle: 'Collateral Information',
-  alertSupportText: 'Only deposit funds you intend to use for market interactions. Your collateral remains yours and can be retrieved at any time when not actively used in ongoing trades.',
   tokenConfig: {
     currency: { symbol: 'sDAI' },
     company: { symbol: 'GNO' },
@@ -56,8 +53,8 @@ Disconnected.args = {
 export const WithdrawConnected = Template.bind({});
 WithdrawConnected.args = {
   ...Connected.args,
-  title: 'Withdraw Collateral',
-  supportText: 'Enter the amount you want to withdraw.',
+  title: 'Merge collateral',
+  action: 'remove',
   maxInputValue: 500.00,
   availableToDeposit: 500.00,
 };
