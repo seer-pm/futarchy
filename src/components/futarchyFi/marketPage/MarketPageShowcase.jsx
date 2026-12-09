@@ -39,7 +39,7 @@ import BinaryRead from './proposal/BinaryRead';
 import CategoricalRead from './proposal/CategoricalRead';
 import { DecisionNote, NearbyProposals, ProposalHeader } from './proposal/ProposalParts';
 import Link from 'next/link';
-import { AppShell, Breadcrumbs, Button, buttonClass, cn } from '@seer-pm/ui-kit';
+import { AppShell, Breadcrumbs, Button, DisclosureButton, buttonClass, cn } from '@seer-pm/ui-kit';
 import QuietLinks from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
 import { LoadError, proposalLabel } from '../home/parts';
@@ -277,6 +277,10 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
 
   const binary = !categorical.isCategorical && !categorical.isCategoricalPending;
   const [buySide, setBuySide] = useState(null);
+  // Split, merge and liquidity sit under "More actions" in the side panel; redeeming a
+  // resolved categorical market stays in view
+  const [moreOpen, setMoreOpen] = useState(false);
+  const categoricalRedeem = !!(categorical.resolution?.resolved || categorical.resolution?.pending);
   const chooseSide = (side) => {
     setBuySide({ side, at: Date.now() });
     document.getElementById('pp-trade')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -394,12 +398,14 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
                   onConnectWallet={handleConnectWallet}
                   onViewPositions={showPositions}
                 />
-                <CategoricalSplitMergePanel
-                  categorical={categorical}
-                  config={config}
-                  address={address}
-                  onConnectWallet={handleConnectWallet}
-                />
+                {categoricalRedeem && (
+                  <CategoricalSplitMergePanel
+                    categorical={categorical}
+                    config={config}
+                    address={address}
+                    onConnectWallet={handleConnectWallet}
+                  />
+                )}
               </>
             ) : categorical.isCategoricalPending ? (
               <CategoricalStatusCard categorical={categorical} title="Trade" />
@@ -430,28 +436,59 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
                   choose={buySide}
                   onViewPositions={showPositions}
                 />
-                <section aria-labelledby="pp-split" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1">
-                  <div className="grid gap-1">
-                    <h2 id="pp-split" className="text-lead font-medium">Split and merge</h2>
-                    <p className="text-xs text-fg-2">Split mints pass and fail tokens; merge turns them back.</p>
-                  </div>
-                  {address ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button variant="secondary" onClick={() => handleOpenCollateralModal('add')}>Split</Button>
-                      <Button variant="secondary" onClick={() => handleOpenCollateralModal('remove')}>Merge</Button>
-                    </div>
-                  ) : (
-                    <Button small variant="secondary" className="justify-self-start" onClick={handleConnectWallet}>Connect wallet</Button>
-                  )}
-                </section>
               </>
             )}
-            {poolsKnown && (
-              <p className="flex flex-wrap gap-2">
-                <Button small variant="ghost" onClick={() => setIsAddLiquidityModalOpen(true)}>Add liquidity</Button>
-                {poolsMissing && <Button small variant="ghost" onClick={() => setIsCreatePoolModalOpen(true)}>Create pool</Button>}
-                {showPredictionMarket && <Button small variant="ghost" onClick={() => setIsPredictionMarketModalOpen(true)}>Prediction market</Button>}
-              </p>
+            {!loading && (poolsKnown || (!categorical.isCategoricalPending && !categoricalRedeem)) && (
+              <div className="grid gap-3">
+                <DisclosureButton
+                  open={moreOpen}
+                  controls="pp-more"
+                  onToggle={() => {
+                    setMoreOpen(!moreOpen);
+                    // The side panel scrolls by itself: bring what opened into its view
+                    if (!moreOpen) requestAnimationFrame(() => document.getElementById('pp-more')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+                  }}
+                >
+                  More actions
+                </DisclosureButton>
+                {/* Stays mounted while closed, so a half-typed split amount survives */}
+                <div id="pp-more" hidden={!moreOpen} className="grid gap-3">
+                  {categorical.isCategorical ? !categoricalRedeem && (
+                    <CategoricalSplitMergePanel
+                      categorical={categorical}
+                      config={config}
+                      address={address}
+                      onConnectWallet={handleConnectWallet}
+                    />
+                  ) : !categorical.isCategoricalPending && (
+                    <section aria-labelledby="pp-split" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1">
+                      <div className="grid gap-1">
+                        <h2 id="pp-split" className="text-lead font-medium">Split and merge</h2>
+                        <p className="text-xs text-fg-2">Split mints pass and fail tokens; merge turns them back.</p>
+                      </div>
+                      {address ? (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button variant="secondary" onClick={() => handleOpenCollateralModal('add')}>Split</Button>
+                          <Button variant="secondary" onClick={() => handleOpenCollateralModal('remove')}>Merge</Button>
+                        </div>
+                      ) : (
+                        <Button small variant="secondary" className="justify-self-start" onClick={handleConnectWallet}>Connect wallet</Button>
+                      )}
+                    </section>
+                  )}
+                  {poolsKnown && (
+                    <div className="grid gap-2">
+                      <Button variant="secondary" block onClick={() => setIsAddLiquidityModalOpen(true)}>Add liquidity</Button>
+                      {(poolsMissing || showPredictionMarket) && (
+                        <p className="flex flex-wrap gap-2">
+                          {poolsMissing && <Button small variant="ghost" onClick={() => setIsCreatePoolModalOpen(true)}>Create pool</Button>}
+                          {showPredictionMarket && <Button small variant="ghost" onClick={() => setIsPredictionMarketModalOpen(true)}>Prediction market</Button>}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </aside>
         </div>
