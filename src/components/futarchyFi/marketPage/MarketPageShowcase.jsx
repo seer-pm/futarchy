@@ -361,7 +361,9 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
             <QuietLinks links={links} />
           </div>
 
-          <aside id="pp-trade" aria-label="Trade" className="grid min-w-0 scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-3 md:sticky md:top-24">
+          {/* On wider screens the panel stays in view and scrolls by itself when taller than the window.
+              The 4px padding keeps the cards' shadows inside the scroll area */}
+          <aside id="pp-trade" aria-label="Trade" className="grid min-w-0 scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-3 md:sticky md:top-24 md:-m-1 md:max-h-[calc(100dvh-7rem)] md:overflow-y-auto md:p-1 md:[scrollbar-width:thin]">
             {binary && !isResolved && !loading && (
               <>
                 <div className="grid grid-cols-2 gap-2">
