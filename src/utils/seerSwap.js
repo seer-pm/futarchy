@@ -11,7 +11,7 @@
  * The SDK is loaded on demand: only the trade panel and dialog need it.
  */
 
-import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits } from 'viem';
+import { createPublicClient, encodeFunctionData, erc20Abi, formatUnits, parseEventLogs } from 'viem';
 import { gnosis, mainnet } from 'viem/chains';
 import { rpcTransport } from './rpcClient';
 import { approvalAmountFor } from './approvalAmount';
@@ -200,4 +200,24 @@ export const seerSwapCalls = async ({ trade, account, useUnlimitedApproval = fal
         }),
     }] : [];
     return [...approval, { to: swap.to, data: swap.data, value: swap.value }];
+};
+
+/**
+ * What a confirmed swap paid `account` in `tokenOut`: the sum of its Transfer
+ * logs to the account in the receipt. A wallet may report a batch's receipt
+ * without logs; the chain's receipt has them. Null when the receipt cannot be
+ * read, since the trade itself already succeeded.
+ * @returns {Promise<bigint|null>}
+ */
+export const receivedAmount = async ({ receipt, tokenOut, account, chainId }) => {
+    try {
+        const logs = receipt.logs?.length
+            ? receipt.logs
+            : (await getSeerPublicClient(chainId).getTransactionReceipt({ hash: receipt.transactionHash })).logs;
+        return parseEventLogs({ abi: erc20Abi, eventName: 'Transfer', args: { to: account }, logs })
+            .filter((log) => log.address.toLowerCase() === tokenOut.toLowerCase())
+            .reduce((sum, log) => sum + log.args.value, 0n);
+    } catch {
+        return null;
+    }
 };

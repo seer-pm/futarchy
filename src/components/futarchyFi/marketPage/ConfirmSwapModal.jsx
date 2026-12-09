@@ -19,7 +19,7 @@ import { useSafeConnection } from '../../../hooks/useSafeConnection';
 import { waitForSafeTxReceipt } from '../../../utils/waitForSafeTxReceipt';
 import { isSafeTransactionSent, isUserRejection, describeTxError, TX_CANCELLED_MESSAGE, SWAP_REVERT_HINT, PRICE_MOVED_WHILE_SIGNING, describeQuoteError } from '../../../utils/txErrors';
 import { minReceiveFromQuote, compareQuotes, slippagePctToBps, slippageBpsForMinimum, executionPriceFor } from '../../../utils/swapQuoteMath';
-import { quoteSeerSwap, executeSeerSwap, getSeerPublicClient, seerSwapCalls, SEER_ROUTE_NAMES, SEER_DEFAULT_SWAP_ROUTER } from '../../../utils/seerSwap';
+import { quoteSeerSwap, executeSeerSwap, getSeerPublicClient, receivedAmount, seerSwapCalls, SEER_ROUTE_NAMES, SEER_DEFAULT_SWAP_ROUTER } from '../../../utils/seerSwap';
 import { useSubgraphRefresh } from '../../../contexts/SubgraphRefreshContext';
 import { splitCalls, splitCollateral } from '../../../utils/collateralActions';
 import { sendBatch, shouldBatch } from '../../../utils/batchCalls';
@@ -87,6 +87,8 @@ const ConfirmSwapModal = memo(({
         2: { completed: false, substeps: {} }
     });
     const [transactionResultHash, setTransactionResultHash] = useState(null);
+    // A confirmed trade's amounts, raw: what was spent and what the receipt paid
+    const [tradeResult, setTradeResult] = useState(null);
     const [orderStatus, setOrderStatus] = useState(null);
     // What the batched transaction does, while one is being sent
     const [batchSummary, setBatchSummary] = useState(null);
@@ -679,6 +681,7 @@ const ConfirmSwapModal = memo(({
         setIsProcessing(true);
         setOrderStatus('submitted');
         setTransactionResultHash(null);
+        setTradeResult(null);
         setBatchSummary(null);
         setProcessingStep('processing');
         setCurrentSubstep({ step: 1, substep: 1 });
@@ -721,6 +724,12 @@ const ConfirmSwapModal = memo(({
             }
             const quotedAt = Date.now();
             const confirmedMinimum = quotedTrade.minimumAmountOut();
+            const recordResult = async (receipt) => setTradeResult({
+                amountIn: BigInt(amountInWei.toString()),
+                decimalsIn: quotedTrade.tokenIn.decimals,
+                amountOut: await receivedAmount({ receipt, tokenOut: quotedTrade.tokenOut.address, account, chainId: quotedTrade.chainId }),
+                decimalsOut: quotedTrade.tokenOut.decimals,
+            });
 
             // The swap is sent after the collateral split and the approval have
             // been signed and mined, which can outlast the quote's five-minute
@@ -761,6 +770,7 @@ const ConfirmSwapModal = memo(({
                 const receipt = await sendBatch({ walletClient, account, calls });
                 if (receipt) {
                     setTransactionResultHash(receipt.transactionHash);
+                    await recordResult(receipt);
                     setOrderStatus('fulfilled');
                     setProcessingStep('completed');
                     setIsProcessing(false);
@@ -838,6 +848,7 @@ const ConfirmSwapModal = memo(({
                 throw revertError;
             }
             markSubstepCompleted(2, 2);
+            await recordResult(receipt);
             setOrderStatus('fulfilled');
             setProcessingStep('completed');
             setIsProcessing(false);
@@ -1122,6 +1133,25 @@ const ConfirmSwapModal = memo(({
             }))
         : [];
 
+    // The confirmed trade in the trade panel's words: the company token bought or sold on the
+    // outcome, then the currency amount and the average price (null when the receipt was unreadable)
+    const tradeSummary = (() => {
+        if (transactionData.action !== 'Buy' && transactionData.action !== 'Sell') return null;
+        const bought = transactionData.action === 'Buy';
+        const companySymbol = tokens.company.symbol;
+        const on = `conditional on ${isPass ? 'Pass' : 'Fail'}`;
+        if (!tradeResult?.amountOut) {
+            return { line: `You ${bought ? 'bought' : 'sold'} ${companySymbol} ${on}`, detail: `You sent ${transactionData.amount}` };
+        }
+        const spent = Number(ethers.utils.formatUnits(tradeResult.amountIn.toString(), tradeResult.decimalsIn));
+        const got = Number(ethers.utils.formatUnits(tradeResult.amountOut.toString(), tradeResult.decimalsOut));
+        const [company, currency] = bought ? [got, spent] : [spent, got];
+        return {
+            line: `You ${bought ? 'bought' : 'sold'} ${formatTokenAmount(company)} ${companySymbol} ${on}`,
+            detail: `${bought ? 'for' : 'and received'} ${formatTokenAmount(currency)} ${priceSymbol} · price ${Number((currency / company).toPrecision(4))} ${priceSymbol}`,
+        };
+    })();
+
     const explorerLink = transactionResultHash && (
         <a href={`${explorerConfig.url}${transactionResultHash}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-link underline-offset-3 hover:underline">
             View on {explorerConfig.name}
@@ -1267,8 +1297,13 @@ const ConfirmSwapModal = memo(({
                     {pendingSteps.length > 0 && <TxSteps steps={pendingSteps} className="rounded-row bg-surface-2 p-4" />}
 
                     {isFinalStateForCloseButton && orderStatus === 'fulfilled' && (
-                        <Notice tone="pos" title="Trade completed">
-                            <DetailList
+                        <Notice tone="pos" title={tradeSummary ? 'Trade done' : 'Trade completed'}>
+                            {tradeSummary ? (
+                                <p>
+                                    {tradeSummary.line}
+                                    <span className="block text-xs text-fg-2">{tradeSummary.detail}</span>
+                                </p>
+                            ) : <DetailList
                                 className="mt-2 text-caption"
                                 rows={[
                                     { key: 'sent', label: 'You sent', value: transactionData.amount },
@@ -1278,7 +1313,7 @@ const ConfirmSwapModal = memo(({
                                     { key: 'outcome', label: 'Outcome', value: isPass ? 'Pass' : 'Fail' },
                                     { key: 'route', label: 'Route', value: routeName },
                                 ]}
-                            />
+                            />}
                             {explorerLink}
                         </Notice>
                     )}
@@ -1295,7 +1330,7 @@ const ConfirmSwapModal = memo(({
                         <Button variant="primary" block onClick={() => { onClose(); openConnectModal?.(); }}>Connect wallet</Button>
                     ) : isFinalStateForCloseButton && orderStatus === 'fulfilled' ? (
                         <>
-                            <Button variant="primary" block onClick={onClose}>View positions</Button>
+                            <Button variant="primary" block onClick={() => { onClose(); document.getElementById('pp-positions')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}>View positions</Button>
                             <Button variant="secondary" block onClick={onClose}>Close</Button>
                         </>
                     ) : requiredChain.isWrongChain && !isProcessing && !isFinalStateForCloseButton ? (

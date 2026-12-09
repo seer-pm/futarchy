@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
@@ -11,7 +11,8 @@ import { CATEGORICAL_ROUTER_BY_CHAIN } from '../../../utils/proposalOutcomes';
 import { describeRedeemError } from '../../../utils/redeemPlan';
 import { quoteSeerSwap } from '../../../utils/seerSwap';
 import { describeQuoteError } from '../../../utils/txErrors';
-import { Button, ChainDot, Segmented, cn } from '@seer-pm/ui-kit';
+import { Button, ChainDot, Icon, Notice, Segmented, cn } from '@seer-pm/ui-kit';
+import { getExplorerTxUrl } from '../../debug/constants/chainConfig';
 import { answerColor } from './answerColor';
 import { formatPrice as formatAnswerPrice } from '../home/parts';
 
@@ -57,7 +58,9 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
   const [amount, setAmount] = useState('');
   const [slippageBps, setSlippageBps] = useState(SLIPPAGE_OPTIONS_BPS[0]);
   const [quote, setQuote] = useState({ trade: null, quotedAt: 0, loading: false, error: null });
-  const [status, setStatus] = useState({ busy: false, message: null, error: null });
+  // done: the last trade's result, shown until closed or the next trade
+  const [status, setStatus] = useState({ busy: false, message: null, error: null, done: null });
+  const doneRef = useRef(null);
 
   const row = pools?.find((pool) => pool.key === selectedKey) ?? pools?.[0] ?? null;
   const isBuy = action === 'buy';
@@ -92,6 +95,11 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row?.key, row?.conditional?.address, action, amount, slippageBps, chainId, address]);
 
+  // The side panel scrolls by itself, so the result may land below its fold
+  useEffect(() => {
+    if (status.done) doneRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [status.done]);
+
   if (resolution?.resolved) return null;
 
   // Price of the company token in currency tokens, both for buys and sells.
@@ -122,7 +130,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
     const report = (message) => setStatus({ busy: true, message, error: null });
     report(`${label}…`);
     try {
-      await tradeOutcome({
+      const { hash, amountOut } = await tradeOutcome({
         publicClient, walletClient, account, router, leaf: row, side, collateralSymbol,
         tokenIn: tokenIn.address, tokenOut: tokenOut.address, amountIn: amountRaw,
         trade: quote.trade, quotedAt: quote.quotedAt, slippageBps,
@@ -135,7 +143,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
           if (step === 'swap') report(`Swapping ${tokenIn.name} for ${tokenOut.name}…`);
         },
       });
-      setStatus({ busy: false, message: `${label} done.`, error: null });
+      setStatus({ busy: false, message: null, error: null, done: { isBuy, answer: row.label, amountIn: amountRaw, amountOut, hash } });
       setAmount('');
       refetch();
     } catch (error) {
@@ -290,11 +298,37 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
             {!address ? 'Connect wallet' : `${isBuy ? 'Buy' : 'Sell'} ${symbols.company} conditional on ${row.label}`}
           </Button>
 
-          {(status.message || status.error) && (
-            <p role="status" className={cn('text-xs', status.error ? 'text-neg' : 'text-fg-2')}>
-              {status.error || status.message}
-            </p>
-          )}
+          {/* Stays mounted so screen readers announce each step and the result */}
+          <p role="status" className={cn('text-xs text-fg-2 empty:hidden', status.done && 'sr-only')}>{status.message || (status.done ? 'Trade done.' : null)}</p>
+          {status.error && <Notice tone="neg" title="Trade failed">{status.error}</Notice>}
+          {status.done && (() => {
+            const { isBuy: bought, answer, amountIn, amountOut, hash } = status.done;
+            const [company, currency] = bought ? [amountOut, amountIn] : [amountIn, amountOut];
+            // amountOut is null when the receipt could not be read
+            const known = amountOut !== null && amountOut > 0n;
+            const price = known ? Number(formatUnits(currency, DECIMALS)) / Number(formatUnits(company, DECIMALS)) : null;
+            return (
+              <div ref={doneRef} className="relative">
+                <Notice tone="pos" title="Trade done" className="pr-10">
+                  <p>
+                    You {bought ? 'bought' : 'sold'} {(known || !bought) && `${format(company)} `}{symbols.company} conditional on {answer}
+                    {known && <span className="block text-xs text-fg-2">{bought ? 'for' : 'and received'} {format(currency)} {symbols.currency} · price {formatPrice(price)} {symbols.currency}</span>}
+                  </p>
+                  <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                    <button type="button" onClick={() => document.getElementById('pp-cat-positions')?.scrollIntoView({ block: 'start', behavior: 'smooth' })} className="font-medium text-link hover:underline">
+                      View your positions
+                    </button>
+                    <a href={getExplorerTxUrl(chainId, hash)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-link no-underline hover:underline">
+                      View transaction <Icon name="external-link" size={12} />
+                    </a>
+                  </span>
+                </Notice>
+                <button type="button" aria-label="Close" onClick={() => setStatus((s) => ({ ...s, done: null }))} className="absolute top-2 right-2 grid size-8 place-items-center rounded-full text-fg-2 hover:bg-pos-soft hover:text-fg">
+                  <Icon name="x" size={14} />
+                </button>
+              </div>
+            );
+          })()}
         </>
       )}
     </section>

@@ -20,7 +20,7 @@ import { erc20Abi } from 'viem';
 import { sendBatch, shouldBatch } from './batchCalls.js';
 import { splitCalls, splitCollateral } from './collateralActions.js';
 import { sourceToken, tradeSplitPlan } from './proposalFamily.js';
-import { executeSeerSwap, getSeerPublicClient, quoteSeerSwap, seerSwapCalls } from './seerSwap.js';
+import { executeSeerSwap, getSeerPublicClient, quoteSeerSwap, receivedAmount, seerSwapCalls } from './seerSwap.js';
 import { slippageBpsForMinimum } from './swapQuoteMath.js';
 import { PRICE_MOVED_WHILE_SIGNING, SAFE_TRANSACTION_SENT, assertReceiptSucceeded } from './txErrors.js';
 
@@ -41,7 +41,8 @@ import { PRICE_MOVED_WHILE_SIGNING, SAFE_TRANSACTION_SENT, assertReceiptSucceede
  * @param {(step: 'batch'|'split'|'approval'|'swap', splitStep?: object) => void} [p.onStep]
  *   'batch': splits, approvals and swap were sent as one transaction;
  *   'split' comes once per split with its tradeSplitPlan step
- * @returns {Promise<{hash: string, receipt: object, splits: Array}>} splits is what was split first
+ * @returns {Promise<{hash: string, receipt: object, splits: Array, amountOut: bigint|null}>} splits is
+ *   what was split first; amountOut is the tokenOut the account received (seerSwap.js receivedAmount)
  */
 export async function tradeOutcome({
     publicClient, walletClient, account, router, leaf, side, collateralSymbol,
@@ -81,7 +82,10 @@ export async function tradeOutcome({
         ];
         onStep?.('batch');
         const receipt = await sendBatch({ walletClient, account, calls });
-        if (receipt) return { hash: receipt.transactionHash, receipt, splits };
+        if (receipt) {
+            const amountOut = await receivedAmount({ receipt, tokenOut, account, chainId: trade.chainId });
+            return { hash: receipt.transactionHash, receipt, splits, amountOut };
+        }
     }
 
     for (const split of splits) {
@@ -103,5 +107,6 @@ export async function tradeOutcome({
     if (isSafe) throw new Error(SAFE_TRANSACTION_SENT);
     const receipt = await getSeerPublicClient(trade.chainId).waitForTransactionReceipt({ hash });
     assertReceiptSucceeded(receipt, hash);
-    return { hash, receipt, splits };
+    const amountOut = await receivedAmount({ receipt, tokenOut, account, chainId: trade.chainId });
+    return { hash, receipt, splits, amountOut };
 }
