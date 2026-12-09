@@ -71,7 +71,8 @@ const ConfirmSwapModal = memo(({
     proposalId: proposalIdFromProps, // <-- Add new prop
     onSafeTransaction, // Add prop
     checkSellCollateral = false,
-    useBlockExplorer = false // Flag to force waiting for transaction confirmation
+    useBlockExplorer = false, // Flag to force waiting for transaction confirmation
+    onViewPositions, // A finished trade's View positions; without it the button only closes
 }) => {
 
     // Get subgraph refresh triggers for post-swap updates
@@ -1330,7 +1331,7 @@ const ConfirmSwapModal = memo(({
                         <Button variant="primary" block onClick={() => { onClose(); openConnectModal?.(); }}>Connect wallet</Button>
                     ) : isFinalStateForCloseButton && orderStatus === 'fulfilled' ? (
                         <>
-                            <Button variant="primary" block onClick={() => { onClose(); document.getElementById('pp-positions')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}>View positions</Button>
+                            <Button variant="primary" block onClick={() => { onClose(); onViewPositions?.(); }}>View positions</Button>
                             <Button variant="secondary" block onClick={onClose}>Close</Button>
                         </>
                     ) : requiredChain.isWrongChain && !isProcessing && !isFinalStateForCloseButton ? (

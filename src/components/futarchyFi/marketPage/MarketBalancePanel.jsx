@@ -40,11 +40,13 @@ function Note({ children, action }) {
     );
 }
 
-/** The wallet's tokens in this market, with split and merge */
+/**
+ * The wallet's tokens in this market, for the Activity section's Positions
+ * tab. Split and merge are in the side panel (MarketPageShowcase).
+ */
 const MarketBalancePanel = ({
     positions,
     address,
-    handleOpenCollateralModal,
     isLoadingPositions = false,
     balanceError = null,
     refetchBalances = null,
@@ -83,10 +85,6 @@ const MarketBalancePanel = ({
                     <TokenRow symbol={currency} wallet={positions.wxdai} pass={positions.currencyYes?.total} fail={positions.currencyNo?.total} getUrl={urlOf(config?.BASE_TOKENS_CONFIG?.currency)} />
                     <TokenRow symbol={company} wallet={positions.faot} pass={positions.companyYes?.total} fail={positions.companyNo?.total} getUrl={urlOf(config?.BASE_TOKENS_CONFIG?.company)} />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                    <Button variant="secondary" onClick={() => handleOpenCollateralModal('add')}>Split</Button>
-                    <Button variant="secondary" onClick={() => handleOpenCollateralModal('remove')}>Merge</Button>
-                </div>
                 {unwrapped.length > 0 && (
                     <p className="text-xs text-fg-2">
                         Held unwrapped, not counted above and not tradable here: {unwrapped.map(([v, label]) => `${formatBalance(v, '')} ${label}`).join(', ')}
@@ -97,13 +95,9 @@ const MarketBalancePanel = ({
     }
 
     return (
-        <section aria-labelledby="pp-positions" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1">
-            <div className="grid gap-1">
-                <h2 id="pp-positions" className="text-lead font-medium">Your positions</h2>
-                <p className="text-xs text-fg-2">Split mints pass and fail tokens; merge turns them back.</p>
-            </div>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1">
             {body}
-        </section>
+        </div>
     );
 };
 

@@ -40,7 +40,7 @@ const parseAmount = (value) => {
  * every question above the answer when it belongs to a follow-up question
  * (utils/proposalFamily.js).
  */
-const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSelect, onConnectWallet }) => {
+const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSelect, onConnectWallet, onViewPositions }) => {
   const { proposal, pools, balances, resolution, refetch } = categorical;
   const chainId = Number(config?.chainId) || 100;
   const router = CATEGORICAL_ROUTER_BY_CHAIN[chainId];
@@ -315,7 +315,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                     {known && <span className="block text-xs text-fg-2">{bought ? 'for' : 'and received'} {format(currency)} {symbols.currency} · price {formatPrice(price)} {symbols.currency}</span>}
                   </p>
                   <span className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                    <button type="button" onClick={() => document.getElementById('pp-cat-positions')?.scrollIntoView({ block: 'start', behavior: 'smooth' })} className="font-medium text-link hover:underline">
+                    <button type="button" onClick={onViewPositions} className="font-medium text-link hover:underline">
                       View your positions
                     </button>
                     <a href={getExplorerTxUrl(chainId, hash)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-link no-underline hover:underline">

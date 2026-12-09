@@ -4,8 +4,7 @@ import ShowcaseSwapComponent from './ShowcaseSwapComponent';
 import { useAccount } from 'wagmi';
 import { useConnectModal } from '@rainbow-me/rainbowkit';
 import { useSnapshotData } from '../../../hooks/useSnapshotData';
-import MarketBalancePanel from './MarketBalancePanel';
-import CategoricalPositionsPanel from './CategoricalPositionsPanel';
+import CategoricalSplitMergePanel from './CategoricalSplitMergePanel';
 import CategoricalStatusCard from './CategoricalStatusCard';
 import CategoricalTradePanel from './CategoricalTradePanel';
 import { useYesNoPoolData } from '../../../hooks/usePoolData';
@@ -293,6 +292,11 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
     return () => io.disconnect();
   }, [loading]);
   const goToTrade = () => document.getElementById('pp-trade')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  // A finished trade's "View positions": the Positions tab of the Activity section
+  const showPositions = () => {
+    tabs.setActiveTab('position');
+    document.getElementById('pp-activity-section')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
 
   let read;
   if (configError && !config) {
@@ -357,6 +361,9 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
               setCurrentTransactionData={confirmSwap.setCurrentTransactionData}
               setIsConfirmModalOpen={confirmSwap.setIsConfirmModalOpen}
               categorical={categorical}
+              address={address}
+              proposalId={proposalId}
+              onConnectWallet={handleConnectWallet}
             />}
             <QuietLinks links={links} />
           </div>
@@ -385,8 +392,9 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
                   selectedKey={selectedOutcome}
                   onSelect={setSelectedOutcome}
                   onConnectWallet={handleConnectWallet}
+                  onViewPositions={showPositions}
                 />
-                <CategoricalPositionsPanel
+                <CategoricalSplitMergePanel
                   categorical={categorical}
                   config={config}
                   address={address}
@@ -420,16 +428,22 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
                   marketHasClosed={marketHasClosed}
                   refetchBalances={refetchBalances}
                   choose={buySide}
+                  onViewPositions={showPositions}
                 />
-                <MarketBalancePanel
-                  positions={positions}
-                  address={address}
-                  handleOpenCollateralModal={handleOpenCollateralModal}
-                  isLoadingPositions={isLoadingPositions}
-                  balanceError={balanceError}
-                  refetchBalances={refetchBalances}
-                  proposalId={proposalId}
-                />
+                <section aria-labelledby="pp-split" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-6 shadow-elev-1">
+                  <div className="grid gap-1">
+                    <h2 id="pp-split" className="text-lead font-medium">Split and merge</h2>
+                    <p className="text-xs text-fg-2">Split mints pass and fail tokens; merge turns them back.</p>
+                  </div>
+                  {address ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button variant="secondary" onClick={() => handleOpenCollateralModal('add')}>Split</Button>
+                      <Button variant="secondary" onClick={() => handleOpenCollateralModal('remove')}>Merge</Button>
+                    </div>
+                  ) : (
+                    <Button small variant="secondary" className="justify-self-start" onClick={handleConnectWallet}>Connect wallet</Button>
+                  )}
+                </section>
               </>
             )}
             {poolsKnown && (

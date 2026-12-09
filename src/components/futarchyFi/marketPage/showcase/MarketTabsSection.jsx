@@ -1,6 +1,8 @@
 import { SectionHeader, Segmented } from '@seer-pm/ui-kit';
 import RedeemTokens from '../redeemTokens/RedeemTokens';
 import PositionsTable from '../PositionsTable';
+import MarketBalancePanel from '../MarketBalancePanel';
+import CategoricalPositionsTable from '../CategoricalPositionsTable';
 import SubgraphTradesDataLayer from '../SubgraphTradesDataLayer';
 import { TradeHistoryTable } from './TradeHistoryTable';
 import { useMemo } from 'react';
@@ -16,16 +18,19 @@ const MarketTabsSection = ({
   rate,
   setCurrentTransactionData,
   setIsConfirmModalOpen,
-  categorical
+  categorical,
+  address,
+  proposalId,
+  onConnectWallet
 }) => {
   const { tradesLimit, setTradesLimit, setActiveTab } = tabs;
   // A categorical proposal (useCategoricalMarket) shows its trades, labelled
-  // by answer, before and after resolution. Its positions, split, merge and
-  // redeem live in CategoricalPositionsPanel in the right column, so it has
-  // no Position or Redeem Tokens tab.
+  // by answer, and its positions before and after resolution. Its redeem
+  // lives in CategoricalSplitMergePanel in the right column, so it has no
+  // Redeem Tokens tab.
   const isCategorical = !!categorical?.isCategorical;
   const marketHasClosed = isCategorical ? false : tabs.marketHasClosed;
-  const activeTab = isCategorical && !['recent-trades-sdk', 'my-trades-sdk'].includes(tabs.activeTab)
+  const activeTab = isCategorical && !['recent-trades-sdk', 'my-trades-sdk', 'position'].includes(tabs.activeTab)
     ? 'recent-trades-sdk'
     : tabs.activeTab;
   // Every answer of every proposal of the family, chained ones included:
@@ -44,12 +49,12 @@ const MarketTabsSection = ({
     : [
       { value: 'recent-trades-sdk', label: 'Recent trades' },
       { value: 'my-trades-sdk', label: 'My trades' },
-      ...(isCategorical ? [] : [{ value: 'position', label: 'Positions' }]),
+      { value: 'position', label: 'Positions' },
     ];
   const showsTrades = activeTab === 'recent-trades-sdk' || activeTab === 'my-trades-sdk';
 
   return (
-    <section aria-labelledby="pp-activity" className="mt-12">
+    <section id="pp-activity-section" aria-labelledby="pp-activity" className="mt-12 scroll-mt-24">
       <SectionHeader
         id="pp-activity"
         title={marketHasClosed ? 'Redeem' : 'Activity'}
@@ -74,20 +79,36 @@ const MarketTabsSection = ({
 
       {/* Tab Content */}
       <div>
-        {activeTab === 'position' && (
-          <PositionsTable
+        {activeTab === 'position' && isCategorical && (
+          <CategoricalPositionsTable categorical={categorical} config={config} address={address} onConnectWallet={onConnectWallet} />
+        )}
+        {activeTab === 'position' && !isCategorical && (
+          <MarketBalancePanel
             positions={positions}
-            selectedCurrency={selectedCurrency}
-            sdaiRate={sdaiRate}
-            isLoadingRate={isLoadingRate}
-            rateError={rateError}
-            setCurrentTransactionData={setCurrentTransactionData}
-            setIsConfirmModalOpen={setIsConfirmModalOpen}
-            config={config}
+            address={address}
             isLoadingPositions={isLoadingPositions}
             balanceError={balanceError}
             refetchBalances={refetchBalances}
+            proposalId={proposalId}
           />
+        )}
+        {/* The net pass or fail exposure, with the trade that closes it */}
+        {activeTab === 'position' && !isCategorical && address && positions?.wxdai && (
+          <div className="mt-3">
+            <PositionsTable
+              positions={positions}
+              selectedCurrency={selectedCurrency}
+              sdaiRate={sdaiRate}
+              isLoadingRate={isLoadingRate}
+              rateError={rateError}
+              setCurrentTransactionData={setCurrentTransactionData}
+              setIsConfirmModalOpen={setIsConfirmModalOpen}
+              config={config}
+              isLoadingPositions={isLoadingPositions}
+              balanceError={balanceError}
+              refetchBalances={refetchBalances}
+            />
+          </div>
         )}
         {activeTab === 'trade-history' && (
           <div className="overflow-hidden rounded-card bg-surface shadow-elev-1">

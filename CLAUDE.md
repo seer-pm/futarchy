@@ -102,7 +102,7 @@ docs/                  # Notes and integration write-ups; docs/archive/ holds ol
    - `splitCollateral` / `mergeCollateral` (approval, then the futarchy router
      call) for both `CollateralModal.jsx` and the trade dialog's automatic split
    - `redeemThrough` (approvals, then the router's `redeemProposal`) for
-     `RedemptionModal.jsx` and the categorical `CategoricalPositionsPanel.jsx`.
+     `RedemptionModal.jsx` and the categorical `CategoricalSplitMergePanel.jsx`.
      The app imports no executor from `futarchy-sdk/executors/`
 
 4. **Web3 Integration**:

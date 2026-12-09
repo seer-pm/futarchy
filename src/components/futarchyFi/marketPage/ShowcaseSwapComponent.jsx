@@ -106,9 +106,10 @@ const FUTARCHY_ROUTER_ABI = [
 
 /**
  * @param choose  { side: 'approved'|'reproved', at } from the page's Buy pass / Buy fail
+ * @param onViewPositions  opens the Activity section's Positions tab, from a finished trade
  *   buttons: selects that side to buy; `at` makes a repeated click count again
  */
-const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLoadingBalances, account, isConnected, onConnectWallet, proposalId, marketHasClosed, refetchBalances, choose = null }) => {
+const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLoadingBalances, account, isConnected, onConnectWallet, proposalId, marketHasClosed, refetchBalances, choose = null, onViewPositions }) => {
   // Helper functions for dynamic token symbols
   const getCurrencySymbol = () => config?.BASE_TOKENS_CONFIG?.currency?.symbol || DEFAULT_BASE_TOKENS_CONFIG?.currency?.symbol || 'CURRENCY';
   const getCompanySymbol = () => config?.BASE_TOKENS_CONFIG?.company?.symbol || DEFAULT_BASE_TOKENS_CONFIG?.company?.symbol || 'COMPANY';
@@ -1206,6 +1207,7 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
           additionalCollateralNeeded={splitAmount}
           checkSellCollateral={true}
           onTransactionComplete={handleTransactionComplete}
+          onViewPositions={onViewPositions}
         />
       )}
     </>
