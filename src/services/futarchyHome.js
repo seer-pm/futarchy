@@ -258,7 +258,9 @@ export async function fetchFutarchyHome(aggregatorAddress, wallet = null, nowUni
             name: raw.name || 'Unknown organization',
             description: (raw.description || '').trim(),
             owner: raw.owner || null,
-            chainId: meta.chain ? Number(meta.chain) : (own[0]?.chainId ?? 100),
+            // Chain, token and currency all describe the same proposal, the
+            // newest priced one, since an organization can trade on several chains
+            chainId: sample?.chainId ?? (meta.chain ? Number(meta.chain) : (own[0]?.chainId ?? 100)),
             token: sample?.token || meta.ticker || null,
             currency: sample?.currency || null,
             href: `/milestones?company_id=${raw.id}`,
