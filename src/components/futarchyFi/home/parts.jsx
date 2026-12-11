@@ -144,6 +144,8 @@ export function ForkGlyph({ value, band = 0, width = 96, className }) {
 /** Prices under 1 (PNK in sDAI) need four decimals to show a gap */
 export function formatPrice(v) {
     if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+    // Four decimals would show a price under 0.001 as 0.0000 or one digit, such as PNK in wstETH
+    if (v !== 0 && Math.abs(v) < 0.001) return v.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
     return v.toLocaleString('en-US', { minimumFractionDigits: v < 1 ? 4 : 2, maximumFractionDigits: v < 1 ? 4 : 2 });
 }
 

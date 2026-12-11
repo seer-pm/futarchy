@@ -55,7 +55,7 @@ export default function AnswersReadout({ pools, resolution, token, currency, twa
                                     aria-pressed={selected}
                                     onClick={() => onSelect?.(row.key)}
                                     className={cn(
-                                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-card px-3 py-3 text-left transition-shadow duration-150 md:grid-cols-[minmax(0,1fr)_8rem_6rem_7rem]',
+                                        'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-card px-3 py-3 text-left transition-shadow duration-150 xl:grid-cols-[minmax(0,1fr)_8rem_6rem_9rem]',
                                         selected ? 'bg-surface-2 shadow-[inset_0_0_0_2px_var(--violet)]' : 'hover:bg-surface-2',
                                     )}
                                 >
@@ -68,7 +68,7 @@ export default function AnswersReadout({ pools, resolution, token, currency, twa
                                     <span className="text-right font-mono text-lead tabular-nums">
                                         {price === null ? <span className="text-ui text-fg-2">No pool</span> : formatPrice(price)}
                                     </span>
-                                    <span className="text-caption text-fg-2 md:text-right">
+                                    <span className="text-caption text-fg-2 xl:text-right">
                                         {row.chance === null ? 'No prediction pool' : `Chance ${percent(row.chance)}`}
                                     </span>
                                     <span className="text-right font-mono text-caption tabular-nums text-fg-2">
