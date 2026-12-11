@@ -1293,11 +1293,11 @@ export const MARKETS_CONFIG = {
       "source": "legacy"
     }
   },
-  "0x03bcdee923e31781790a9ea57f788d0032da2458": {
+  "0x09e95e317c5fc6077f822261378dd0c41114e571": {
     "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative?",
     "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
     "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500",
-    "path": "/markets/0x03bcdee923e31781790a9ea57f788d0032da2458",
+    "path": "/markets/0x09e95e317c5fc6077f822261378dd0c41114e571",
     "openGraph": {
       "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative? | Futarchy",
       "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
