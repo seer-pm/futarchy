@@ -5,7 +5,7 @@ import { positionsInPool, readPositions } from '../../../utils/poolLiquidity';
 import { AMM_BY_CHAIN, categoricalPoolList } from '../../../utils/proposalOutcomes';
 import AddLiquidityForm from './AddLiquidityForm';
 
-const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
+const AddLiquidityModal = ({ isOpen, onClose, config, categorical, onPoolCreated }) => {
     const { address, isConnected } = useAccount();
     // Positions are read on the market's chain, whatever network the wallet is on.
     const publicClient = usePublicClient({ chainId: config?.chainId });
@@ -133,24 +133,17 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
                 <ul className="grid gap-1">
                     {pools.map((pool, index) => (
                         <li key={`${pool.tokenA}-${pool.tokenB}-${index}`}>
-                            {pool.exists === false && yours(pool) === 0 ? (
-                                // Liquidity goes into an existing pool: it is created from Create pool.
-                                // A wallet position in another tier keeps the pair open to manage it.
-                                <div className="flex min-h-12 items-center justify-between gap-3 rounded-row border border-dashed border-line px-4 py-2 text-ui text-fg-2">
-                                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{pool.name}</span>
-                                    <span className="shrink-0 text-caption">Not created</span>
-                                </div>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedPool(pool)}
-                                    className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row bg-surface-2 px-4 py-2 text-left text-ui text-fg transition-colors hover:bg-surface-3"
-                                >
-                                    <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{pool.name}</span>
-                                    {yours(pool) > 0 && <Badge tone="info" className="shrink-0">{yours(pool)} yours</Badge>}
-                                    <Icon name="chevron-right" size={16} className="shrink-0 text-fg-2" />
-                                </button>
-                            )}
+                            {/* A pool not created yet is created by its first deposit */}
+                            <button
+                                type="button"
+                                onClick={() => setSelectedPool(pool)}
+                                className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-row bg-surface-2 px-4 py-2 text-left text-ui text-fg transition-colors hover:bg-surface-3"
+                            >
+                                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{pool.name}</span>
+                                {pool.exists === false && <span className="shrink-0 text-caption text-fg-2">Not created</span>}
+                                {yours(pool) > 0 && <Badge tone="info" className="shrink-0">{yours(pool)} yours</Badge>}
+                                <Icon name="chevron-right" size={16} className="shrink-0 text-fg-2" />
+                            </button>
                         </li>
                     ))}
                 </ul>
@@ -170,7 +163,7 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
             title={selectedPool ? selectedPool.name : 'Add liquidity'}
             description={selectedPool
                 ? undefined
-                : `Earn fees on the trades in a pool. Choose one to deposit tokens you hold on ${dex}, or to manage your positions in it.`}
+                : `Earn fees on the trades in a pool. Choose one to deposit tokens you hold on ${dex}, or to manage your positions in it. A pool not created yet is created with your deposit.`}
         >
             {selectedPool ? (
                 <AddLiquidityForm
@@ -185,6 +178,7 @@ const AddLiquidityModal = ({ isOpen, onClose, config, categorical }) => {
                     })}
                     onBack={() => setSelectedPool(null)}
                     onBusyChange={setBusy}
+                    onPoolCreated={onPoolCreated}
                 />
             ) : (
                 <div className="grid gap-5">

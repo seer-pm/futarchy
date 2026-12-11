@@ -11,9 +11,11 @@ import {
     feeLabel,
     isDepositPool,
     mintAmounts,
+    newPool,
     pairedAmounts,
     rangeToTicks,
     readLiquidityPools,
+    readPairTokens,
     tickToPrice,
 } from '../../../utils/poolLiquidity';
 import { AMM_BY_CHAIN } from '../../../utils/proposalOutcomes';
@@ -21,7 +23,7 @@ import { describeTxError } from '../../../utils/txErrors';
 import LiquidityPositions, { TxStatus, formatDeadline } from './LiquidityPositions';
 import { useWalletOnChain } from './showcase/useWalletOnChain';
 
-// The field style of the kit's dialogs (CreatePoolModal, CollateralModal)
+// The field style of the kit's dialogs (CollateralModal)
 const fieldClass = 'h-12 w-full rounded-card bg-surface-2 px-4 font-mono text-ui text-fg shadow-[inset_0_0_0_1px_var(--input-border)] outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--focus)] disabled:opacity-60';
 
 const formatPrice = (value) => {
@@ -50,13 +52,19 @@ const STEP_MESSAGES = {
     approval: 'Approving token...',
     mint: 'Adding liquidity...',
 };
+const CREATE_STEP_MESSAGES = {
+    ...STEP_MESSAGES,
+    batch: 'Confirm the approvals, the new pool and the deposit in your wallet...',
+    mint: 'Creating the pool and adding liquidity...',
+};
 
 /**
  * One pair of the market: the wallet's positions in its pools, and a form
  * that deposits tokens the wallet already holds (utils/poolLiquidity.js).
- * Outcome tokens come from splitting collateral first, in the collateral
- * dialog. While a transaction is in flight it reports busy, and the modal
- * stays open so it cannot be started twice.
+ * When the pair has no pool to deposit into, the form asks for a starting
+ * price and the deposit creates the pool. Outcome tokens come from splitting
+ * collateral first, in the collateral dialog. While a transaction is in
+ * flight it reports busy, and the modal stays open so it cannot be started twice.
  *
  * @param {{name: string, tokenA: string, tokenB: string}} props.pool
  * @param {number} props.chainId the market's chain
@@ -65,9 +73,10 @@ const STEP_MESSAGES = {
  * @param {() => void} props.onPositionsChanged rereads the positions
  * @param {(pool: object) => string} props.externalUrlFor the pool in the DEX's own interface
  * @param {(busy: boolean) => void} props.onBusyChange
+ * @param {() => void} [props.onPoolCreated] a deposit created the pool
  */
 export default function AddLiquidityForm({
-    pool: pair, chainId, positions, positionsError, positionsRefreshing, onPositionsChanged, externalUrlFor, onBack, onBusyChange,
+    pool: pair, chainId, positions, positionsError, positionsRefreshing, onPositionsChanged, externalUrlFor, onBack, onBusyChange, onPoolCreated,
 }) {
     const { address, isConnected } = useAccount();
     const publicClient = usePublicClient({ chainId });
@@ -80,7 +89,9 @@ export default function AddLiquidityForm({
     // tier, keeps them on screen but stale until it lands.
     const [reloadKey, setReloadKey] = useState(0);
     const pairKey = `${address}|${chainId}|${pair.tokenA}|${pair.tokenB}`;
-    const [loaded, setLoaded] = useState(null); // { pairKey, reloadKey, positionFees, pools } | { ..., error }
+    const [loaded, setLoaded] = useState(null); // { pairKey, reloadKey, positionFees, pools, tokens } | { ..., error }
+    // The price a deposit creates the pool at, when it has none to deposit into
+    const [startPrice, setStartPrice] = useState('');
     const [minPrice, setMinPrice] = useState('');
     const [maxPrice, setMaxPrice] = useState('');
     const [input, setInput] = useState({ field: 'A', value: '' });
@@ -108,7 +119,12 @@ export default function AddLiquidityForm({
         let cancelled = false;
         const fees = positionFees ? positionFees.split(',').map(Number) : [];
         readLiquidityPools({ publicClient, chainId, tokenA: pair.tokenA, tokenB: pair.tokenB, account: address, fees })
-            .then((pools) => { if (!cancelled) setLoaded({ pairKey, reloadKey, positionFees, pools }); })
+            // Without a pool to deposit into, the tokens a new one would hold
+            .then(async (pools) => ({
+                pools,
+                tokens: pools.some(isDepositPool) ? null : await readPairTokens({ publicClient, tokenA: pair.tokenA, tokenB: pair.tokenB, account: address }),
+            }))
+            .then(({ pools, tokens }) => { if (!cancelled) setLoaded({ pairKey, reloadKey, positionFees, pools, tokens }); })
             .catch((error) => {
                 console.error('[AddLiquidityForm] Failed to read pool', error);
                 if (!cancelled) setLoaded({ pairKey, reloadKey, positionFees, error: 'Could not read the pool. Try again in a moment.' });
@@ -120,8 +136,21 @@ export default function AddLiquidityForm({
     const refreshing = !forThisPair || loaded.reloadKey !== reloadKey || loaded.positionFees !== positionFees;
     const pools = forThisPair ? loaded.pools : undefined;
     const loadError = forThisPair && !refreshing ? loaded.error : null;
-    // Deposits go to the pair's Swapr pool, or its 0.05% Uniswap pool
-    const pool = pools?.find(isDepositPool);
+    // Deposits go to the pair's Swapr pool, or its 0.05% Uniswap pool; without
+    // one, to the pool the deposit creates at the starting price
+    const depositPool = pools?.find(isDepositPool);
+    const tokens = forThisPair ? loaded.tokens ?? null : null;
+    const creation = useMemo(() => {
+        if (depositPool || !tokens) return null;
+        try {
+            return { pool: newPool({ chainId, ...tokens }, startPrice) };
+        } catch (error) {
+            return { error: error.message };
+        }
+    }, [depositPool, tokens, chainId, startPrice]);
+    const pool = depositPool ?? creation?.pool;
+    // The pair's tokens, with or without a pool
+    const pairTokens = depositPool ?? tokens;
 
     const refresh = useCallback(() => {
         setReloadKey((current) => current + 1);
@@ -184,7 +213,10 @@ export default function AddLiquidityForm({
                 amountB: amounts.amountB,
                 isSafe,
                 batch,
-                onStep: (step) => STEP_MESSAGES[step] && setStatus({ type: 'pending', message: STEP_MESSAGES[step] }),
+                onStep: (step) => {
+                    const message = (pool.create ? CREATE_STEP_MESSAGES : STEP_MESSAGES)[step];
+                    if (message) setStatus({ type: 'pending', message });
+                },
             });
             if (result.approvalsQueued) {
                 // Nothing else was queued: the deposit is sent once the approvals are executed
@@ -199,9 +231,11 @@ export default function AddLiquidityForm({
                 });
                 setInput({ field: input.field, value: '' });
             } else {
-                setStatus({ type: 'success', message: 'Liquidity added.', hash: result.hash });
+                setStatus({ type: 'success', message: pool.create ? 'Pool created and liquidity added.' : 'Liquidity added.', hash: result.hash });
                 setInput({ field: input.field, value: '' });
             }
+            // The market reads its pools again, once the deposit that creates one is sent
+            if (pool.create && !result.approvalsQueued) onPoolCreated?.();
         } catch (error) {
             console.error('[AddLiquidityForm] Add liquidity failed', error);
             setStatus({ type: 'error', message: describeTxError(error) });
@@ -211,7 +245,7 @@ export default function AddLiquidityForm({
     };
 
     const amountField = (field) => {
-        const token = field === 'A' ? pool.tokenA : pool.tokenB;
+        const token = field === 'A' ? pairTokens.tokenA : pairTokens.tokenB;
         const needed = range.sides ? (field === 'A' ? range.sides.needsA : range.sides.needsB) : true;
         const derived = amounts && !amounts.error ? (field === 'A' ? amounts.amountA : amounts.amountB) : null;
         const value = !needed
@@ -257,7 +291,8 @@ export default function AddLiquidityForm({
     };
 
     const canSubmit = isConnected && pool && !refreshing && range.ticks && amounts && validation === null && !busy;
-    const tier = pool ? feeLabel(pool) : null;
+    const tier = feeLabel(pool ?? { fee: AMM_BY_CHAIN[chainId]?.fee });
+    const priceWord = pool?.create ? 'starting' : 'current';
     const outsideRangeToken = range.sides && !(range.sides.needsA && range.sides.needsB)
         ? (range.sides.needsA ? pool.tokenA.symbol : pool.tokenB.symbol)
         : null;
@@ -281,9 +316,9 @@ export default function AddLiquidityForm({
                 <p className="animate-pulse py-4 text-center text-caption text-fg-2">Loading the pool…</p>
             )}
             {loadError && <Notice tone="neg">{loadError}</Notice>}
-            {pools && !pool && (
-                <Notice tone="warn">
-                    {chainId === 1 ? 'This pair has no 0.05% pool' : 'This pool does not exist'} or it has no price yet. Create it first with Create pool.
+            {tokens && !depositPool && (
+                <Notice tone="info">
+                    {chainId === 1 ? 'This pair has no 0.05% pool' : 'This pool does not exist'} or it has no price yet. Set its starting price: your deposit creates the pool at that price, in the same transaction.
                 </Notice>
             )}
 
@@ -301,20 +336,48 @@ export default function AddLiquidityForm({
                 />
             )}
 
-            {pool && (
+            {pairTokens && (
                 // Disabled as a whole while a transaction is in flight
                 <fieldset disabled={busy} className="grid min-w-0 gap-4">
-                    <DetailList
-                        className="rounded-row bg-surface-2 p-4"
-                        rows={[{
-                            key: 'price',
-                            label: 'Current price',
-                            value: <span className="font-mono">1 {pool.tokenA.symbol} = {formatPrice(price)} {pool.tokenB.symbol}</span>,
-                        }]}
-                    />
+                    {depositPool ? (
+                        <DetailList
+                            className="rounded-row bg-surface-2 p-4"
+                            rows={[{
+                                key: 'price',
+                                label: 'Current price',
+                                value: <span className="font-mono">1 {pool.tokenA.symbol} = {formatPrice(price)} {pool.tokenB.symbol}</span>,
+                            }]}
+                        />
+                    ) : (
+                        <div className="grid gap-1">
+                            <label htmlFor="liquidity-start-price" className="text-caption text-fg-2">
+                                Starting price, {pairTokens.tokenB.symbol} per {pairTokens.tokenA.symbol}
+                            </label>
+                            <input
+                                id="liquidity-start-price"
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                placeholder="0.00"
+                                value={startPrice}
+                                onChange={(e) => {
+                                    setStatus(null);
+                                    setStartPrice(e.target.value.replace(',', '.').trim());
+                                }}
+                                className={fieldClass}
+                            />
+                            {pool && (
+                                <span className="text-caption text-fg-2">
+                                    On the price grid of the pool: 1 {pool.tokenA.symbol} = {formatPrice(price)} {pool.tokenB.symbol}
+                                </span>
+                            )}
+                            {/* Nothing typed yet is not an error */}
+                            {creation?.error && startPrice && <Notice tone="neg">{creation.error}</Notice>}
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
-                        <h3 className="text-caption font-medium text-fg-2">Price range, {pool.tokenB.symbol} per {pool.tokenA.symbol}</h3>
+                        <h3 className="text-caption font-medium text-fg-2">Price range, {pairTokens.tokenB.symbol} per {pairTokens.tokenA.symbol}</h3>
                         <div className="grid grid-cols-2 gap-2">
                             {[['min', 'Min price', minPrice, setMinPrice], ['max', 'Max price', maxPrice, setMaxPrice]].map(([key, label, value, setValue]) => (
                                 <div key={key} className="grid gap-1">
@@ -338,7 +401,7 @@ export default function AddLiquidityForm({
                                     [tickToPrice(pool, range.ticks.tickLower), tickToPrice(pool, range.ticks.tickUpper)]
                                         .sort((a, b) => a - b).map(formatPrice).join(' – ')
                                 } {pool.tokenB.symbol}.
-                                {outsideRangeToken && ` The current price is outside this range, so it takes only ${outsideRangeToken}.`}
+                                {outsideRangeToken && ` The ${priceWord} price is outside this range, so it takes only ${outsideRangeToken}.`}
                             </p>
                         )}
                         {/* Nothing typed yet is not an error */}
@@ -359,12 +422,16 @@ export default function AddLiquidityForm({
 
                     <Button variant="primary" block onClick={handleSubmit} disabled={!canSubmit}>
                         {isSubmitting && <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" />}
-                        {!isConnected ? 'Connect a wallet' : isSubmitting ? 'Adding liquidity…' : 'Add liquidity'}
+                        {!isConnected
+                            ? 'Connect a wallet'
+                            : depositPool
+                                ? (isSubmitting ? 'Adding liquidity…' : 'Add liquidity')
+                                : (isSubmitting ? 'Creating pool…' : 'Create pool and add liquidity')}
                     </Button>
                 </fieldset>
             )}
 
-            {pool && (
+            {depositPool && (
                 <a
                     href={externalUrlFor(pool)}
                     target="_blank"

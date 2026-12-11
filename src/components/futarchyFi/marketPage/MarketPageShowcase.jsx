@@ -61,7 +61,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
   }, []);
   const [isPredictionMarketModalOpen, setIsPredictionMarketModalOpen] = useState(false);
   const [isAddLiquidityModalOpen, setIsAddLiquidityModalOpen] = useState(false);
-  const [isCreatePoolModalOpen, setIsCreatePoolModalOpen] = useState(false);
   const [isEditProposalModalOpen, setIsEditProposalModalOpen] = useState(false);
 
 
@@ -237,8 +236,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
     setIsPredictionMarketModalOpen,
     isAddLiquidityModalOpen,
     setIsAddLiquidityModalOpen,
-    isCreatePoolModalOpen,
-    setIsCreatePoolModalOpen,
     isEditProposalModalOpen,
     setIsEditProposalModalOpen
   };
@@ -266,11 +263,8 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
     config?.marketInfo?.arbitrageContractAddress && { label: 'Arbitrage contract', href: `https://${Number(config.chainId) === 1 ? 'etherscan.io' : 'gnosisscan.io'}/address/${config.marketInfo.arbitrageContractAddress}`, external: true },
   ].filter(Boolean);
 
-  // Neither pool action until a categorical market's answers are read: its pools are per answer
+  // No pool action until a categorical market's answers are read: its pools are per answer
   const poolsKnown = !categorical.isCategoricalPending && !!config;
-  const poolsMissing = poolsKnown && (categorical.isCategorical
-    ? (categorical.allPools ?? []).some((row) => !row.chained && !row.residual && (!row.conditional || !row.prediction))
-    : !config?.POOL_CONFIG_YES?.address || !config?.POOL_CONFIG_NO?.address);
   const showPredictionMarket = config?.marketInfo?.showPredictionMarket === true && !!config?.BASE_TOKENS_CONFIG?.currency?.address && !!(
     config?.MERGE_CONFIG?.currencyPositions?.yes?.wrap?.wrappedCollateralTokenAddress ||
     config?.MERGE_CONFIG?.currencyPositions?.no?.wrap?.wrappedCollateralTokenAddress);
@@ -479,10 +473,9 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
                   {poolsKnown && (
                     <div className="grid gap-2">
                       <Button variant="secondary" block onClick={() => setIsAddLiquidityModalOpen(true)}>Add liquidity</Button>
-                      {(poolsMissing || showPredictionMarket) && (
+                      {showPredictionMarket && (
                         <p className="flex flex-wrap gap-2">
-                          {poolsMissing && <Button small variant="ghost" onClick={() => setIsCreatePoolModalOpen(true)}>Create pool</Button>}
-                          {showPredictionMarket && <Button small variant="ghost" onClick={() => setIsPredictionMarketModalOpen(true)}>Prediction market</Button>}
+                          <Button small variant="ghost" onClick={() => setIsPredictionMarketModalOpen(true)}>Prediction market</Button>
                         </p>
                       )}
                     </div>

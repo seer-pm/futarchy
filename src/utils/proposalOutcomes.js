@@ -60,10 +60,13 @@ export const AMM_BY_CHAIN = {
     1: {
         factory: '0x1F98431c8aD98523631AE4a59f267346ea31F984',
         fee: 500,
+        // A new pool's tick spacing: Uniswap's for the 0.05% tier, Swapr's default
+        tickSpacing: 10,
         positionManager: '0xC36442b4a4522E871399CD717aBDD847Ab11FE88',
     },
     100: {
         factory: '0xA0864cCA6E114013AB0e27cbd5B6f4c8947da766',
+        tickSpacing: 60,
         positionManager: '0x91fD594c46D8B01E62dBDeBed2401dde01817834',
     },
 };

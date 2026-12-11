@@ -24,6 +24,7 @@ import {
     isInRange,
     managePosition,
     mintAmounts,
+    newPool,
     pairedAmounts,
     positionAmounts,
     positionsInPool,
@@ -296,6 +297,95 @@ test('add — Uniswap: the mint carries the fee tier of the pool (0.05%)', async
     assert.equal(walletClient.sent.length, 1);
     assert.equal(walletClient.sent[0].to, UNISWAP_NFPM);
     assert.equal(walletClient.sent[0].args[0].fee, 500);
+});
+
+const CREATE_ABIS = parseAbi([
+    'function multicall(bytes[] data)',
+    'function createAndInitializePoolIfNecessary(address token0, address token1, uint24 fee, uint160 sqrtPriceX96)',
+    'function createAndInitializePoolIfNecessary(address token0, address token1, uint160 sqrtPriceX96)',
+]);
+
+// A chain where the pair's deposit pool is at `existing` (zero address: none) with that sqrt price
+function createClient({ existing = '0x0000000000000000000000000000000000000000', sqrtPriceX96 = 0n } = {}) {
+    return {
+        async readContract({ functionName }) {
+            if (functionName === 'getPool' || functionName === 'poolByPair') return existing;
+            if (functionName === 'slot0' || functionName === 'globalState') return [sqrtPriceX96, 0];
+            // Enough balance and allowance: no approvals
+            if (functionName === 'balanceOf' || functionName === 'allowance') return 10n ** 30n;
+            throw new Error(`unexpected read ${functionName}`);
+        },
+        async waitForTransactionReceipt({ hash }) { return { status: 'success', transactionHash: hash }; },
+    };
+}
+const rawWallet = (chainId) => {
+    const sent = [];
+    return {
+        sent,
+        chain: { id: chainId },
+        async getChainId() { return chainId; },
+        async sendTransaction(request) { sent.push(request); return `0xhash${sent.length}`; },
+    };
+};
+
+test('create — a deposit into a missing pool creates it at the starting price, in one multicall with the mint', async () => {
+    for (const chainId of [100, 1]) {
+        for (const aIsToken0 of [true, false]) {
+            // Token B with 6 decimals: the starting price is in whole tokens, not raw units
+            const tokens = {
+                tokenA: { address: aIsToken0 ? LOW : HIGH, symbol: 'A', decimals: 18, balance: 0n },
+                tokenB: { address: aIsToken0 ? HIGH : LOW, symbol: 'B', decimals: 6, balance: 0n },
+            };
+            const pool = newPool({ chainId, ...tokens }, '0.000003');
+            const label = `chain ${chainId}, aIsToken0=${aIsToken0}`;
+            const ticks = rangeToTicks(pool, { minPrice: '0.000002', maxPrice: '0.000004' });
+            assert.ok(ticks.tickLower % (chainId === 1 ? 10 : 60) === 0, label);
+            const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 21n);
+            const walletClient = rawWallet(chainId);
+
+            await addLiquidity({ publicClient: createClient(), walletClient, account: ACCOUNT, pool, ticks, amountA, amountB });
+
+            assert.equal(walletClient.sent.length, 1, label);
+            const [tx] = walletClient.sent;
+            assert.equal(tx.to, chainId === 1 ? UNISWAP_NFPM : SWAPR_NFPM, label);
+            const outer = decodeFunctionData({ abi: CREATE_ABIS, data: tx.data });
+            assert.equal(outer.functionName, 'multicall', label);
+            const [createData, mintData] = outer.args[0];
+            const create = decodeFunctionData({ abi: CREATE_ABIS, data: createData });
+            const mint = decodeFunctionData({ abi: MINT_ABIS, data: mintData });
+            assert.equal(create.functionName, 'createAndInitializePoolIfNecessary', label);
+            assert.equal(mint.functionName, 'mint', label);
+            const [token0, token1, ...rest] = create.args;
+            assert.deepEqual([token0.toLowerCase(), token1.toLowerCase()], [LOW, HIGH], label);
+            assert.deepEqual(chainId === 1 ? rest.slice(0, 1) : [], chainId === 1 ? [500] : [], label);
+            assert.equal(mint.args[0].fee, chainId === 1 ? 500 : undefined, label);
+            // The encoded price, read back from sqrtPriceX96: raw token1 per raw token0
+            const sqrt = Number(rest.at(-1)) / 2 ** 96;
+            const raw1Per0 = sqrt * sqrt;
+            const whole1Per0 = raw1Per0 * 10 ** ((aIsToken0 ? 18 : 6) - (aIsToken0 ? 6 : 18));
+            close(aIsToken0 ? whole1Per0 : 1 / whole1Per0, 0.000003, 1e-4, `${label}: starting price`);
+        }
+    }
+    const tokens = { tokenA: { address: LOW, decimals: 18 }, tokenB: { address: HIGH, decimals: 18 } };
+    for (const price of ['', '0', '0x1', '-1', 'Infinity']) {
+        assert.throws(() => newPool({ chainId: 100, ...tokens }, price), /starting price/, price);
+    }
+});
+
+test('create — a pool created by someone else meanwhile sends nothing; one without a price is initialized', async () => {
+    const tokens = { tokenA: { address: LOW, symbol: 'A', decimals: 18, balance: 0n }, tokenB: { address: HIGH, symbol: 'B', decimals: 18, balance: 0n } };
+    const pool = newPool({ chainId: 1, ...tokens }, '120');
+    const ticks = rangeToTicks(pool, { minPrice: '100', maxPrice: '150' });
+    const { amountA, amountB } = pairedAmounts(pool, ticks, 'A', 10n ** 18n);
+    const priced = rawWallet(1);
+    await assert.rejects(
+        addLiquidity({ publicClient: createClient({ existing: POOL, sqrtPriceX96: sqrtPriceFor(130) }), walletClient: priced, account: ACCOUNT, pool, ticks, amountA, amountB }),
+        /created meanwhile/,
+    );
+    assert.equal(priced.sent.length, 0);
+    const unpriced = rawWallet(1);
+    await addLiquidity({ publicClient: createClient({ existing: POOL }), walletClient: unpriced, account: ACCOUNT, pool, ticks, amountA, amountB });
+    assert.equal(decodeFunctionData({ abi: CREATE_ABIS, data: unpriced.sent[0].data }).functionName, 'multicall');
 });
 
 test('add — a short balance sends nothing', async () => {

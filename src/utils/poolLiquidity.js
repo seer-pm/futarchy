@@ -7,6 +7,11 @@
  * still shown and can be removed. Splitting collateral into outcome tokens is
  * a separate step, done before.
  *
+ * A deposit into a pool that does not exist yet, or has no price, creates it
+ * at a starting price the user sets (newPool): the position manager's
+ * createAndInitializePoolIfNecessary and the mint go out in one multicall, as
+ * in Seer's app on Swapr.
+ *
  * Positions are the position manager's NFTs in the wallet. Swapr positions
  * deposited in its FarmingCenter are not read; Seer's app handles those by
  * leaving the farm first.
@@ -56,6 +61,12 @@ const UNISWAP_MINT_ABI = parseAbi([
 ]);
 const ALGEBRA_MINT_ABI = parseAbi([
     'function mint((address token0, address token1, int24 tickLower, int24 tickUpper, uint256 amount0Desired, uint256 amount1Desired, uint256 amount0Min, uint256 amount1Min, address recipient, uint256 deadline) params) payable returns (uint256 tokenId, uint128 liquidity, uint256 amount0, uint256 amount1)',
+]);
+const UNISWAP_CREATE_ABI = parseAbi([
+    'function createAndInitializePoolIfNecessary(address token0, address token1, uint24 fee, uint160 sqrtPriceX96) payable returns (address pool)',
+]);
+const ALGEBRA_CREATE_ABI = parseAbi([
+    'function createAndInitializePoolIfNecessary(address token0, address token1, uint160 sqrtPriceX96) payable returns (address pool)',
 ]);
 
 // The same on both position managers; only `positions` differs (Uniswap has a fee tier).
@@ -120,15 +131,8 @@ export async function readLiquidityPools({ publicClient, chainId, tokenA, tokenB
         .filter(({ address }) => address && address !== zeroAddress);
     if (found.length === 0) return [];
 
-    const tokenInfo = (address) => Promise.all([
-        read(address, erc20Abi, 'symbol').catch(() => 'TOKEN'),
-        read(address, erc20Abi, 'decimals'),
-        account ? read(address, erc20Abi, 'balanceOf', [account]) : 0n,
-    ]).then(([symbol, decimals, balance]) => ({ address, symbol, decimals: Number(decimals), balance }));
-
-    const [infoA, infoB, states] = await Promise.all([
-        tokenInfo(tokenA),
-        tokenInfo(tokenB),
+    const [{ tokenA: infoA, tokenB: infoB }, states] = await Promise.all([
+        readPairTokens({ publicClient, tokenA, tokenB, account }),
         Promise.all(found.map(({ address }) => Promise.all([
             read(address, POOL_ABI, isUniswap ? 'slot0' : 'globalState'),
             read(address, POOL_ABI, 'tickSpacing'),
@@ -153,6 +157,67 @@ export async function readLiquidityPools({ publicClient, chainId, tokenA, tokenB
             };
         })
         .filter((pool) => pool.sqrtPriceX96 !== 0n);
+}
+
+/**
+ * Symbol, decimals and, with `account`, its balance of both tokens of a pair.
+ * @returns {Promise<{tokenA: object, tokenB: object}>}
+ */
+export async function readPairTokens({ publicClient, tokenA, tokenB, account }) {
+    const read = (address, functionName, args = []) => publicClient.readContract({ address, abi: erc20Abi, functionName, args });
+    const info = (address) => Promise.all([
+        read(address, 'symbol').catch(() => 'TOKEN'),
+        read(address, 'decimals'),
+        account ? read(address, 'balanceOf', [account]) : 0n,
+    ]).then(([symbol, decimals, balance]) => ({ address, symbol, decimals: Number(decimals), balance }));
+    const [infoA, infoB] = await Promise.all([info(tokenA), info(tokenB)]);
+    return { tokenA: infoA, tokenB: infoB };
+}
+
+/**
+ * The pool a deposit creates when the pair has none to deposit into (or its
+ * pool has no price): the chain's deposit pool at `price` of token A in token
+ * B, on the nearest tick, marked `create` so that the mint creates and
+ * initializes it first. Throws on a price that is not a positive decimal or
+ * that the pool cannot represent.
+ * @param {{tokenA: object, tokenB: object}} tokens as readPairTokens returns them
+ */
+export function newPool({ chainId, tokenA, tokenB }, price) {
+    const amm = AMM_BY_CHAIN[chainId];
+    if (!amm) throw new Error(`Adding liquidity is not supported on chain ${chainId}`);
+    if (!DECIMAL.test(String(price ?? '').trim()) || !(Number(price) > 0) || !Number.isFinite(Number(price))) {
+        throw new Error('Enter a starting price greater than 0.');
+    }
+    const pool = {
+        chainId,
+        pool: null,
+        create: true,
+        fee: amm.fee,
+        positionManager: amm.positionManager,
+        tickSpacing: amm.tickSpacing,
+        aIsToken0: tokenA.address.toLowerCase() < tokenB.address.toLowerCase(),
+        tokenA,
+        tokenB,
+    };
+    const tick = Math.round(tickAt(pool, Number(price)));
+    if (!(tick > TickMath.MIN_TICK && tick < TickMath.MAX_TICK)) {
+        throw new Error('This starting price is beyond the prices the pool supports.');
+    }
+    return { ...pool, tick, sqrtPriceX96: BigInt(TickMath.getSqrtRatioAtTick(tick).toString()) };
+}
+
+/** Whether the chain's deposit pool of the pool's pair exists and has a price. */
+async function depositPoolHasPrice(publicClient, pool) {
+    const amm = AMM_BY_CHAIN[pool.chainId];
+    const [token0, token1] = [token0Of(pool).address, token1Of(pool).address];
+    const address = await publicClient.readContract(pool.fee !== undefined
+        ? { address: amm.factory, abi: POOL_ABI, functionName: 'getPool', args: [token0, token1, pool.fee] }
+        : { address: amm.factory, abi: POOL_ABI, functionName: 'poolByPair', args: [token0, token1] });
+    if (!address || address === zeroAddress) return false;
+    const state = await publicClient.readContract({
+        address, abi: POOL_ABI, functionName: pool.fee !== undefined ? 'slot0' : 'globalState',
+    });
+    return state[0] !== 0n;
 }
 
 /** Whether deposits go to this pool: Swapr's, or the AMM_BY_CHAIN[1].fee tier on Ethereum. */
@@ -184,6 +249,15 @@ export const currentTick = (pool) => TickMath.getTickAtSqrtRatio(JSBI.BigInt(poo
 
 const usableBounds = (spacing) => [nearestUsableTick(TickMath.MIN_TICK, spacing), nearestUsableTick(TickMath.MAX_TICK, spacing)];
 
+// Decimal prices only: Number() would also take 0x1, 0b10 or 1_0
+const DECIMAL = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
+// The tick, not rounded, at a price of token A in token B.
+const tickAt = (pool, price) => {
+    const price1Per0 = pool.aIsToken0 ? price : 1 / price;
+    return Math.log(price1Per0 * decimalsShift(pool)) / Math.log(1.0001);
+};
+
 /**
  * The position's ticks: the range between two prices of token A in token B,
  * widened to the pool's tick spacing. Deposits always take a range the user
@@ -194,8 +268,6 @@ export function rangeToTicks(pool, { minPrice, maxPrice }) {
     const spacing = pool.tickSpacing;
     const [minUsable, maxUsable] = usableBounds(spacing);
 
-    // Decimal prices only: Number() would also take 0x1, 0b10 or 1_0
-    const DECIMAL = /^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
     if (![minPrice, maxPrice].every((price) => DECIMAL.test(String(price ?? '').trim()))) {
         throw new Error('Enter a min and max price greater than 0.');
     }
@@ -206,11 +278,7 @@ export function rangeToTicks(pool, { minPrice, maxPrice }) {
     }
     if (min >= max) throw new Error('Max price must be greater than min price.');
 
-    const tickAt = (price) => {
-        const price1Per0 = pool.aIsToken0 ? price : 1 / price;
-        return Math.log(price1Per0 * decimalsShift(pool)) / Math.log(1.0001);
-    };
-    const [low, high] = [tickAt(min), tickAt(max)].sort((a, b) => a - b);
+    const [low, high] = [tickAt(pool, min), tickAt(pool, max)].sort((a, b) => a - b);
     const tickLower = Math.floor(low / spacing) * spacing;
     const tickUpper = Math.ceil(high / spacing) * spacing;
     // Clamping would make it a different range than the one asked for
@@ -300,14 +368,25 @@ export function mintAmounts(pool, { tickLower, tickUpper }, { amountA, amountB }
     return amounts;
 }
 
-/** The position manager's mint call. */
+/**
+ * The position manager's mint call. For a pool newPool made, one multicall
+ * that creates and initializes the pool at its starting price, then mints.
+ */
 export function mintCall(pool, { tickLower, tickUpper }, amounts, recipient, deadline) {
     const base = { token0: token0Of(pool).address, token1: token1Of(pool).address };
     const rest = { tickLower, tickUpper, ...amounts, recipient, deadline };
-    const data = pool.fee !== undefined
+    const isUniswap = pool.fee !== undefined;
+    const data = isUniswap
         ? encodeFunctionData({ abi: UNISWAP_MINT_ABI, functionName: 'mint', args: [{ ...base, fee: pool.fee, ...rest }] })
         : encodeFunctionData({ abi: ALGEBRA_MINT_ABI, functionName: 'mint', args: [{ ...base, ...rest }] });
-    return { to: pool.positionManager, data };
+    if (!pool.create) return { to: pool.positionManager, data };
+    const create = isUniswap
+        ? encodeFunctionData({ abi: UNISWAP_CREATE_ABI, functionName: 'createAndInitializePoolIfNecessary', args: [base.token0, base.token1, pool.fee, pool.sqrtPriceX96] })
+        : encodeFunctionData({ abi: ALGEBRA_CREATE_ABI, functionName: 'createAndInitializePoolIfNecessary', args: [base.token0, base.token1, pool.sqrtPriceX96] });
+    return {
+        to: pool.positionManager,
+        data: encodeFunctionData({ abi: POSITION_MANAGER_ABI, functionName: 'multicall', args: [[create, data]] }),
+    };
 }
 
 /**
@@ -336,6 +415,11 @@ export async function addLiquidity({
     isSafe = false, batch = false, onStep,
 }) {
     const amounts = mintAmounts(pool, ticks, { amountA, amountB });
+    // Created by someone else since the form was filled: initializing would do
+    // nothing, and the deposit would go in at that pool's price instead
+    if (pool.create && await depositPoolHasPrice(publicClient, pool)) {
+        throw new Error('This pool was created meanwhile. Refresh to deposit at its price.');
+    }
     const pulls = [
         { token: token0Of(pool), amount: amounts.amount0Desired },
         { token: token1Of(pool), amount: amounts.amount1Desired },

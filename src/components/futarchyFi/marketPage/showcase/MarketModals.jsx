@@ -3,7 +3,6 @@ import { ethers } from 'ethers';
 import { AnimatePresence } from 'framer-motion';
 import { BASE_TOKENS_CONFIG as DEFAULT_BASE_TOKENS_CONFIG } from '../../../../constants/addresses';
 import AddLiquidityModal from '../AddLiquidityModal';
-import CreatePoolModal from '../CreatePoolModal';
 import { PredictionMarketModal } from './PredictionMarketModal';
 
 // Opens only on user action, and it is one of the heaviest components in
@@ -52,8 +51,6 @@ const MarketModals = ({
     setIsPredictionMarketModalOpen,
     isAddLiquidityModalOpen,
     setIsAddLiquidityModalOpen,
-    isCreatePoolModalOpen,
-    setIsCreatePoolModalOpen,
     isEditProposalModalOpen,
     setIsEditProposalModalOpen
   } = badgeModals;
@@ -143,19 +140,17 @@ const MarketModals = ({
         />
       )}
       {/* Closed while a categorical market's answers load (or failed to):
-          without them the modals would offer YES/NO pools. */}
+          without them the modal would offer YES/NO pools. */}
       <AddLiquidityModal
         isOpen={isAddLiquidityModalOpen && !categorical?.isCategoricalPending}
         onClose={() => setIsAddLiquidityModalOpen(false)}
         config={config}
         categorical={categorical}
-      />
-      <CreatePoolModal
-        isOpen={isCreatePoolModalOpen && !categorical?.isCategoricalPending}
-        onClose={() => setIsCreatePoolModalOpen(false)}
-        config={config}
-        categorical={categorical}
-        onPoolCreated={refetchConfig}
+        // A deposit that created a pool: a categorical market reads its pools from the AMM
+        onPoolCreated={() => {
+          refetchConfig?.();
+          categorical?.refetch?.();
+        }}
       />
       {isEditProposalModalOpen && (
         <EditProposalModal
