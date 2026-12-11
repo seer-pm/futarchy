@@ -44,6 +44,15 @@
   status = 301
   force = true
 
+# The Kleros President market moved from Gnosis (PNK/sDAI) to Ethereum
+# (PNK/wstETH); the Gnosis one is hidden in the registry. Its holders can
+# still open it at /market?proposalId=0x36d2421f5e0be0e46e3bb0da5cede7907a6f28b8.
+[[redirects]]
+  from = "/markets/0x36d2421f5e0be0e46e3bb0da5cede7907a6f28b8"
+  to = "/markets/0x03bcdee923e31781790a9ea57f788d0032da2458"
+  status = 301
+  force = true
+
 # Retired routes. /gnosis/milestones was a Gnosis-only proposal list (its
 # pages are gone), bare /markets has no market to show and /companies listed
 # the organizations the home lists now; send them all to the home. Bare

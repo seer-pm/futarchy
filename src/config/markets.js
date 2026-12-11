@@ -1293,6 +1293,47 @@ export const MARKETS_CONFIG = {
       "source": "legacy"
     }
   },
+  "0x03bcdee923e31781790a9ea57f788d0032da2458": {
+    "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative?",
+    "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
+    "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500",
+    "path": "/markets/0x03bcdee923e31781790a9ea57f788d0032da2458",
+    "openGraph": {
+      "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative? | Futarchy",
+      "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
+      "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500",
+      "type": "website",
+      "siteName": "Futarchy"
+    },
+    "twitter": {
+      "card": "summary_large_image",
+      "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative? | Futarchy",
+      "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
+      "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500"
+    },
+    "keywords": [
+      "futarchy",
+      "prediction market",
+      "governance",
+      "blockchain",
+      "PNK",
+      "Kleros",
+      "arbitration",
+      "Kleros DAO"
+    ],
+    "category": "trading",
+    "isActive": true,
+    "metadata": {
+      "source": "registry",
+      "organization": "Kleros DAO",
+      "organizationId": "0x9bbef160543aa59e8bfa9c10a914f377f17b7676",
+      "chainId": 1,
+      "resolutionStatus": "unresolved",
+      "resolutionOutcome": null,
+      "visibility": "public",
+      "closeTimestamp": null
+    }
+  },
   "0x0cae5e6f520e52e3d6a93c856bb6dbf7781f2e31": {
     "title": "What will the impact on PNK price be if KIP-88 is approved?",
     "description": "Will KIP-88 (DAO Guidance to the Cooperative) be approved ('Yes') or rejected ('No') by Kleros Governance? If the proposal is not approved by the end of the Snapshot vote, results as ('No').",
@@ -1370,47 +1411,6 @@ export const MARKETS_CONFIG = {
       "resolutionOutcome": null,
       "visibility": "public",
       "closeTimestamp": 1792800000
-    }
-  },
-  "0x36d2421f5e0be0e46e3bb0da5cede7907a6f28b8": {
-    "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative?",
-    "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
-    "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500",
-    "path": "/markets/0x36d2421f5e0be0e46e3bb0da5cede7907a6f28b8",
-    "openGraph": {
-      "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative? | Futarchy",
-      "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
-      "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500",
-      "type": "website",
-      "siteName": "Futarchy"
-    },
-    "twitter": {
-      "card": "summary_large_image",
-      "title": "What will the impact on PNK price be depending on who is elected next President of the Kleros Cooperative? | Futarchy",
-      "description": "Who will be elected the next President of the Kleros Cooperative? If the elected President is not one of the listed candidates, the answer is “Other”.",
-      "image": "https://coin-images.coingecko.com/coins/images/3833/large/kleros.png?1696504500"
-    },
-    "keywords": [
-      "futarchy",
-      "prediction market",
-      "governance",
-      "blockchain",
-      "PNK",
-      "Kleros",
-      "arbitration",
-      "Kleros DAO"
-    ],
-    "category": "trading",
-    "isActive": true,
-    "metadata": {
-      "source": "registry",
-      "organization": "Kleros DAO",
-      "organizationId": "0x9bbef160543aa59e8bfa9c10a914f377f17b7676",
-      "chainId": 100,
-      "resolutionStatus": "unresolved",
-      "resolutionOutcome": null,
-      "visibility": "public",
-      "closeTimestamp": null
     }
   },
   "0x84412fe9d088c1d8dd676a7be9a3d5d0291ab1cf": {
