@@ -31,8 +31,11 @@ export const formatVolume = (volume) => {
     let num;
     const volumeStr = volume.toString();
 
-    // Check if it's in scientific notation
-    if (volumeStr.includes('e') || volumeStr.includes('E')) {
+    // A number is already in token units (MarketStats totals, subgraph volume):
+    // a whole one such as 10 WETH must not be read as 10 wei.
+    if (typeof volume === 'number') {
+        num = Math.abs(volume);
+    } else if (volumeStr.includes('e') || volumeStr.includes('E')) {
         // For scientific notation, assume it's already in wei and divide by 10^18
         num = parseFloat(volumeStr) / 1e18;
         num = Math.abs(num);
