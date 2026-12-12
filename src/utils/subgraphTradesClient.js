@@ -149,7 +149,12 @@ function formatPrice(price, poolType) {
         return `${percentage}%`;
     }
 
-    // For conditional pools, show as regular price
+    // For conditional pools, show as regular price. Four decimals would show
+    // a price under 0.001, such as PNK in WETH, as 0.0000: those get four
+    // significant digits instead (as home/parts formatPrice).
+    if (num !== 0 && Math.abs(num) < 0.001) {
+        return num.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+    }
     return num.toFixed(4);
 }
 

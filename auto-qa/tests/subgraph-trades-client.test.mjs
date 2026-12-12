@@ -112,6 +112,9 @@ function formatPrice(price, poolType) {
         const percentage = (num * 100).toFixed(2);
         return `${percentage}%`;
     }
+    if (num !== 0 && Math.abs(num) < 0.001) {
+        return num.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+    }
     return num.toFixed(4);
 }
 
@@ -422,6 +425,15 @@ test('formatPrice: PREDICTION pool → percentage with 2-decimal precision', () 
 test('formatPrice: non-PREDICTION → toFixed(4)', () => {
     assert.equal(formatPrice('1.234567', 'CONDITIONAL'), '1.2346');
     assert.equal(formatPrice('1.234567', 'UNKNOWN'), '1.2346');
+});
+
+test('formatPrice: a price under 0.001 keeps four significant digits, not 0.0000', () => {
+    // 10 WETH for 2,501,070.77 PNK, the Kleros President market's first trade
+    assert.equal(formatPrice(String(10 / 2501070.77323), 'CONDITIONAL'), '0.000003998');
+    assert.equal(formatPrice('0.0009996', 'CONDITIONAL'), '0.0009996');
+    assert.equal(formatPrice('0.001', 'CONDITIONAL'), '0.0010');
+    assert.equal(formatPrice('0', 'CONDITIONAL'), '0.0000');
+    assert.match(SRC, /Math\.abs\(num\) < 0\.001\)[\s\S]{0,120}maximumSignificantDigits: 4/);
 });
 
 test('formatPrice: NaN → "0" regardless of poolType', () => {
