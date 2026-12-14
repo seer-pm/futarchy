@@ -10,7 +10,8 @@
  *     collateral and sell it there.
  *
  * Prediction pools can hold little, so a chance trade is offered only when a
- * trade of CHANCE_REFERENCE averages no more than CHANCE_TOLERANCE worse than
+ * trade of about CHANCE_REFERENCE_USD (chanceReference) of the collateral
+ * averages no more than CHANCE_TOLERANCE worse than
  * the answer's chance, and a trade goes out only when its own quote does too
  * (withinTolerance). Only the worse side counts: the chance is the prediction
  * pool's price, and a better average (the quoter may route through another
@@ -20,7 +21,20 @@
 import { parseUnits } from 'viem';
 
 export const CHANCE_TOLERANCE = 0.1;
-export const CHANCE_REFERENCE = parseUnits('0.01', 18);
+export const CHANCE_REFERENCE_USD = 30;
+// About CHANCE_REFERENCE_USD of each collateral, for when its USD price is unknown
+const REFERENCE_BY_SYMBOL = { WETH: '0.02', SDAI: '25', WXDAI: '30', GNO: '0.4' };
+
+/**
+ * The size of the trade that decides whether a chance trade is offered, in
+ * raw units of the collateral (18 decimals): CHANCE_REFERENCE_USD at the
+ * collateral's USD price, to two significant digits, or REFERENCE_BY_SYMBOL
+ * without a price; 0.01 of a collateral it does not list.
+ */
+export function chanceReference(currencyUsd, symbol) {
+    if (currencyUsd > 0) return parseUnits(Number((CHANCE_REFERENCE_USD / currencyUsd).toPrecision(2)).toFixed(18), 18);
+    return parseUnits(REFERENCE_BY_SYMBOL[String(symbol).toUpperCase()] ?? '0.01', 18);
+}
 
 /**
  * The swap an intent sends for an answer (proposalFamily.js familyLeaves row

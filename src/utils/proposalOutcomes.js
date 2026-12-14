@@ -416,9 +416,10 @@ export async function fetchOutcomePools(proposal, provider, { chainId = 100 } = 
  * Ethereum, or the Swapr pool on Gnosis; a V3 pool with no liquidity at its
  * price is skipped, its price is stale. Both tokens are taken to have 18
  * decimals, as every collateral the factories take does.
- * @returns {Promise<{price: number, source: string}|null>} currency per
- *   company token; source 'GeckoTerminal' or the pool's address; null when
- *   nothing prices the pair
+ * @returns {Promise<{price: number, source: string, currencyUsd?: number}|null>}
+ *   price: currency per company token; source 'GeckoTerminal' or the pool's
+ *   address; currencyUsd: the currency's USD price, from GeckoTerminal only;
+ *   null when nothing prices the pair
  */
 export async function fetchSpotPrice(company, currency, provider, { chainId = 100 } = {}) {
     const chain = Number(chainId) === 1 ? 1 : 100;
@@ -426,8 +427,9 @@ export async function fetchSpotPrice(company, currency, provider, { chainId = 10
         // A hung request would keep the pools from being read
         const response = await fetch(`${GECKO_TOKEN_PRICE}/${GECKO_NETWORK[chain]}/token_price/${company},${currency}`, { signal: AbortSignal.timeout(5000) });
         const prices = (await response.json())?.data?.attributes?.token_prices ?? {};
-        const price = Number(prices[company.toLowerCase()]) / Number(prices[currency.toLowerCase()]);
-        if (Number.isFinite(price) && price > 0) return { price, source: 'GeckoTerminal' };
+        const currencyUsd = Number(prices[currency.toLowerCase()]);
+        const price = Number(prices[company.toLowerCase()]) / currencyUsd;
+        if (Number.isFinite(price) && price > 0) return { price, source: 'GeckoTerminal', currencyUsd };
     } catch {
         // Read the pools instead
     }

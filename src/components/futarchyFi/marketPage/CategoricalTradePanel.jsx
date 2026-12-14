@@ -4,7 +4,7 @@ import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
 import { useAtomicBatch } from '../../../hooks/useAtomicBatch';
 import { useRequiredChain } from '../../../hooks/useChainValidation';
 import { useSafeConnection } from '../../../hooks/useSafeConnection';
-import { CHANCE_REFERENCE, CHANCE_TOLERANCE, chancePrice, guidedOutcomes, guidedTrade, withinTolerance } from '../../../utils/guidedTrade';
+import { CHANCE_TOLERANCE, chancePrice, chanceReference, guidedOutcomes, guidedTrade, withinTolerance } from '../../../utils/guidedTrade';
 import { tradeOutcome } from '../../../utils/outcomeTrade';
 import { formatWith } from '../../../utils/precisionFormatter';
 import { tradeSplitPlan } from '../../../utils/proposalFamily';
@@ -33,14 +33,14 @@ const times = (value) => `${value.toFixed(2)}×`;
 
 /**
  * Whether an answer's prediction pool takes a chance trade: a quote of
- * CHANCE_REFERENCE averages no more than CHANCE_TOLERANCE worse than the
+ * `reference` (guidedTrade.js chanceReference) averages no more than CHANCE_TOLERANCE worse than the
  * answer's chance; null when the quote fails, which says nothing of the pool.
  */
-async function chanceOffered(intent, row, chainId, account) {
+async function chanceOffered(intent, row, reference, chainId, account) {
   const { tokenIn, tokenOut } = guidedTrade(intent, row);
   try {
-    const trade = await quoteSeerSwap({ chainId, account, tokenIn: tokenIn.address, tokenOut: tokenOut.address, amountInRaw: CHANCE_REFERENCE, slippageBps: 50 });
-    return withinTolerance(intent, chancePrice(intent, CHANCE_REFERENCE, trade.amountOut), row.chance);
+    const trade = await quoteSeerSwap({ chainId, account, tokenIn: tokenIn.address, tokenOut: tokenOut.address, amountInRaw: reference, slippageBps: 50 });
+    return withinTolerance(intent, chancePrice(intent, reference, trade.amountOut), row.chance);
   } catch {
     return null;
   }
@@ -93,8 +93,9 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
   const [amounts, setAmounts] = useState({ company: '', currency: '' });
   const [slippageBps, setSlippageBps] = useState(SLIPPAGE_OPTIONS_BPS[0]);
   const [quote, setQuote] = useState({ trade: null, quotedAt: 0, loading: false, error: null });
-  // Per answer key: {pools, checking, buyChance, sellChance} (chanceOffered, null until known).
-  // pools: what the last check ran against, so a refetch checks again while the last result stays shown
+  // Per answer key: {pools, reference, checking, buyChance, sellChance} (chanceOffered, null until known).
+  // pools, reference: what the last check ran with, so a refetch or a new
+  // reference checks again while the last result stays shown
   const [chanceChecks, setChanceChecks] = useState({});
   // done: the last trade's result, shown until closed or the next trade
   const [status, setStatus] = useState({ busy: false, message: null, error: null, done: null });
@@ -129,6 +130,8 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
     company: config?.BASE_TOKENS_CONFIG?.company?.symbol || proposal.invalid.company.name?.replace(/^INVALID_/, ''),
     currency: config?.BASE_TOKENS_CONFIG?.currency?.symbol || proposal.invalid.currency.name?.replace(/^INVALID_/, ''),
   };
+  // The chance check's trade: about $30 of the collateral, whatever it is
+  const reference = chanceReference(spot?.currencyUsd, symbols.currency);
   const unit = trade?.unit ?? 'currency';
   const collateralSymbol = symbols[unit];
   const tokenInName = tokenIn?.name || collateralSymbol;
@@ -148,15 +151,15 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
   // Check the selected answer's prediction pool for both chance trades, again after a refetch;
   // the last result stays until the new one is in, and a quote that fails keeps it
   useEffect(() => {
-    if (!guided || !hasChancePool(row) || check?.pools === pools) return undefined;
+    if (!guided || !hasChancePool(row) || (check?.pools === pools && check?.reference === reference)) return undefined;
     const key = row.key;
     let cancelled = false;
-    setChanceChecks((previous) => ({ ...previous, [key]: { buyChance: null, sellChance: null, ...previous[key], pools, checking: true } }));
-    Promise.all(['buyChance', 'sellChance'].map((k) => chanceOffered(k, row, chainId, address)))
+    setChanceChecks((previous) => ({ ...previous, [key]: { buyChance: null, sellChance: null, ...previous[key], pools, reference, checking: true } }));
+    Promise.all(['buyChance', 'sellChance'].map((k) => chanceOffered(k, row, reference, chainId, address)))
       .then(([buyChance, sellChance]) => {
         if (cancelled) return;
         setChanceChecks((previous) => ({ ...previous, [key]: {
-          pools, checking: false, buyChance: buyChance ?? previous[key].buyChance, sellChance: sellChance ?? previous[key].sellChance,
+          pools, reference, checking: false, buyChance: buyChance ?? previous[key].buyChance, sellChance: sellChance ?? previous[key].sellChance,
         } }));
       });
     return () => {
@@ -165,7 +168,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
       setChanceChecks((previous) => (previous[key]?.checking ? { ...previous, [key]: { ...previous[key], pools: null, checking: false } } : previous));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guided, row?.key, pools, chainId]);
+  }, [guided, row?.key, pools, String(reference), chainId]);
 
   useEffect(() => {
     setQuote({ trade: null, quotedAt: 0, loading: false, error: null });
@@ -210,7 +213,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
         ? `Chance trades are offered only for the main question's answers. Choose another option.`
         : `${row.label} has no ${row.currency.name} / ${symbols.currency} prediction pool. Choose another option.`)
       : check?.[kind] !== false ? `Checking ${row.label}'s prediction pool…`
-      : `${row.label}'s prediction pool is too thin: a ${format(CHANCE_REFERENCE)} ${symbols.currency} trade would pay more than ${pct(CHANCE_TOLERANCE)} worse than the ${pct(row.chance ?? 0)} chance. Choose another option.`)
+      : `${row.label}'s prediction pool is too thin: a ${format(reference)} ${symbols.currency} trade would pay more than ${pct(CHANCE_TOLERANCE)} worse than the ${pct(row.chance ?? 0)} chance. Choose another option.`)
       : !isChance && !row.conditional ? `${row.label} has no ${row.company.name} / ${row.currency.name} pool yet.`
         : plan.steps.length > 0 && !router ? 'Splitting is not available: the categorical futarchy router is not deployed on this chain yet.'
           : null;

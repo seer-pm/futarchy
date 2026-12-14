@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseUnits } from 'viem';
-import { chancePrice, guidedOutcomes, guidedTrade, withinTolerance } from '../../src/utils/guidedTrade.js';
+import { chancePrice, chanceReference, guidedOutcomes, guidedTrade, withinTolerance } from '../../src/utils/guidedTrade.js';
 import { familyLeaves } from '../../src/utils/proposalFamily.js';
 
 const units = (value) => parseUnits(String(value), 18);
@@ -61,6 +61,19 @@ test('a chance bought pays only if its answer wins; a chance sold keeps the sale
     const soldHeld = guidedOutcomes('sellChance', { amountIn: units(0.1), amountOut: units(0.03), heldIn: units(0.04) });
     assert.equal(soldHeld.other.amount, units(0.09));
     assert.equal(soldHeld.invalid.amount, units(0.09));
+});
+
+test('the chance check trades about $30 of the collateral, whatever it is', () => {
+    // From the collateral's USD price, to two significant digits
+    assert.equal(chanceReference(3000, 'WETH'), units(0.01));
+    assert.equal(chanceReference(3700, 'WETH'), units(0.0081));
+    assert.equal(chanceReference(1.2, 'sDAI'), units(25));
+    // Without a price: the listed amount of the collateral, matched by symbol in any case
+    assert.equal(chanceReference(undefined, 'sDAI'), units(25));
+    assert.equal(chanceReference(null, 'GNO'), units(0.4));
+    assert.equal(chanceReference(0, 'weth'), units(0.02));
+    // A collateral the table does not list: 0.01 of it
+    assert.equal(chanceReference(null, 'USDS'), units(0.01));
 });
 
 test('a chance trade passes when its average is at most 10% worse than the chance, in the right direction', () => {
