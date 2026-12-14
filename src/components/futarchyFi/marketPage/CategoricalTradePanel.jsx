@@ -102,6 +102,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
   // done: the last trade's result, shown until closed or the next trade
   const [status, setStatus] = useState({ busy: false, message: null, error: null, done: null });
   const doneRef = useRef(null);
+  const amountRef = useRef(null);
 
   useEffect(() => {
     try {
@@ -240,6 +241,9 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
     setIntent('sellPnk');
     onSelect?.(key);
     setAmounts((previous) => ({ ...previous, company: formatUnits(amountIn, DECIMALS) }));
+    // The form sits below the card, often past the fold of the page or of the
+    // side panel. Next frame: from Buy/Sell, the Guided form renders taller
+    requestAnimationFrame(() => amountRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
   };
 
   const LABELS = {
@@ -495,7 +499,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
               </div>
             )}
 
-            <div className="grid gap-2">
+            <div ref={amountRef} className="grid gap-2">
               <label htmlFor="pp-cat-amount" className="text-caption font-medium">Amount</label>
               <div className="flex h-12 items-center gap-2 rounded-card bg-surface-2 px-4 shadow-[inset_0_0_0_1px_var(--input-border)] focus-within:shadow-[inset_0_0_0_2px_var(--focus)]">
                 <input
