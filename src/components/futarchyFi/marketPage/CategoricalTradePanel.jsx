@@ -611,8 +611,13 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                 const price = known ? toNumber(currency) / toNumber(company) : null;
                 summary = (
                   <p>
-                    You {bought ? 'bought' : 'sold'} {(known || !bought) && `${format(company)} `}{symbols.company} conditional on {answer}
-                    {known && <span className="block text-xs text-fg-2">{bought ? 'for' : 'and received'} {format(currency)} {symbols.currency} · price {formatPrice(price)} {symbols.currency}</span>}
+                    {/* What the trade gave is the answer's token: it pays only if the answer wins */}
+                    You {bought ? 'bought' : 'sold'} {(known || !bought) && `${format(company)} `}{symbols.company} {bought ? `if ${answer} wins` : `conditional on ${answer}`}
+                    {known && (
+                      <span className="block text-xs text-fg-2">
+                        {bought ? 'for' : 'and received'} {format(currency)} {symbols.currency}{!bought && ` if ${answer} wins`} · price {formatPrice(price)} {symbols.currency}
+                      </span>
+                    )}
                   </p>
                 );
               }
