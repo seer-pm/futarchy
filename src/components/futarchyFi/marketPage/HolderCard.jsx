@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { formatUnits } from 'viem';
 import { formatWith } from '../../../utils/precisionFormatter';
 import { tradeSplitPlan } from '../../../utils/proposalFamily';
@@ -53,16 +53,20 @@ export default function HolderCard({ proposal, pools, balances, spot, symbols, c
     <section aria-label={`Offer for your ${symbols.company}`} className="grid min-w-0 gap-3 rounded-card bg-surface p-5 shadow-elev-1 wrap-anywhere">
       <span className="text-xs text-fg-2">For your wallet</span>
       <p className="text-ui">The market pays <b className="font-medium">{multiple.toFixed(2)}×</b> for your {symbols.company} if {answer} wins</p>
-      <dl className="grid gap-1 text-caption">
+      {/* Labels wrap on the left, values stay on one line on the right */}
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-2 text-caption">
         {[
-          ['You hold', `${format(held)} ${symbols.company} · ${formatWith(today, 'balance')} ${symbols.currency} today`],
+          ['You hold', `${format(held)} ${symbols.company}`, `${formatWith(today, 'balance')} ${symbols.currency} today`],
           [`If ${answer} wins`, `${format(best.amountOut)} ${symbols.currency}`],
           ['If another answer or Invalid', `${format(split)} ${symbols.company} back`],
-        ].map(([term, value]) => (
-          <div key={term} className="flex flex-wrap justify-between gap-x-3">
+        ].map(([term, value, note]) => (
+          <Fragment key={term}>
             <dt className="text-fg-2">{term}</dt>
-            <dd className="font-mono tabular-nums">{value}</dd>
-          </div>
+            <dd className="whitespace-nowrap text-right font-mono tabular-nums">
+              {value}
+              {note && <span className="block font-sans text-xs text-fg-2">{note}</span>}
+            </dd>
+          </Fragment>
         ))}
       </dl>
       {split < held && (
