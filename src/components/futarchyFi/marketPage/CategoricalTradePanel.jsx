@@ -424,7 +424,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                     .filter(([raw]) => raw > 0n)
                   : [];
                 const price = pool.conditional?.price ?? null;
-                const premium = guided && spot && price !== null ? price / spot.price - 1 : null;
+                const premium = spot && price !== null ? price / spot.price - 1 : null;
                 return (
                   <button
                     key={pool.key}
