@@ -14,6 +14,9 @@
  *
  * With `batch` (utils/batchCalls.js) the split, the approvals and the swap
  * are one transaction.
+ *
+ * The same path buys an answer's chance in its prediction pool (the
+ * collateral → the answer's currency token): nothing to split, leaf null.
  */
 
 import { erc20Abi } from 'viem';
@@ -34,7 +37,8 @@ import { PRICE_MOVED_WHILE_SIGNING, SAFE_TRANSACTION_SENT, assertReceiptSucceede
  * @param {object} p.trade quoteSeerSwap result for tokenIn → tokenOut and amountIn
  * @param {number} p.quotedAt Date.now() when `trade` was quoted
  * @param {bigint} p.amountIn raw units of tokenIn the trade spends
- * @param {object} p.leaf the answer traded (proposalFamily.js familyLeaves)
+ * @param {object|null} p.leaf the answer traded (proposalFamily.js familyLeaves);
+ *   null when nothing is split, such as buying a chance with the collateral
  * @param {'company'|'currency'} p.side the side of the answer `tokenIn` is
  * @param {string} p.router FutarchyCategoricalRouter
  * @param {boolean} [p.batch] the wallet supports atomic batches (hooks/useAtomicBatch.js)
@@ -50,11 +54,11 @@ export async function tradeOutcome({
     isSafe = false, useUnlimitedApproval = false, batch = false, onStep,
 }) {
     // The token traded and every token above it that a split could spend.
-    const nodes = [...leaf.path.map(({ node }) => node), leaf.node];
+    const nodes = leaf ? [...leaf.path.map(({ node }) => node), leaf.node] : [];
     const tokens = [tokenIn, ...nodes.map((node) => sourceToken(node, side).address)];
     const held = await Promise.all(tokens.map((token) => publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'balanceOf', args: [account] })));
     const balances = new Map(tokens.map((token, i) => [token.toLowerCase(), held[i]]));
-    const { steps: splits, available } = tradeSplitPlan(leaf, side, amountIn, balances);
+    const { steps: splits, available } = leaf ? tradeSplitPlan(leaf, side, amountIn, balances) : { steps: [], available: held[0] };
     if (available < amountIn) throw new Error(`Insufficient ${collateralSymbol} balance`);
 
     const confirmedMinimum = trade.minimumAmountOut();
