@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getRpcProvider } from '../../../../utils/rpcClient';
 import { fetchOnChainResolutions, resolutionKey } from '../../../../utils/onChainResolution';
-import { categoricalTotals } from '../../../../utils/proposalOutcomes';
+import { categoricalTotals, fetchSpotPrice } from '../../../../utils/proposalOutcomes';
 import { familyNodes, familyResolution, fetchFamilyBalances, fetchFamilyPools, fetchProposalFamily } from '../../../../utils/proposalFamily';
 import { fetchProposalMarketData } from '../../../../services/proposalMarketData';
 import { fetchChainedProposalsFromRegistry } from '../../../../adapters/registryAdapter';
@@ -19,7 +19,8 @@ const FAMILY_RETRY_MS = 10_000;
  *   - pools: the answers the market shows (familyLeaves) with their pools and
  *     chance; allPools: every answer of every proposal, for the liquidity
  *     screens;
- *   - resolution: familyResolution, resolved once a leaf or INVALID won.
+ *   - resolution: familyResolution, resolved once a leaf or INVALID won;
+ *   - spot: the company token's price outside the market (fetchSpotPrice).
  * For a binary proposal isCategorical is false and the page keeps its YES/NO
  * panels; while the proposal is read it is false too. Once the proposal is
  * known to be categorical but its family is not read yet, isCategoricalPending
@@ -38,6 +39,7 @@ export function useCategoricalMarket(config, address) {
   const [isLoadingBalances, setIsLoadingBalances] = useState(false);
   const [balanceError, setBalanceError] = useState(null);
   const [volumeByPool, setVolumeByPool] = useState(null);
+  const [spot, setSpot] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   // A failed read (RPC, or the registry's chainedProposals) leaves no family
@@ -95,6 +97,19 @@ export function useCategoricalMarket(config, address) {
       .catch((error) => console.warn('[useCategoricalMarket] Could not read the outcome pools:', error?.message));
     return () => { cancelled = true; };
   }, [isCategorical, family, chainId, refreshKey]);
+
+  // The company token's price outside the market, which the trade panel
+  // compares each answer's price with. Read once: it moves slowly next to
+  // the gaps it is compared with, and GeckoTerminal limits requests.
+  useEffect(() => {
+    setSpot(null);
+    if (!isCategorical) return undefined;
+    let cancelled = false;
+    fetchSpotPrice(proposal.companyToken, proposal.currencyToken, getRpcProvider(chainId), { chainId })
+      .then((result) => { if (!cancelled) setSpot(result); })
+      .catch((error) => console.warn('[useCategoricalMarket] Could not read the spot price:', error?.message));
+    return () => { cancelled = true; };
+  }, [isCategorical, proposal, chainId]);
 
   // Traded volume is only in the candles indexer: per pool, the side in the
   // answer's currency token. Pool IDs may carry a chain prefix ("100-0x…").
@@ -184,6 +199,7 @@ export function useCategoricalMarket(config, address) {
     allPools: familyPools?.all ?? null,
     totals,
     resolution,
+    spot,
     balances,
     isLoadingBalances,
     balanceError,

@@ -79,6 +79,19 @@ const AMM_ABI = parseAbi([
     'function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16 observationIndex, uint16 observationCardinality, uint16 observationCardinalityNext, uint8 feeProtocol, bool unlocked)',
 ]);
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
+const V2_ABI = parseAbi([
+    'function getPair(address, address) view returns (address)',
+    'function getReserves() view returns (uint112, uint112, uint32)',
+    'function token0() view returns (address)',
+]);
+// Uniswap V2 and the V3 fee tiers on Ethereum, where a token pair such as
+// PNK/WETH trades outside the tier the futarchy pools are created in.
+const SPOT_V2_FACTORY = { 1: '0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f' };
+const SPOT_V3_FEES = [500, 3000, 10000];
+// GeckoTerminal prices a token from its deepest pool on any DEX, such as
+// PNK's Uniswap v4 pool with wstETH, which a direct pair read cannot see.
+const GECKO_TOKEN_PRICE = 'https://api.geckoterminal.com/api/v2/simple/networks';
+const GECKO_NETWORK = { 1: 'eth', 100: 'xdai' };
 
 // Reality.eth separator between question, outcomes, category and language.
 const REALITY_SEPARATOR = '\u241f';
@@ -393,6 +406,62 @@ export async function fetchOutcomePools(proposal, provider, { chainId = 100 } = 
     const addresses = await Promise.all(pairs.map(findPool));
     const pools = await Promise.all(addresses.map((address, i) => readPool(address, pairs[i])));
     return answers.map((row, i) => ({ ...row, conditional: pools[2 * i], prediction: pools[2 * i + 1] }));
+}
+
+/**
+ * Today's price of a company token in its currency, outside the market:
+ * GeckoTerminal's USD prices of the two tokens, each from its deepest pool.
+ * When GeckoTerminal does not answer, the on-chain pool of the pair that
+ * holds the most of the currency, among Uniswap V2 and the V3 tiers on
+ * Ethereum, or the Swapr pool on Gnosis; a V3 pool with no liquidity at its
+ * price is skipped, its price is stale. Both tokens are taken to have 18
+ * decimals, as every collateral the factories take does.
+ * @returns {Promise<{price: number, source: string}|null>} currency per
+ *   company token; source 'GeckoTerminal' or the pool's address; null when
+ *   nothing prices the pair
+ */
+export async function fetchSpotPrice(company, currency, provider, { chainId = 100 } = {}) {
+    const chain = Number(chainId) === 1 ? 1 : 100;
+    try {
+        // A hung request would keep the pools from being read
+        const response = await fetch(`${GECKO_TOKEN_PRICE}/${GECKO_NETWORK[chain]}/token_price/${company},${currency}`, { signal: AbortSignal.timeout(5000) });
+        const prices = (await response.json())?.data?.attributes?.token_prices ?? {};
+        const price = Number(prices[company.toLowerCase()]) / Number(prices[currency.toLowerCase()]);
+        if (Number.isFinite(price) && price > 0) return { price, source: 'GeckoTerminal' };
+    } catch {
+        // Read the pools instead
+    }
+    const amm = AMM_BY_CHAIN[chain];
+    const orNull = (promise) => promise.catch(() => null);
+    const concentrated = async (address) => {
+        if (!address || address === ZERO_ADDRESS) return null;
+        const [token0, liquidity, state, depth] = await Promise.all([
+            read(provider, address, AMM_ABI, 'token0'),
+            read(provider, address, AMM_ABI, 'liquidity'),
+            read(provider, address, AMM_ABI, amm.fee ? 'slot0' : 'globalState'),
+            read(provider, currency, ERC20_ABI, 'balanceOf', [address]),
+        ]);
+        return liquidity > 0n ? { address, price: poolPrice(state[0], token0, company), depth } : null;
+    };
+    const constantProduct = async (factory) => {
+        const address = await read(provider, factory, V2_ABI, 'getPair', [company, currency]);
+        if (address === ZERO_ADDRESS) return null;
+        const [[reserve0, reserve1], token0] = await Promise.all([
+            read(provider, address, V2_ABI, 'getReserves'),
+            read(provider, address, V2_ABI, 'token0'),
+        ]);
+        const [companyReserve, depth] = token0.toLowerCase() === company.toLowerCase() ? [reserve0, reserve1] : [reserve1, reserve0];
+        return companyReserve > 0n ? { address, price: Number(depth) / Number(companyReserve), depth } : null;
+    };
+    const pools = await Promise.all([
+        ...(amm.fee
+            ? SPOT_V3_FEES.map((fee) => orNull(read(provider, amm.factory, AMM_ABI, 'getPool', [company, currency, fee]).then(concentrated)))
+            : [orNull(read(provider, amm.factory, AMM_ABI, 'poolByPair', [company, currency]).then(concentrated))]),
+        ...(SPOT_V2_FACTORY[chain] ? [orNull(constantProduct(SPOT_V2_FACTORY[chain]))] : []),
+    ]);
+    const deepest = pools.filter((pool) => pool && Number.isFinite(pool.price) && pool.price > 0)
+        .sort((a, b) => (b.depth > a.depth ? 1 : b.depth < a.depth ? -1 : 0))[0];
+    return deepest ? { price: deepest.price, source: deepest.address } : null;
 }
 
 /**
