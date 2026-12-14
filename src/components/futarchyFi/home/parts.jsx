@@ -1,6 +1,7 @@
 import { Badge, MoreArrow, cn, moreLinkClass } from '@seer-pm/ui-kit';
 import { useEffect, useRef, useState } from 'react';
 import { formatSignal, SIGNAL_LINEAR } from '../../../utils/futarchySignal';
+import { formatSmallPrice } from '../../../utils/smallPrice';
 
 /**
  * What the page calls a proposal: its code, else for a categorical one its
@@ -145,7 +146,7 @@ export function ForkGlyph({ value, band = 0, width = 96, className }) {
 export function formatPrice(v) {
     if (v === null || v === undefined || !Number.isFinite(v)) return '—';
     // Four decimals would show a price under 0.001 as 0.0000 or one digit, such as PNK in wstETH
-    if (v !== 0 && Math.abs(v) < 0.001) return v.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+    if (v !== 0 && Math.abs(v) < 0.001) return formatSmallPrice(v);
     return v.toLocaleString('en-US', { minimumFractionDigits: v < 1 ? 4 : 2, maximumFractionDigits: v < 1 ? 4 : 2 });
 }
 

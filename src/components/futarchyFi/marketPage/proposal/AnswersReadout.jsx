@@ -65,7 +65,7 @@ export default function AnswersReadout({ pools, resolution, token, currency, twa
                                         {winnerKey === row.key && <Badge tone="pass">Won</Badge>}
                                         {!resolution?.resolved && priceLeader?.index === i && <Badge tone="violet">Highest {token} price</Badge>}
                                     </span>
-                                    <span className="text-right font-mono text-lead tabular-nums">
+                                    <span className="text-right font-mono text-lead tabular-nums" title={price === null ? undefined : String(price)}>
                                         {price === null ? <span className="text-ui text-fg-2">No pool</span> : formatPrice(price)}
                                     </span>
                                     <span className="text-caption text-fg-2 xl:text-right">
