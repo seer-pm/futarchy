@@ -41,7 +41,9 @@ const SubgraphTradesDataLayer = ({
     const [countdown, setCountdown] = useState(REFRESH_INTERVAL / 1000);
     const [isSyncing, setIsSyncing] = useState(false);
 
-    const { address, isConnected } = useAccount();
+    const { address } = useAccount();
+    // My trades without a wallet: nothing to read, or the query would return everyone's trades
+    const needsWallet = showMyTrades && !address;
     const intervalRef = useRef(null);
     const countdownRef = useRef(null);
     // The proposal's pool addresses once read (null until then). A ref, not
@@ -59,6 +61,13 @@ const SubgraphTradesDataLayer = ({
         if (!proposalId) {
             // Config not ready yet - keep loading state, don't set error
             console.log('[SubgraphTradesDataLayer] Waiting for proposalId...');
+            return;
+        }
+
+        if (needsWallet) {
+            setTrades([]);
+            setError(null);
+            setIsLoading(false);
             return;
         }
 
@@ -109,7 +118,7 @@ const SubgraphTradesDataLayer = ({
             const result = await fetchFormattedTrades(
                 chainId,
                 pools,
-                showMyTrades && address ? address : null,
+                showMyTrades ? address : null,
                 limit
             );
 
@@ -133,7 +142,7 @@ const SubgraphTradesDataLayer = ({
             setIsLoading(false);
             setIsSyncing(false);
         }
-    }, [chainId, proposalId, proposalIdsKey, showMyTrades, address, limit]);
+    }, [chainId, proposalId, proposalIdsKey, showMyTrades, address, needsWallet, limit]);
 
     // Another proposal, or a family's proposals arriving after the page's
     // own: read their pools again.
@@ -224,8 +233,9 @@ const SubgraphTradesDataLayer = ({
     // ALWAYS sort trades by date descending (newest first) before rendering
     // This ensures correct order regardless of how the API returns them
     const sortedTrades = useMemo(() => {
-        return [...trades].sort((a, b) => b.date - a.date);
-    }, [trades]);
+        // A read started before the wallet disconnected may still land
+        return needsWallet ? [] : [...trades].sort((a, b) => b.date - a.date);
+    }, [trades, needsWallet]);
 
     // Loading state
     if (isLoading) {
@@ -288,7 +298,7 @@ const SubgraphTradesDataLayer = ({
                     </div>
                 </div>}
                 <div className="flex items-center justify-center py-12 text-fg-2">
-                    {showMyTrades && !isConnected
+                    {needsWallet
                         ? 'Connect wallet to view your trades'
                         : showMyTrades
                             ? 'You have no trades for this proposal'
