@@ -486,7 +486,7 @@ const SubgraphTradesDataLayer = ({
                                 </span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
-                                <div className="min-w-0 text-xs">
+                                <div className="min-w-0 text-xs wrap-anywhere">
                                     <span className="text-futarchyGray12 dark:text-futarchyGray112">
                                         {trade.amount.tokenIN.value} {trade.amount.tokenIN.symbol}
                                     </span>

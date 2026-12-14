@@ -19,3 +19,13 @@ export function formatSmallPrice(value) {
     const zeros = [...String(match[1].length)].map((digit) => SUBSCRIPT[digit]).join('');
     return `${sign}0.0${zeros}${match[2]}`;
 }
+
+/**
+ * The full price for a tooltip, since a formatted price drops digits.
+ *
+ * @param {number | null | undefined} value
+ * @returns {string | undefined}
+ */
+export function priceTitle(value) {
+    return Number.isFinite(value) ? String(value) : undefined;
+}

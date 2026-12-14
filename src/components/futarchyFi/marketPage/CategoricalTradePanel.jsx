@@ -8,7 +8,7 @@ import { CHANCE_TOLERANCE, chancePrice, chanceReference, guidedOutcomes, guidedT
 import { tradeOutcome } from '../../../utils/outcomeTrade';
 import { formatWith } from '../../../utils/precisionFormatter';
 import { tradeSplitPlan } from '../../../utils/proposalFamily';
-import { formatSmallPrice } from '../../../utils/smallPrice';
+import { formatSmallPrice, priceTitle } from '../../../utils/smallPrice';
 import { CATEGORICAL_ROUTER_BY_CHAIN } from '../../../utils/proposalOutcomes';
 import { describeRedeemError } from '../../../utils/redeemPlan';
 import { quoteSeerSwap } from '../../../utils/seerSwap';
@@ -564,7 +564,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                         </dd>
                         <dt>{isChance ? 'Average price' : 'Price'}</dt>
                         <dd>
-                          {isChance ? pct(tradePrice) : `${formatPrice(tradePrice)} ${symbols.currency}`}
+                          {isChance ? pct(tradePrice) : <span title={priceTitle(tradePrice)}>{formatPrice(tradePrice)} {symbols.currency}</span>}
                           {isChance && <span className="block font-sans text-xs text-fg-2">chance {pct(row.chance)}</span>}
                         </dd>
                         {impact !== null && (
@@ -617,7 +617,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                     You {bought ? 'bought' : 'sold'} {(known || !bought) && `${format(company)} `}{symbols.company} {bought ? `if ${answer} wins` : `conditional on ${answer}`}
                     {known && (
                       <span className="block text-xs text-fg-2">
-                        {bought ? 'for' : 'and received'} {format(currency)} {symbols.currency}{!bought && ` if ${answer} wins`} · price {formatPrice(price)} {symbols.currency}
+                        {bought ? 'for' : 'and received'} {format(currency)} {symbols.currency}{!bought && ` if ${answer} wins`} · price <span title={priceTitle(price)}>{formatPrice(price)}</span> {symbols.currency}
                       </span>
                     )}
                   </p>

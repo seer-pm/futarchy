@@ -1,6 +1,7 @@
 import { Badge, cn } from '@seer-pm/ui-kit';
 import { formatSignal, gapPct } from '../../../../utils/futarchySignal';
 import { formatDate, formatPrice } from '../../home/parts';
+import { priceTitle } from '../../../../utils/smallPrice';
 import { answerColor } from '../answerColor';
 import { hoursText } from './SignalReadout';
 
@@ -72,7 +73,7 @@ export default function AnswersReadout({ pools, resolution, token, currency, twa
                                         {row.chance === null ? 'No prediction pool' : `Chance ${percent(row.chance)}`}
                                     </span>
                                     <span className="text-right font-mono text-caption tabular-nums text-fg-2">
-                                        {hasTwap && (tw === null ? '—' : <>TWAP <span className={cn(twapLeader?.index === i && 'text-fg')}>{formatPrice(tw)}</span></>)}
+                                        {hasTwap && (tw === null ? '—' : <>TWAP <span className={cn(twapLeader?.index === i && 'text-fg')} title={priceTitle(tw)}>{formatPrice(tw)}</span></>)}
                                     </span>
                                 </button>
                             </li>
