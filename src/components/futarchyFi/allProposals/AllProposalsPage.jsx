@@ -8,6 +8,7 @@ import QuietLinks from '../../site/QuietLinks';
 import { useSiteHeader } from '../../site/siteHeader';
 import SignalChart from '../home/SignalChart';
 import { LoadError, StateBadge, formatPrice, proposalLabel } from '../home/parts';
+import { priceTitle } from '../../../utils/smallPrice';
 import { useFutarchyHome } from '../home/useFutarchyHome';
 import { RULES, formatSignal } from '../../../utils/futarchySignal';
 
@@ -174,8 +175,8 @@ function ProposalTable({ proposals }) {
                                     <Link href={p.href} title={p.title} className="block truncate text-fg no-underline hover:underline max-md:max-w-32">{label}</Link>
                                 </th>
                                 <td className={wide}>{p.orgName}</td>
-                                <td className={cn('text-right!', wide)}>{formatPrice(p.pass)}</td>
-                                <td className={cn('text-right!', wide)}>{formatPrice(p.fail)}{p.currency && p.fail !== null ? ` ${p.currency}` : ''}</td>
+                                <td className={cn('text-right!', wide)} title={priceTitle(p.pass)}>{formatPrice(p.pass)}</td>
+                                <td className={cn('text-right!', wide)} title={priceTitle(p.fail)}>{formatPrice(p.fail)}{p.currency && p.fail !== null ? ` ${p.currency}` : ''}</td>
                                 <td className="text-right!">
                                     {p.signal ? (
                                         <>

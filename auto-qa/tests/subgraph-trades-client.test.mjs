@@ -30,15 +30,16 @@
  *      missing preserves {id, name:null, type:null, outcomeSide:null}
  *      shape so downstream reads don't throw.
  *
- *   6. Field swap convention — UI's tokenIN means "what user RECEIVES"
- *      (so it's swap.tokenOut). UI's tokenOUT means "what user GIVES"
- *      (swap.tokenIn). Comment in source explains the inversion. A
- *      regression that uses subgraph-native naming would flip every
- *      buy/sell shown in the UI.
+ *   6. Field swap convention — the indexer's tokenIn/amountIn is what the
+ *      trader RECEIVED and tokenOut/amountOut what they GAVE (checked
+ *      against on-chain transfers on both chains). UI's tokenIN is what
+ *      the user GIVES (swap.tokenOut), tokenOUT what they RECEIVE
+ *      (swap.tokenIn), so a row reads given → received.
  *
  *   7. BUY/SELL classification — role-based first (YES_COMPANY /
- *      NO_COMPANY / COMPANY), symbol-regex fallback `^(YES|NO)[_\s-]`.
- *      The "buy" side is when user RECEIVES a company token.
+ *      NO_COMPANY / COMPANY / ANSWER_COMPANY), symbol-regex fallback
+ *      `^(YES|NO)[_\s-]`. The "buy" side is when the trader RECEIVES the
+ *      company token: the indexer's tokenIn.
  *
  *   8. Event side detection — outcomeSide first (lowercased), then
  *      symbol startsWith YES/NO fallback. Default 'neutral'.
@@ -58,6 +59,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { formatSmallPrice } from '../../src/utils/smallPrice.js';
 
 const SRC = readFileSync(
     new URL('../../src/utils/subgraphTradesClient.js', import.meta.url),
@@ -113,7 +115,7 @@ function formatPrice(price, poolType) {
         return `${percentage}%`;
     }
     if (num !== 0 && Math.abs(num) < 0.001) {
-        return num.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+        return formatSmallPrice(num);
     }
     return num.toFixed(4);
 }
@@ -130,15 +132,15 @@ function classifyBuy(swap) {
     const isCompanyRole = (r) =>
         r === 'YES_COMPANY' || r === 'NO_COMPANY' || r === 'COMPANY' || r === 'ANSWER_COMPANY';
 
-    if (isCompanyRole(tOutRole) && !isCompanyRole(tInRole)) return true;
-    if (isCompanyRole(tInRole) && !isCompanyRole(tOutRole)) return false;
+    if (isCompanyRole(tInRole) && !isCompanyRole(tOutRole)) return true;
+    if (isCompanyRole(tOutRole) && !isCompanyRole(tInRole)) return false;
 
     const tokenInSymbol = swap.tokenIn?.symbol?.toUpperCase() || '';
     const tokenOutSymbol = swap.tokenOut?.symbol?.toUpperCase() || '';
     const tokenInIsConditional = /^(YES|NO)[_\s-]/.test(tokenInSymbol);
     const tokenOutIsConditional = /^(YES|NO)[_\s-]/.test(tokenOutSymbol);
 
-    return tokenOutIsConditional && !tokenInIsConditional;
+    return tokenInIsConditional && !tokenOutIsConditional;
 }
 
 function classifyEventSide(swap) {
@@ -256,91 +258,86 @@ test('no client-side stitching remains — a second pools query would be dead we
 
 // ───── 6. Field swap convention ─────
 
-test('UI tokenIN comes FROM swap.tokenOut (user receives) — inversion preserved', () => {
+test('UI tokenIN comes FROM swap.tokenOut (what the trader gave)', () => {
     assert.match(SRC, /tokenIN:\s*\{[^}]*symbol:\s*swap\.tokenOut\?\.symbol/);
     assert.match(SRC, /tokenIN:\s*\{[^}]*value:\s*formatAmount\(swap\.amountOut\)/);
 });
 
-test('UI tokenOUT comes FROM swap.tokenIn (user gives) — inversion preserved', () => {
+test('UI tokenOUT comes FROM swap.tokenIn (what the trader received)', () => {
     assert.match(SRC, /tokenOUT:\s*\{[^}]*symbol:\s*swap\.tokenIn\?\.symbol/);
     assert.match(SRC, /tokenOUT:\s*\{[^}]*value:\s*formatAmount\(swap\.amountIn\)/);
 });
 
-test('inversion explainer comment is present (load-bearing for new contributors)', () => {
-    assert.match(SRC, /tokenIN\s*=\s*what user RECEIVES/i);
-    assert.match(SRC, /tokenOUT\s*=\s*what user GIVES/i);
+test('the explainer comment states the indexer direction (load-bearing for new contributors)', () => {
+    assert.match(SRC, /tokenIN\s*=\s*what user GIVES/i);
+    assert.match(SRC, /tokenOUT\s*=\s*what user RECEIVES/i);
 });
 
 // ───── 7. BUY/SELL classification ─────
 
-test('classifyBuy: role-based — out=YES_COMPANY, in=non-company → buy', () => {
+test('classifyBuy: source tests the indexer tokenIn (received) for the company role first', () => {
+    assert.match(SRC, /if \(isCompanyRole\(tInRole\) && !isCompanyRole\(tOutRole\)\) \{\s*isBuy = true;/);
+    assert.match(SRC, /isBuy = tokenInIsConditional && !tokenOutIsConditional;/);
+});
+
+test('classifyBuy: the Kleros President sale of 26,369.98 PNK for 0.1423 WETH is a sell', () => {
+    // Indexer row of 0x952b6f5a…b6b1 on mainnet: the trader gave CLEMENT_LESAEGE_PNK
+    // (tokenOut) and received CLEMENT_LESAEGE_WETH (tokenIn), as its transfers show.
+    const sale = {
+        tokenIn: { role: 'ANSWER_CURRENCY', symbol: 'CLEMENT_LESAEGE_WETH' },
+        tokenOut: { role: 'ANSWER_COMPANY', symbol: 'CLEMENT_LESAEGE_PNK' },
+    };
+    assert.equal(classifyBuy(sale), false);
+    assert.equal(classifyBuy({ tokenIn: sale.tokenOut, tokenOut: sale.tokenIn }), true);
+});
+
+test('classifyBuy: role-based — received YES_COMPANY for collateral → buy', () => {
     const swap = {
-        tokenIn: { role: 'COLLATERAL', symbol: 'sDAI' },
-        tokenOut: { role: 'YES_COMPANY', symbol: 'YES_FOO' },
+        tokenIn: { role: 'YES_COMPANY', symbol: 'YES_FOO' },
+        tokenOut: { role: 'COLLATERAL', symbol: 'sDAI' },
     };
     assert.equal(classifyBuy(swap), true);
 });
 
-test('classifyBuy: role-based — in=NO_COMPANY, out=non-company → sell', () => {
+test('classifyBuy: role-based — gave NO_COMPANY for collateral → sell', () => {
     const swap = {
-        tokenIn: { role: 'NO_COMPANY', symbol: 'NO_FOO' },
-        tokenOut: { role: 'COLLATERAL', symbol: 'sDAI' },
+        tokenIn: { role: 'COLLATERAL', symbol: 'sDAI' },
+        tokenOut: { role: 'NO_COMPANY', symbol: 'NO_FOO' },
     };
     assert.equal(classifyBuy(swap), false);
 });
 
 test('classifyBuy: a categorical answer\'s ANSWER_COMPANY counts as the company side, in source too', () => {
     assert.match(SRC, /r === 'ANSWER_COMPANY'/);
-    const swap = {
-        tokenIn: { role: 'ANSWER_COMPANY', symbol: 'REMOVED_WETH' },
-        tokenOut: { role: 'ANSWER_CURRENCY', symbol: 'REMOVED_sDAI' },
-    };
-    assert.equal(classifyBuy(swap), false);
-    assert.equal(classifyBuy({ tokenIn: swap.tokenOut, tokenOut: swap.tokenIn }), true);
 });
 
 test('classifyBuy: role-based — bare COMPANY also counts', () => {
     const swap = {
-        tokenIn: { role: '', symbol: 'sDAI' },
-        tokenOut: { role: 'COMPANY', symbol: 'FOO' },
+        tokenIn: { role: 'COMPANY', symbol: 'FOO' },
+        tokenOut: { role: '', symbol: 'sDAI' },
     };
     assert.equal(classifyBuy(swap), true);
 });
 
-test('classifyBuy: symbol fallback when roles ambiguous — out is YES_, in is bare → buy', () => {
-    const swap = {
-        tokenIn: { role: '', symbol: 'sDAI' },
-        tokenOut: { role: '', symbol: 'YES_FOO' },
-    };
-    assert.equal(classifyBuy(swap), true);
+test('classifyBuy: symbol fallback when roles are missing — received YES_ for a bare token → buy', () => {
+    assert.equal(classifyBuy({ tokenIn: { role: '', symbol: 'YES_FOO' }, tokenOut: { role: '', symbol: 'sDAI' } }), true);
+    assert.equal(classifyBuy({ tokenIn: { role: '', symbol: 'NO-FOO' }, tokenOut: { role: '', symbol: 'sDAI' } }), true);
+    assert.equal(classifyBuy({ tokenIn: { role: '', symbol: 'sDAI' }, tokenOut: { role: '', symbol: 'YES_FOO' } }), false);
 });
 
-test('classifyBuy: symbol fallback — out is NO-, in is bare → buy', () => {
-    const swap = {
-        tokenIn: { role: '', symbol: 'sDAI' },
-        tokenOut: { role: '', symbol: 'NO-FOO' },
-    };
-    assert.equal(classifyBuy(swap), true);
-});
-
-test('classifyBuy: symbol fallback — both YES_ → known-flawed (returns false)', () => {
-    // Source comment: "This old logic was flawed if BOTH were YES_."
-    // The comment acknowledges the fallback can't disambiguate when
-    // both sides are conditional. Pinned to make the limitation
-    // visible — fix would need to compare against pool.outcomeSide.
+test('classifyBuy: symbol fallback — both conditional cannot be told apart (returns false)', () => {
     const swap = {
         tokenIn: { role: '', symbol: 'YES_A' },
         tokenOut: { role: '', symbol: 'YES_B' },
     };
-    // Both conditional → tokenOutIsConditional && !tokenInIsConditional = false
     assert.equal(classifyBuy(swap), false);
 });
 
 test('classifyBuy: regex requires _, space, or - separator after YES/NO', () => {
     // YESCOIN should NOT match — it's not a conditional token.
     const swap = {
-        tokenIn: { role: '', symbol: 'sDAI' },
-        tokenOut: { role: '', symbol: 'YESCOIN' },
+        tokenIn: { role: '', symbol: 'YESCOIN' },
+        tokenOut: { role: '', symbol: 'sDAI' },
     };
     assert.equal(classifyBuy(swap), false);
 });
@@ -429,11 +426,23 @@ test('formatPrice: non-PREDICTION → toFixed(4)', () => {
 
 test('formatPrice: a price under 0.001 keeps four significant digits, not 0.0000', () => {
     // 10 WETH for 2,501,070.77 PNK, the Kleros President market's first trade
-    assert.equal(formatPrice(String(10 / 2501070.77323), 'CONDITIONAL'), '0.000003998');
+    assert.equal(formatPrice(String(10 / 2501070.77323), 'CONDITIONAL'), '0.0₅3998');
     assert.equal(formatPrice('0.0009996', 'CONDITIONAL'), '0.0009996');
     assert.equal(formatPrice('0.001', 'CONDITIONAL'), '0.0010');
     assert.equal(formatPrice('0', 'CONDITIONAL'), '0.0000');
-    assert.match(SRC, /Math\.abs\(num\) < 0\.001\)[\s\S]{0,120}maximumSignificantDigits: 4/);
+    assert.match(SRC, /Math\.abs\(num\) < 0\.001\) \{\s*return formatSmallPrice\(num\);/);
+});
+
+test('formatSmallPrice: zeros from four on are counted in a subscript', () => {
+    assert.equal(formatSmallPrice(0.000005395), '0.0₅5395');
+    assert.equal(formatSmallPrice(0.00009999), '0.0₄9999');
+    // Three zeros stay as they are
+    assert.equal(formatSmallPrice(0.0009996), '0.0009996');
+    // Rounding to four digits can add a zero: 0.00009999 5 → 0.0001000
+    assert.equal(formatSmallPrice(0.000099995), '0.0001000');
+    // Two-digit counts and negatives
+    assert.equal(formatSmallPrice(1.234e-13), '0.0₁₂1234');
+    assert.equal(formatSmallPrice(-0.000005395), '-0.0₅5395');
 });
 
 test('formatPrice: NaN → "0" regardless of poolType', () => {

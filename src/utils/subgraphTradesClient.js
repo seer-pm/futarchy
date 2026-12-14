@@ -9,6 +9,7 @@ import { SUBGRAPH_ENDPOINTS } from '../config/subgraphEndpoints';
 import { fetchConditionalPools } from '../services/conditionalPools';
 import { formatTokenAmount } from './precisionFormatter';
 import { computeExecutionPrice } from './marketPageUtils.mjs';
+import { formatSmallPrice } from './smallPrice.js';
 
 const ENDPOINTS = SUBGRAPH_ENDPOINTS;
 
@@ -151,9 +152,10 @@ function formatPrice(price, poolType) {
 
     // For conditional pools, show as regular price. Four decimals would show
     // a price under 0.001, such as PNK in WETH, as 0.0000: those get four
-    // significant digits instead (as home/parts formatPrice).
+    // significant digits instead, long runs of zeros in a subscript
+    // (smallPrice.js, as home/parts formatPrice).
     if (num !== 0 && Math.abs(num) < 0.001) {
-        return num.toLocaleString('en-US', { minimumSignificantDigits: 4, maximumSignificantDigits: 4 });
+        return formatSmallPrice(num);
     }
     return num.toFixed(4);
 }
@@ -170,9 +172,12 @@ export function convertSwapToTradeFormat(swap, chainId) {
     const timestamp = parseInt(swap.timestamp) * 1000; // Convert to ms
     const explorerBase = EXPLORERS[chainId] || EXPLORERS[100];
 
-    // Determine buy/sell based on token ROLES first, then fall back to symbols
-    // Buy = User RECEIVES Outcome Token (tokenOut)
-    // Sell = User GIVES Outcome Token (tokenIn)
+    // Determine buy/sell based on token ROLES first, then fall back to symbols.
+    // The indexer's tokenIn/amountIn is what the trader RECEIVED and its
+    // tokenOut/amountOut what they GAVE (checked against the transactions'
+    // transfers on both chains), so:
+    // Buy = the trader receives the company token (indexer's tokenIn)
+    // Sell = the trader gives the company token (indexer's tokenOut)
 
     // Check Roles
     const tInRole = swap.tokenIn?.role || '';
@@ -184,26 +189,21 @@ export function convertSwapToTradeFormat(swap, chainId) {
 
     let isBuy = false;
 
-    if (isCompanyRole(tOutRole) && !isCompanyRole(tInRole)) {
+    if (isCompanyRole(tInRole) && !isCompanyRole(tOutRole)) {
         isBuy = true; // Receiving Company Token = Buy
-    } else if (isCompanyRole(tInRole) && !isCompanyRole(tOutRole)) {
+    } else if (isCompanyRole(tOutRole) && !isCompanyRole(tInRole)) {
         isBuy = false; // Giving Company Token = Sell
     } else {
-        // Fallback to Symbol Regex if Roles missing or ambiguous
-        // If receiving (IN) a conditional token (YES_/NO_), it's a buy
+        // Fallback to Symbol Regex if Roles missing or ambiguous:
+        // receiving (indexer's tokenIn) a conditional token (YES_/NO_) and
+        // giving a bare one is a buy. Both conditional cannot be told apart.
         const tokenInSymbol = swap.tokenIn?.symbol?.toUpperCase() || '';
         const tokenOutSymbol = swap.tokenOut?.symbol?.toUpperCase() || '';
 
         const tokenInIsConditional = /^(YES|NO)[_\s-]/.test(tokenInSymbol);
         const tokenOutIsConditional = /^(YES|NO)[_\s-]/.test(tokenOutSymbol);
 
-        // This old logic was flawed if BOTH were YES_.
-        // Improved Regex Fallback: Assume the one that matches Outcome Side is the Company Token
-        const side = swap.pool?.outcomeSide?.toUpperCase() || '';
-
-        // If symbols are ambiguous, standard fallback:
-        // Buy if Out is conditional and In is NOT
-        isBuy = tokenOutIsConditional && !tokenInIsConditional;
+        isBuy = tokenInIsConditional && !tokenOutIsConditional;
     }
 
     // Determine event side (YES/NO) from the pool or token symbols
@@ -229,10 +229,10 @@ export function convertSwapToTradeFormat(swap, chainId) {
             operationSide: isBuy ? 'buy' : 'sell'
         },
         amount: {
-            // Note: In subgraph, amountIn = what user gave, amountOut = what user received
-            // For UI consistency with Supabase format:
-            // tokenIN = what user RECEIVES (subgraph's amountOut/tokenOut)
-            // tokenOUT = what user GIVES (subgraph's amountIn/tokenIn)
+            // The indexer's amountOut is what the trader gave, amountIn what
+            // they received. The UI reads tokenIN → tokenOUT as the trade:
+            // tokenIN = what user GIVES (indexer's amountOut/tokenOut)
+            // tokenOUT = what user RECEIVES (indexer's amountIn/tokenIn)
             tokenIN: {
                 symbol: swap.tokenOut?.symbol || 'UNKNOWN',
                 value: formatAmount(swap.amountOut),
@@ -248,6 +248,8 @@ export function convertSwapToTradeFormat(swap, chainId) {
         // is the pool price *after* the trade. Falls back to the pool price
         // when the company side can't be identified (e.g. prediction pools).
         price: formatPrice(computeExecutionPrice(swap) ?? swap.price, poolType),
+        // The unrounded price, for the tooltip of a price shown in short
+        priceExact: String(computeExecutionPrice(swap) ?? swap.price),
         date: timestamp,
         transactionLink: `${explorerBase}${swap.transactionHash}`,
         poolAddress: swap.pool?.id,

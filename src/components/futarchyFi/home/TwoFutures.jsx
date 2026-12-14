@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChartTip, ChartZoomControls, chartBoxClass, cn, useChartZoom } from '@seer-pm/ui-kit';
 import { candleSeries, formatSignal, gapSeries } from '../../../utils/futarchySignal';
 import { formatDate, formatDayMonth, formatPrice, niceTicks, usePhone, useWidth } from './parts';
+import { priceTitle } from '../../../utils/smallPrice';
 import styles from './home.module.css';
 
 /* One proposal's pass and fail prices, hourly. Top: both prices over the
@@ -290,8 +291,8 @@ export default function TwoFutures({ proposal: p, candles }) {
             </div>
             <p aria-hidden className={cn('mt-2 flex flex-wrap gap-x-4 gap-y-2 font-mono text-caption tabular-nums', styles.fade)} style={{ '--fade-delay': '1000ms' }}>
                 <span>{formatDate(ft)}</span>
-                <span className="text-pass">Pass {formatPrice(fv.y)}</span>
-                <span className="text-fail">Fail {formatPrice(fv.n)}</span>
+                <span className="text-pass" title={priceTitle(fv.y)}>Pass {formatPrice(fv.y)}</span>
+                <span className="text-fail" title={priceTitle(fv.n)}>Fail {formatPrice(fv.n)}</span>
                 <span>Gap {formatSignal(fv.g, 3)}</span>
             </p>
             {tip && !zoom.dragging && (

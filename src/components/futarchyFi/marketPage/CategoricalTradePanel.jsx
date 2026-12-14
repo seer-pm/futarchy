@@ -8,6 +8,7 @@ import { CHANCE_TOLERANCE, chancePrice, chanceReference, guidedOutcomes, guidedT
 import { tradeOutcome } from '../../../utils/outcomeTrade';
 import { formatWith } from '../../../utils/precisionFormatter';
 import { tradeSplitPlan } from '../../../utils/proposalFamily';
+import { formatSmallPrice, priceTitle } from '../../../utils/smallPrice';
 import { CATEGORICAL_ROUTER_BY_CHAIN } from '../../../utils/proposalOutcomes';
 import { describeRedeemError } from '../../../utils/redeemPlan';
 import { quoteSeerSwap } from '../../../utils/seerSwap';
@@ -24,8 +25,9 @@ const SLIPPAGE_OPTIONS_BPS = [50, 100, 300];
 // The tab the reader last chose, for every categorical market
 const TAB_STORAGE_KEY = 'futarchy:categorical-trade-tab';
 
-// Four significant digits: a company token can be worth 0.02 of the currency.
-const formatPrice = (value) => String(Number(value.toPrecision(4)));
+// Four significant digits: a company token can be worth 0.02 of the currency,
+// or 0.000005 (smallPrice.js).
+const formatPrice = (value) => (value !== 0 && Math.abs(value) < 0.001 ? formatSmallPrice(value) : String(Number(value.toPrecision(4))));
 const toNumber = (raw) => Number(formatUnits(raw ?? 0n, DECIMALS));
 const format = (raw) => formatWith(toNumber(raw), 'balance');
 const pct = (value) => `${(value * 100).toFixed(Math.abs(value) < 0.1 ? 1 : 0)}%`;
@@ -453,7 +455,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                       </span>
                     ) : (
                       <span className="ml-auto shrink-0 text-right">
-                        <b className="font-mono font-normal tabular-nums">{price !== null ? formatAnswerPrice(price) : '—'}</b>
+                        <b className="font-mono font-normal tabular-nums" title={price !== null ? String(price) : undefined}>{price !== null ? formatAnswerPrice(price) : '—'}</b>
                         {premium !== null && (
                           <span className={cn('block text-xs', premium > 0.1 ? 'text-pos' : 'text-fg-2')}>
                             {premium >= 0 ? '+' : '−'}{pct(Math.abs(premium))} vs today
@@ -466,7 +468,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
               })}
               {spot && (
                 <p className="text-xs text-fg-2">
-                  {symbols.company} today: <span className="font-mono tabular-nums">{formatAnswerPrice(spot.price)}</span> {symbols.currency} · {spot.source === 'GeckoTerminal' ? 'GeckoTerminal' : 'on-chain pool'}
+                  {symbols.company} today: <span className="font-mono tabular-nums" title={String(spot.price)}>{formatAnswerPrice(spot.price)}</span> {symbols.currency} · {spot.source === 'GeckoTerminal' ? 'GeckoTerminal' : 'on-chain pool'}
                 </p>
               )}
             </div>
@@ -562,7 +564,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                         </dd>
                         <dt>{isChance ? 'Average price' : 'Price'}</dt>
                         <dd>
-                          {isChance ? pct(tradePrice) : `${formatPrice(tradePrice)} ${symbols.currency}`}
+                          {isChance ? pct(tradePrice) : <span title={priceTitle(tradePrice)}>{formatPrice(tradePrice)} {symbols.currency}</span>}
                           {isChance && <span className="block font-sans text-xs text-fg-2">chance {pct(row.chance)}</span>}
                         </dd>
                         {impact !== null && (
@@ -615,7 +617,7 @@ const CategoricalTradePanel = ({ categorical, config, address, selectedKey, onSe
                     You {bought ? 'bought' : 'sold'} {(known || !bought) && `${format(company)} `}{symbols.company} {bought ? `if ${answer} wins` : `conditional on ${answer}`}
                     {known && (
                       <span className="block text-xs text-fg-2">
-                        {bought ? 'for' : 'and received'} {format(currency)} {symbols.currency}{!bought && ` if ${answer} wins`} · price {formatPrice(price)} {symbols.currency}
+                        {bought ? 'for' : 'and received'} {format(currency)} {symbols.currency}{!bought && ` if ${answer} wins`} · price <span title={priceTitle(price)}>{formatPrice(price)}</span> {symbols.currency}
                       </span>
                     )}
                   </p>

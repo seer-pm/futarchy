@@ -6,6 +6,7 @@ import OrganizationManagerModal from '../../debug/OrganizationManagerModal';
 import { useSiteHeader } from '../../site/siteHeader';
 import SignalChart from '../home/SignalChart';
 import { AnswerPrices, ForkGlyph, LoadError, SignalValue, StateBadge, formatDate, formatPrice, proposalLabel } from '../home/parts';
+import { priceTitle } from '../../../utils/smallPrice';
 import { useFutarchyHome } from '../home/useFutarchyHome';
 import { getFlmPathForOrg } from '../../../utils/flm';
 
@@ -129,8 +130,8 @@ function ProposalCard({ proposal: p }) {
                     <span className="mt-auto flex items-center gap-3 border-t border-line pt-3">
                         <ForkGlyph value={p.signal?.value ?? null} band={p.rule.band} width={88} />
                         <span className="grid gap-0.5 font-mono text-caption tabular-nums">
-                            <span className="text-pass">Pass {formatPrice(p.pass)}</span>
-                            <span className="text-fail">Fail {formatPrice(p.fail)}</span>
+                            <span className="text-pass" title={priceTitle(p.pass)}>Pass {formatPrice(p.pass)}</span>
+                            <span className="text-fail" title={priceTitle(p.fail)}>Fail {formatPrice(p.fail)}</span>
                         </span>
                         <SignalValue proposal={p} caption={p.signal?.source ?? ''} className="ml-auto" />
                     </span>

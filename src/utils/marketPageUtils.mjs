@@ -90,8 +90,9 @@ export function computeExecutionPrice(swap) {
     if (!(amountIn > 0) || !(amountOut > 0)) return null;
     const inIsCompany = isCompanyRole(swap.tokenIn?.role || '');
     const outIsCompany = isCompanyRole(swap.tokenOut?.role || '');
-    if (outIsCompany && !inIsCompany) return amountIn / amountOut; // buy: paid currency for company
-    if (inIsCompany && !outIsCompany) return amountOut / amountIn; // sell: got currency for company
+    // The indexer's tokenIn is what the trader received, tokenOut what they gave
+    if (outIsCompany && !inIsCompany) return amountIn / amountOut; // sell: got currency for company
+    if (inIsCompany && !outIsCompany) return amountOut / amountIn; // buy: paid currency for company
     return null;
 }
 
