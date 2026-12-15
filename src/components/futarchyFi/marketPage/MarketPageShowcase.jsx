@@ -29,6 +29,7 @@ import { useMarketData } from './showcase/useMarketData';
 import { useConfirmSwapState } from './showcase/useConfirmSwapState';
 import { useMarketTiming } from './showcase/useMarketTiming';
 import { MarketTabsSection } from './showcase/MarketTabsSection';
+import ProposalComments from './ProposalComments';
 import { MarketModals } from './showcase/MarketModals';
 import { MarketDebugPanels } from './showcase/MarketDebugPanels';
 import { useLiquiditySummary } from './showcase/useLiquiditySummary';
@@ -363,6 +364,13 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
               proposalId={proposalId}
               onConnectWallet={handleConnectWallet}
             />}
+            {/* One thread per proposal, shared by every answer of a categorical one */}
+            {!loading && !categorical.isCategoricalPending && (
+              <ProposalComments
+                proposalAddress={categorical.isCategorical ? categorical.proposal?.address : proposalId}
+                chainId={config?.chainId}
+              />
+            )}
             <QuietLinks links={links} />
           </div>
 
