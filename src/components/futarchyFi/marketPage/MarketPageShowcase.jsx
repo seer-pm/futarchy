@@ -198,21 +198,6 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
   const { openConnectModal } = useConnectModal();
   const handleConnectWallet = () => openConnectModal?.();
 
-  // Listen for account changes
-  useEffect(() => {
-    if (window.ethereum) {
-      window.ethereum.on('chainChanged', () => {
-        window.location.reload();
-      });
-    }
-
-    return () => {
-      if (window.ethereum) {
-        window.ethereum.removeListener('chainChanged', () => { });
-      }
-    };
-  }, []);
-
   const confirmSwap = useConfirmSwapState(refetchBalances);
 
   // Add debugging for latestPrices
