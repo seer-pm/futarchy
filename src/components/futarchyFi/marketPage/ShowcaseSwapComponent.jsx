@@ -2,7 +2,6 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import dynamic from 'next/dynamic';
 import { STEPS_CONFIG } from './constants/swapSteps';
 import { ethers } from 'ethers';
-import { useMetaMask } from '../../../hooks/useMetaMask';
 import {
   CONDITIONAL_TOKENS_ADDRESS,
   WRAPPER_SERVICE_ADDRESS,
@@ -160,14 +159,6 @@ const ShowcaseSwapComponent = ({ config, positions, prices, walletBalances, isLo
   // Use the market's chain (from config/registry) for quoting, not the wallet's chain.
   // The wallet may be on Ethereum while viewing a Gnosis market.
   const chainId = config?.chainId || walletChainId;
-
-  const {
-    signer,
-    provider,
-    connect,
-    checkAndSwitchChain,
-    checkAndApproveToken
-  } = useMetaMask();
 
   // Calculate percentages for the progress bar
   const approvalAmount = 298.7;
