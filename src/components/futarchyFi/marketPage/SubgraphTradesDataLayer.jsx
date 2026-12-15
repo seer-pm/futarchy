@@ -19,8 +19,42 @@ import { fetchFormattedTrades, fetchPoolsForProposal } from '../../../utils/subg
 import { useSubgraphRefresh } from '../../../contexts/SubgraphRefreshContext';
 import { SHOW_DATA_DEBUG } from '../../../config/featureFlags';
 import { answerColor } from './answerColor';
+import WalletName from './WalletName';
 
 const REFRESH_INTERVAL = 45000; // 45 seconds
+
+// The wallet that signed the swap (the indexer's origin), tagged when a
+// contract other than a known DEX router called the pool (dexRouters.js):
+// bots rotate many signing wallets.
+const TraderName = ({ trade, chainId, className }) => (
+    <WalletName
+        address={trade.userAddress}
+        chainId={chainId}
+        className={className}
+        tag={trade.botContract ? { label: 'likely bot', title: `Traded through contract ${trade.botContract}, which is not a known DEX router. Usually an arbitrage bot, whose trades are signed by many wallets.` } : null}
+    />
+);
+
+// The trade's answer (or YES/NO side) and whether it bought or sold, as one pill.
+const OutcomePill = ({ trade, answer }) => {
+    const side = (trade.outcome.eventSide || '').toLowerCase();
+    const label = answer ? answer.label : trade.outcome.eventSide.toUpperCase();
+    return (
+        <span
+            title={`${label} · ${trade.outcome.operationSide}`}
+            style={answer ? { color: answerColor(answer.index), borderColor: answerColor(answer.index) } : undefined}
+            className={`inline-flex min-w-0 max-w-[200px] items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${answer ? '' : side === 'yes'
+                ? 'border-transparent bg-pass-soft text-pass'
+                : side === 'no'
+                    ? 'border-transparent bg-fail-soft text-fail'
+                    : 'border-transparent bg-surface-3 text-fg-2'
+                }`}
+        >
+            <span className="truncate">{label}</span>
+            <span className="shrink-0 capitalize opacity-70">· {trade.outcome.operationSide}</span>
+        </span>
+    );
+};
 
 const SubgraphTradesDataLayer = ({
     config,
@@ -310,7 +344,7 @@ const SubgraphTradesDataLayer = ({
 
     // Render trades table
     return (
-        <div className="relative">
+        <div className="@container relative">
             {/* Subgraph Status Bar */}
             {SHOW_DATA_DEBUG && <div className="flex items-center justify-between px-4 py-2 mb-2 bg-futarchyGray3 dark:bg-futarchyDarkGray3 rounded-lg border border-futarchyGray62 dark:border-futarchyDarkGray42">
                 <div className="flex items-center gap-3">
@@ -338,63 +372,40 @@ const SubgraphTradesDataLayer = ({
                 </div>
             </div>}
 
-            {/* Desktop Table View */}
-            <div className="hidden md:block ">
+            {/* Table where the section is wide enough for its columns, cards otherwise */}
+            <div className="hidden @4xl:block">
                 <div className="overflow-hidden">
-                    <div className="bg-surface">
-                        <table className="w-full">
-                            <thead>
-                                <tr className="border-b border-line h-11">
-                                    <th className="text-xs text-fg-2 font-medium text-left px-4 w-[180px]">Outcome</th>
-                                    {SHOW_DATA_DEBUG && <th className="text-xs text-fg-2 font-medium text-left px-4 w-[100px]">Type</th>}
-                                    <th className="text-xs text-fg-2 font-medium text-left px-4 w-[180px]">Amount</th>
-                                    <th className="text-xs text-fg-2 font-medium text-right px-4 w-[100px]">Price</th>
-                                    <th className="text-xs text-fg-2 font-medium text-right px-4 w-[140px]">Date</th>
-                                </tr>
-                            </thead>
-                        </table>
-                    </div>
                     <div className="relative">
                         <div className="overflow-y-auto overscroll-contain scroll-smooth" style={{ maxHeight: '400px', scrollbarWidth: 'none', scrollBehavior: 'smooth' }}>
                             <table className="w-full">
+                                <thead className="sticky top-0 z-10 bg-surface">
+                                    <tr className="border-b border-line h-11">
+                                        <th className="text-xs text-fg-2 font-medium text-left px-4">Outcome</th>
+                                        {!showMyTrades && <th className="text-xs text-fg-2 font-medium text-left px-4">Trader</th>}
+                                        {SHOW_DATA_DEBUG && <th className="text-xs text-fg-2 font-medium text-left px-4 w-[100px]">Type</th>}
+                                        <th className="text-xs text-fg-2 font-medium text-left px-4 ">Amount</th>
+                                        <th className="text-xs text-fg-2 font-medium text-right px-4">Price</th>
+                                        <th className="text-xs text-fg-2 font-medium text-right px-4">Date</th>
+                                    </tr>
+                                </thead>
                                 <tbody>
                                     {sortedTrades.map((trade, index) => {
                                         const eventSideLower = (trade.outcome.eventSide || '').toLowerCase();
                                         const isYes = eventSideLower === 'yes';
                                         const isNo = eventSideLower === 'no';
-                                        const isBuy = trade.outcome.operationSide === 'buy';
                                         const answer = answerOf(trade);
-                                        const answerStyle = answer ? { color: answerColor(answer.index), borderColor: answerColor(answer.index) } : undefined;
 
                                         return (
                                             <tr
                                                 key={trade.id || index}
                                                 className="border-b border-line hover:bg-surface-2 transition-colors h-14"
                                             >
-                                                <td className="px-4 w-[200px]">
-                                                    <div className="flex flex-col gap-1">
-                                                        <div className={`inline-flex overflow-hidden ${answer ? 'max-w-[200px]' : 'w-[160px]'}`}>
-                                                            {answer ? (
-                                                                <div className="max-w-[120px] truncate px-3 py-1 text-xs font-medium text-center rounded-l-full border" style={answerStyle} title={answer.label}>
-                                                                    {answer.label}
-                                                                </div>
-                                                            ) : <div className={`w-[80px] px-3 py-1 text-xs font-medium text-center rounded-l-full ${isYes
-                                                                ? 'bg-pass-soft text-pass'
-                                                                : isNo
-                                                                    ? 'bg-fail-soft text-fail'
-                                                                    : 'bg-surface-3 text-fg-2'
-                                                                }`}>
-                                                                {trade.outcome.eventSide.toUpperCase()}
-                                                            </div>}
-                                                            <div className={`shrink-0 w-[80px] px-3 py-1 text-xs font-medium text-center rounded-r-full ${!isBuy
-                                                                ? 'bg-surface-2 text-fg'
-                                                                : 'bg-surface-2 text-fg'
-                                                                }`}>
-                                                                {trade.outcome.operationSide}
-                                                            </div>
-                                                        </div>
-                                                    </div>
+                                                <td className="px-4">
+                                                    <OutcomePill trade={trade} answer={answer} />
                                                 </td>
+                                                {!showMyTrades && <td className="px-4 text-xs">
+                                                    <TraderName trade={trade} chainId={chainId} className="max-w-[220px]" />
+                                                </td>}
                                                 {SHOW_DATA_DEBUG && <td className="px-4 w-[100px]">
                                                     <span className={`px-2 py-0.5 text-[10px] font-medium rounded-full ${trade.poolType === 'PREDICTION'
                                                         ? 'bg-futarchyViolet4 text-futarchyViolet11 border border-futarchyViolet6 dark:bg-transparent dark:text-futarchyViolet7 dark:border-futarchyViolet7'
@@ -405,7 +416,7 @@ const SubgraphTradesDataLayer = ({
                                                         {trade.poolType || 'UNKNOWN'}
                                                     </span>
                                                 </td>}
-                                                <td className="px-4 w-[180px]">
+                                                <td className="px-4">
                                                     <div className="flex flex-col gap-1">
                                                         <span className="text-xs font-mono tabular-nums text-fg whitespace-nowrap flex items-center">
                                                             {trade.amount.tokenIN.value} {trade.amount.tokenIN.symbol}
@@ -417,7 +428,7 @@ const SubgraphTradesDataLayer = ({
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td className="px-4 w-[100px] text-right">
+                                                <td className="px-4 text-right">
                                                     <span title={trade.priceExact} style={answer ? { color: answerColor(answer.index) } : undefined} className={`text-xs font-semibold block ${isYes
                                                         ? 'text-pass'
                                                         : isNo
@@ -427,9 +438,9 @@ const SubgraphTradesDataLayer = ({
                                                         {trade.price}
                                                     </span>
                                                 </td>
-                                                <td className="px-4 w-[220px]">
+                                                <td className="px-4">
                                                     <div className="flex items-center justify-end gap-2">
-                                                        <span className="text-xs text-fg-2 tabular-nums">
+                                                        <span className="text-xs text-fg-2 tabular-nums whitespace-nowrap">
                                                             {formatDate(trade.date)}
                                                         </span>
                                                         {trade.transactionLink && (
@@ -457,12 +468,11 @@ const SubgraphTradesDataLayer = ({
             </div>
 
             {/* Mobile View */}
-            <div className="md:hidden space-y-2">
+            <div className="@4xl:hidden space-y-2">
                 {sortedTrades.map((trade, index) => {
                     const eventSideLower = (trade.outcome.eventSide || '').toLowerCase();
                     const isYes = eventSideLower === 'yes';
                     const isNo = eventSideLower === 'no';
-                    const isBuy = trade.outcome.operationSide === 'buy';
                     const answer = answerOf(trade);
 
                     return (
@@ -470,31 +480,13 @@ const SubgraphTradesDataLayer = ({
                             key={trade.id || index}
                             className="p-3 rounded-card bg-surface shadow-elev-1"
                         >
-                            <div className="flex items-center justify-between mb-2">
-                                <div className="flex gap-1">
-                                    {answer ? (
-                                        <span className="max-w-[160px] truncate px-2 py-0.5 text-xs font-medium rounded-full border" style={{ color: answerColor(answer.index), borderColor: answerColor(answer.index) }} title={answer.label}>
-                                            {answer.label}
-                                        </span>
-                                    ) : <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${isYes
-                                        ? 'bg-futarchyBlue4 text-futarchyBlue11 dark:bg-transparent dark:text-futarchyBlue9 border border-futarchyBlue6 dark:border-futarchyBlue9'
-                                        : isNo
-                                            ? 'bg-futarchyGold4 text-futarchyGold11 dark:bg-transparent dark:text-futarchyGold7 border border-futarchyGold6 dark:border-futarchyGold7'
-                                            : 'bg-futarchyGray4 text-futarchyGray11 border border-futarchyGray6'
-                                        }`}>
-                                        {trade.outcome.eventSide.toUpperCase()}
-                                    </span>}
-                                    <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${isBuy
-                                        ? 'bg-futarchyTeal3 text-futarchyTeal9 border border-futarchyTeal5'
-                                        : 'bg-futarchyCrimson4 text-futarchyCrimson11 border border-futarchyCrimson6'
-                                        }`}>
-                                        {trade.outcome.operationSide}
-                                    </span>
-                                </div>
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                                <OutcomePill trade={trade} answer={answer} />
                                 <span className="text-xs text-fg-2">
                                     {formatDate(trade.date)}
                                 </span>
                             </div>
+                            {!showMyTrades && <TraderName trade={trade} chainId={chainId} className="mb-2 text-xs" />}
                             <div className="flex items-center justify-between gap-3">
                                 <div className="min-w-0 text-xs wrap-anywhere">
                                     <span className="text-futarchyGray12 dark:text-futarchyGray112">

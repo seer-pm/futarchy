@@ -10,6 +10,7 @@ import { fetchConditionalPools } from '../services/conditionalPools';
 import { formatTokenAmount } from './precisionFormatter';
 import { computeExecutionPrice } from './marketPageUtils.mjs';
 import { formatSmallPrice } from './smallPrice.js';
+import { botContractOf } from './dexRouters.js';
 
 const ENDPOINTS = SUBGRAPH_ENDPOINTS;
 
@@ -96,6 +97,7 @@ export async function fetchSwapsFromSubgraph(chainId, poolAddresses, userAddress
             transactionHash
             timestamp
             origin
+            sender
             amountIn
             amountOut
             price
@@ -256,7 +258,10 @@ export function convertSwapToTradeFormat(swap, chainId) {
         poolName: swap.pool?.name,
         poolType: poolType,
         blockNumber: null, // Not available in swap query
-        userAddress: swap.origin
+        userAddress: swap.origin,
+        // The contract that called the pool when it is neither a router of
+        // this chain nor the signing wallet (dexRouters.js): likely a bot
+        botContract: botContractOf(swap, chainId)
     };
 }
 
