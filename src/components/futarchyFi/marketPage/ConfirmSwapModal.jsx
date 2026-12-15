@@ -199,7 +199,11 @@ const ConfirmSwapModal = memo(({
     const { address: account, isConnected, chain, connector } = useAccount();
     const { openConnectModal } = useConnectModal();
     const { data: walletClient } = useWalletClient();
-    const publicClient = usePublicClient();
+    // Use the contract config hook - get proposal ID from props or URL
+    const { config } = useContractConfig(proposalIdFromProps);
+    // Reads and receipts on the market's chain, even when the wallet switches network
+    // while the dialog is open; signing is guarded by useRequiredChain below
+    const publicClient = usePublicClient({ chainId: config?.chainId });
     const isSafeConnection = useSafeConnection();
     const batch = useAtomicBatch();
 
@@ -323,9 +327,6 @@ const ConfirmSwapModal = memo(({
         }
         return () => clearTimeout(timer); // Cleanup timer if component unmounts or error changes
     }, [error, orderStatus]);
-
-    // Use the contract config hook - get proposal ID from props or URL
-    const { config } = useContractConfig(proposalIdFromProps);
 
     // One route per chain, both executed through @seer-pm/sdk (see utils/seerSwap):
     // Uniswap on Ethereum, Swapr (Algebra) on Gnosis. The value selects the
