@@ -4,6 +4,7 @@ import PositionsTable from '../PositionsTable';
 import MarketBalancePanel from '../MarketBalancePanel';
 import CategoricalPositionsTable from '../CategoricalPositionsTable';
 import SubgraphTradesDataLayer from '../SubgraphTradesDataLayer';
+import TopHoldersTable from '../TopHoldersTable';
 import { TradeHistoryTable } from './TradeHistoryTable';
 import { useMemo } from 'react';
 import { answerByToken } from '../../../../utils/proposalOutcomes';
@@ -30,7 +31,11 @@ const MarketTabsSection = ({
   // Redeem Tokens tab.
   const isCategorical = !!categorical?.isCategorical;
   const marketHasClosed = isCategorical ? false : tabs.marketHasClosed;
-  const activeTab = isCategorical && !['recent-trades-sdk', 'my-trades-sdk', 'position'].includes(tabs.activeTab)
+  // Holders only matter while the market trades, as with a binary proposal,
+  // which shows only Redeem once resolved
+  const showsHolders = !(isCategorical && categorical.resolution?.resolved);
+  const categoricalTabs = ['recent-trades-sdk', 'my-trades-sdk', 'position', ...(showsHolders ? ['holders'] : [])];
+  const activeTab = isCategorical && !categoricalTabs.includes(tabs.activeTab)
     ? 'recent-trades-sdk'
     : tabs.activeTab;
   // Every answer of every proposal of the family, chained ones included:
@@ -50,11 +55,12 @@ const MarketTabsSection = ({
       { value: 'recent-trades-sdk', label: 'Recent trades' },
       { value: 'my-trades-sdk', label: 'My trades' },
       { value: 'position', label: 'Positions' },
+      ...(showsHolders ? [{ value: 'holders', label: 'Top holders' }] : []),
     ];
   const showsTrades = activeTab === 'recent-trades-sdk' || activeTab === 'my-trades-sdk';
 
   return (
-    <section id="pp-activity-section" aria-labelledby="pp-activity" className="mt-12 scroll-mt-24">
+    <section id="pp-activity-section" aria-labelledby="pp-activity" className="@container mt-12 scroll-mt-24">
       <SectionHeader
         id="pp-activity"
         title={marketHasClosed ? 'Redeem' : 'Activity'}
@@ -72,7 +78,20 @@ const MarketTabsSection = ({
                 <option value={90}>Last 90 trades</option>
               </select>
             )}
-            {tabOptions.length > 1 && <Segmented label="Activity" value={activeTab} onChange={setActiveTab} options={tabOptions} />}
+            {/* The tabs need about 380px, more than the section has on a phone or beside the trade panel, so a narrow section gets a select */}
+            {tabOptions.length > 1 && (
+              <>
+                <select
+                  aria-label="Activity"
+                  value={activeTab}
+                  onChange={(e) => setActiveTab(e.target.value)}
+                  className="h-9 cursor-pointer rounded-full bg-surface-2 px-3 text-caption text-fg @lg:hidden"
+                >
+                  {tabOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+                <span className="hidden @lg:block"><Segmented label="Activity" value={activeTab} onChange={setActiveTab} options={tabOptions} /></span>
+              </>
+            )}
           </span>
         )}
       />
@@ -138,6 +157,9 @@ const MarketTabsSection = ({
               proposalIds={proposalIds}
             />
           </div>
+        )}
+        {activeTab === 'holders' && (
+          <TopHoldersTable config={config} proposalIds={proposalIds} answers={answers} />
         )}
         {activeTab === 'redeem-tokens' && (
           <RedeemTokens config={config} positions={positions} isLoadingPositions={isLoadingPositions} onBalancesChanged={refetchBalances} balanceError={balanceError} onRetryBalances={refetchBalances} />
