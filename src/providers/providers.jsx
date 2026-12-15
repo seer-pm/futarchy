@@ -16,6 +16,7 @@ import {
   trustWallet,
   rainbowWallet,
   safeWallet,
+  injectedWallet,
 } from '@rainbow-me/rainbowkit/wallets';
 import SafeAutoConnector from '../components/futarchyFi/SafeAutoConnector';
 import RecentWalletReconnector from '../components/futarchyFi/RecentWalletReconnector';
@@ -58,6 +59,16 @@ const eip6963MetaMaskWallet = (params) => {
   return { ...wallet, hidden: () => true };
 };
 
+// A wallet's own in-app browser on a phone (Ambire, Rabby, Coinbase...)
+// injects its provider, but RainbowKit's mobile list shows only the wallets
+// configured here, not the ones announced over EIP-6963 as on desktop. So a
+// phone with an injected provider gets it as Browser Wallet.
+const mobileInjectedWallet = () => {
+  const wallet = injectedWallet();
+  if (isMobileDevice() && typeof window !== 'undefined' && window.ethereum) return wallet;
+  return { ...wallet, hidden: () => true };
+};
+
 // Configure wallets with better mobile support
 const connectors = connectorsForWallets([
   {
@@ -68,6 +79,7 @@ const connectors = connectorsForWallets([
         projectId,
         allowedDomains: [/gnosis-safe.io$/, /app.safe.global$/, /.*\.trycloudflare\.com$/, /.*\.ngrok-free\.app$/, /.*\.ngrok\.io$/],
       }),
+      mobileInjectedWallet,
       eip6963MetaMaskWallet,
       walletConnectWallet,
       trustWallet,
