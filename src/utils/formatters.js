@@ -4,15 +4,14 @@ import { ethers } from 'ethers';
 const DEFAULT_DISPLAY_CONFIG = {
   balance: 6,      // For balance displays
   price: 4,        // For price displays
-  percentage: 2,   // For percentage displays
-  small: 18        // For very small numbers
+  percentage: 2    // For percentage displays
 };
 
 /**
  * Formats a value for display purposes only.
  * IMPORTANT: This should only be used for visual display in JSX, never for calculations
  * @param {string} value - The raw value to format (should be a string to maintain precision)
- * @param {string} type - The type of value ('balance', 'price', 'percentage', 'small')
+ * @param {string} type - The type of value ('balance', 'price', 'percentage')
  * @param {Object} config - Optional configuration to override default precision
  * @returns {string} Formatted value for display
  */
@@ -33,11 +32,9 @@ export const formatForDisplay = (value, type = 'balance', config = {}) => {
     // Get the decimal string representation
     const fullString = ethers.utils.formatUnits(valueBN, 18);
 
-    // Handle very small numbers
-    if (Number(fullString) > 0 && Number(fullString) < 0.000001) {
-      // Use scientific notation for very small numbers
-      return Number(fullString).toExponential(displayConfig.small);
-    }
+    // Dust, such as a few wei left after a trade, reads as such rather than
+    // as scientific notation (6.899999999999999954e-17)
+    if (Number(fullString) > 0 && Number(fullString) < 0.000001) return '<0.000001';
 
     // Get precision based on type
     const precision = displayConfig[type] || DEFAULT_DISPLAY_CONFIG[type];
