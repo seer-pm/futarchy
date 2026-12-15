@@ -28,6 +28,7 @@
     "@marcreichel/apple-tv-card": "^1.0.2",
     "@rainbow-me/rainbowkit": "^2.2.1",
     "@safe-global/api-kit": "^4.0.1",
+    "@seer-pm/discussions": "0.0.7",
     "@seer-pm/sdk": "0.0.18",
     "@seer-pm/ui-kit": "0.0.4",
     "@tanstack/react-query": "^5.62.16",
