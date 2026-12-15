@@ -1,3 +1,4 @@
+import { useAccount } from 'wagmi';
 import { UserPfp, useDisplayName } from '@seer-pm/discussions';
 
 const EXPLORERS = {
@@ -12,11 +13,13 @@ const EXPLORERS = {
  * block explorer.
  *
  * `tag` ({label, title}) marks what the wallet is, such as a bot. It wraps
- * under the name when both do not fit.
+ * under the name when both do not fit. The connected wallet gets a "You" badge.
  */
 const WalletName = ({ address, chainId, tag = null, className = '' }) => {
   const { label, source } = useDisplayName({ address });
+  const { address: connected } = useAccount();
   if (!address) return null;
+  const isYou = !!connected && connected.toLowerCase() === address.toLowerCase();
   return (
     <span className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
       <a
@@ -30,6 +33,12 @@ const WalletName = ({ address, chainId, tag = null, className = '' }) => {
         <span className="min-w-0 truncate">{label}</span>
         <span className="sr-only">, {address}</span>
       </a>
+      {isYou && (
+        <span className="shrink-0 rounded-sm bg-violet-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-btn-2-fg">
+          You
+          <span className="sr-only">: your connected wallet</span>
+        </span>
+      )}
       {tag && (
         <span title={tag.title} className="shrink-0 rounded-sm bg-surface-3 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-fg-2">
           {tag.label}
