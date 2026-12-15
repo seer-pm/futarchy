@@ -183,7 +183,8 @@ const EditProposalModal = ({ isOpen, onClose, proposalMetadataAddress, initialDa
 
     // Write contract
     const { writeContract, data: transactionHash, isPending: isSubmitting, error: writeError } = useWriteContract();
-    const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash: transactionHash });
+    // The write goes to Gnosis, so its receipt is read there even if the wallet switches meanwhile
+    const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash: transactionHash, chainId: REGISTRY_CHAIN_ID });
 
     // Load current metadata from Registry Subgraph when modal opens
     useEffect(() => {

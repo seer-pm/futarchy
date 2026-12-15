@@ -70,7 +70,8 @@ const CollateralModal = ({
   proposalId
 }) => {
   const { data: walletClient } = useWalletClient();
-  const publicClient = usePublicClient();
+  // Reads on the market's chain, even when the wallet switches network while the modal is open
+  const publicClient = usePublicClient({ chainId: config?.chainId });
   const isSafeConnection = useSafeConnection();
   const batch = useAtomicBatch();
   const { address: account, isConnected } = useAccount();
@@ -297,20 +298,23 @@ const CollateralModal = ({
 
   // Effect to fetch native xDAI balance
   useEffect(() => {
+    // A read that lands after the account or chain changed is dropped
+    let cancelled = false;
     const fetchNativeBalance = async () => {
       const walletAddress = account || connectedWalletAddress;
       if (walletAddress && publicClient) {
         try {
           const balance = await publicClient.getBalance({ address: walletAddress });
-          setNativeBalance(balance.toString()); // balance is a BigNumber, store as string (Wei)
+          if (!cancelled) setNativeBalance(balance.toString()); // balance is a BigNumber, store as string (Wei)
         } catch (error) {
           console.error("Error fetching native balance:", error);
-          setNativeBalance("0");
+          if (!cancelled) setNativeBalance("0");
         }
       }
     };
 
     fetchNativeBalance();
+    return () => { cancelled = true; };
   }, [account, connectedWalletAddress, publicClient]);
 
   // Effect to check existing approvals when modal opens
