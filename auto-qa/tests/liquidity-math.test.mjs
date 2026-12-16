@@ -18,10 +18,6 @@ const MARKET_STATS_SRC = readFileSync(
     new URL('../../src/components/futarchyFi/marketPage/proposal/MarketStats.jsx', import.meta.url),
     'utf8',
 );
-const LIQUIDITY_SUMMARY_SRC = readFileSync(
-    new URL('../../src/components/futarchyFi/marketPage/showcase/useLiquiditySummary.js', import.meta.url),
-    'utf8',
-);
 
 const valueRealReserves = ({ currencyAmount, companyAmount, companyPrice }) =>
     currencyAmount + (companyAmount * companyPrice);
@@ -59,12 +55,9 @@ test('virtual-liquidity reserve approximation is absent', () => {
     assert.doesNotMatch(POOL_DATA_SRC, /liquidityScaled|adjustedLiquidity|sqrtPrice/);
 });
 
-test('market stat classifies reserve sides and applies the pool price', () => {
-    assert.match(LIQUIDITY_SUMMARY_SRC, /entry\.kind === 'currency'/);
-    assert.match(LIQUIDITY_SUMMARY_SRC, /entry\.kind === 'company'/);
-    assert.match(LIQUIDITY_SUMMARY_SRC, /companyTokenAmount \* price/);
-    // Reserves across all ranges are TVL, not tradable depth near the price:
-    // the stat is labelled TVL and its note says so.
-    assert.match(MARKET_STATS_SRC, /label="TVL"/);
-    assert.match(MARKET_STATS_SRC, /TVL_NOTE = '[^']*not tradable depth/);
+test('the header calls pool value Liquidity and says it is not tradable depth', () => {
+    // Reserves across all ranges are not depth near the price; the note says so.
+    assert.match(MARKET_STATS_SRC, /label="Liquidity"/);
+    assert.doesNotMatch(MARKET_STATS_SRC, /label="TVL"/);
+    assert.match(MARKET_STATS_SRC, /LIQUIDITY_NOTE = '[^\n]*does not absorb trades/);
 });

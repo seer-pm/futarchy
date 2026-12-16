@@ -135,11 +135,13 @@ export function useCategoricalMarket(config, address) {
     : null), [family, resolutions, chainId]);
 
   // Pool prices move with every trade; re-read them while the page is open.
+  // A YES/NO proposal's liquidity (useProposalLiquidity) follows refreshKey too.
+  const known = !!proposal;
   useEffect(() => {
-    if (!isCategorical) return undefined;
+    if (!known) return undefined;
     const timer = setInterval(() => setRefreshKey((key) => key + 1), POOL_REFRESH_MS);
     return () => clearInterval(timer);
-  }, [isCategorical]);
+  }, [known]);
 
   useEffect(() => {
     if (!isCategorical || !address) {
@@ -204,5 +206,6 @@ export function useCategoricalMarket(config, address) {
     isLoadingBalances,
     balanceError,
     refetch,
+    refreshKey,
   };
 }

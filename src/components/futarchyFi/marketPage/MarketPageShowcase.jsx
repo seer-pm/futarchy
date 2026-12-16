@@ -32,7 +32,7 @@ import { MarketTabsSection } from './showcase/MarketTabsSection';
 import ProposalComments from './ProposalComments';
 import { MarketModals } from './showcase/MarketModals';
 import { MarketDebugPanels } from './showcase/MarketDebugPanels';
-import { useLiquiditySummary } from './showcase/useLiquiditySummary';
+import { useProposalLiquidity } from './showcase/useProposalLiquidity';
 import { useProposalStatus } from './showcase/useProposalStatus';
 import MarketStats from './proposal/MarketStats';
 import { useProposalSummary } from './showcase/useProposalSummary';
@@ -168,15 +168,22 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
 
   const prices = useLivePoolPrices({ config, configLoading, poolData, poolDataLoading, poolDataError });
   const { newYesPrice, newNoPrice, newBasePrice, livePriceError, pricesUnavailable } = prices;
-  const liquiditySummary = useLiquiditySummary({ config, poolData, newYesPrice, newNoPrice, latestPrices });
 
-  const balances = useMarketBalances(config, address, isConnected);
+  const marketBalances = useMarketBalances(config, address, isConnected);
   // N answers plus INVALID: its own positions panel replaces the YES/NO trade,
   // view and balance panels, which read YES/NO tokens.
   const categorical = useCategoricalMarket(config, address);
   // The answer the outcomes card and the trade panel show.
   const [selectedOutcome, setSelectedOutcome] = useState('0');
-  const { rawBalances, positions, isLoadingPositions, balanceError, refetchBalances } = balances;
+  // An operation that changes balances changes the pools and the open interest too
+  const { refetchBalances: refetchMarketBalances } = marketBalances;
+  const { refetch: refetchCategorical } = categorical;
+  const refetchBalances = useCallback(() => {
+    refetchMarketBalances();
+    refetchCategorical();
+  }, [refetchMarketBalances, refetchCategorical]);
+  const balances = { ...marketBalances, refetchBalances };
+  const { rawBalances, positions, isLoadingPositions, balanceError } = balances;
   const collateral = useCollateralFlow(refetchBalances);
   const {
     isCollateralModalOpen,
@@ -227,6 +234,7 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
   };
 
   const status = useProposalStatus(config, timing, categorical);
+  const liquidity = useProposalLiquidity(categorical, status, Number(config?.chainId) || 100);
   const summary = useProposalSummary(config, status);
   const p = summary.proposal;
   const header = useSiteHeader();
@@ -318,9 +326,10 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
           stats={!loading && (
             <MarketStats
               pool={{ poolData, poolDataLoading, poolDataError }}
-              liquiditySummary={liquiditySummary}
               categorical={categorical}
+              liquidity={liquidity}
               currency={currencySymbol}
+              company={companySymbol}
             />
           )}
           actions={isProposalOwner && config?.proposalMetadataAddress

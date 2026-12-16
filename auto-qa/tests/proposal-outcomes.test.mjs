@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { stringToHex, concat, pad } from 'viem';
-import { answerByToken, categoricalPoolList, categoricalTotals, hasInjectedParameters, questionWarnings, outcomeRows, poolPrice, realityText, wrappedTokenName } from '../../src/utils/proposalOutcomes.js';
+import { answerByToken, categoricalPoolList, categoricalTotals, hasInjectedParameters, poolLiquidity, questionWarnings, outcomeRows, poolPrice, realityText, wrappedTokenName } from '../../src/utils/proposalOutcomes.js';
 import { buildCategoricalProposal, defaultTokenName, MAX_CATEGORICAL_OUTCOMES } from '../../src/utils/categoricalProposal.mjs';
 
 const SEP = '\u241f';
@@ -195,7 +195,7 @@ test('a follow-up proposal names the parent and its answer; without one both are
     assert.equal(buildCategoricalProposal({ ...CREATE, parentMarket: '0x1234' }).params, null);
 });
 
-test('categorical header totals add up each answer\'s conditional pool and measure impact across answers', () => {
+test('categorical header totals add up each answer\'s volume and measure impact across answers', () => {
     const e18 = 10n ** 18n;
     const pool = (address, price, base, quote) => ({ address, price, liquidity: 1n, reserves: { base: base * e18, quote: quote * e18 } });
     const pools = [
@@ -203,9 +203,8 @@ test('categorical header totals add up each answer\'s conditional pool and measu
         { label: 'B', conditional: pool('0xBBbb', 1.5, 2n, 1n), prediction: null },
         { label: 'C', conditional: null, prediction: null },
     ];
-    // TVL: currency at face value plus company tokens at the pool price; prediction pools left out.
+    // Prediction pools are left out of the volume.
     const totals = categoricalTotals(pools, new Map([['0xaaaa', 7], ['0x01', 100]]));
-    assert.equal(totals.tvl, 4 + 3 * 2 + 1 + 2 * 1.5);
     assert.equal(totals.volume, 7);
     assert.equal(totals.impact, 25);
     assert.deepEqual(totals.breakdown.map((row) => [row.label, row.volume]), [['A', 7], ['B', 0]]);
@@ -213,6 +212,28 @@ test('categorical header totals add up each answer\'s conditional pool and measu
     assert.equal(categoricalTotals(pools, null).volume, null);
     // One priced answer has nothing to compare with.
     assert.equal(categoricalTotals(pools.slice(0, 1), null).impact, null);
+});
+
+test('pool liquidity counts each answer\'s tokens at its chance, so split collateral is not counted once per answer', () => {
+    const e18 = 10n ** 18n;
+    const pool = (price, base, quote) => ({ address: '0x01', price, liquidity: 1n, reserves: { base: base * e18, quote: quote * e18 } });
+    // Each pool holds 10 currency tokens and 4 company tokens priced at 2: 18 at face value.
+    const rows = [
+        { label: 'A', conditional: pool(2, 4n, 10n), chance: 0.6 },
+        { label: 'B', conditional: pool(2, 4n, 10n), chance: 0.3 },
+        { label: 'C', conditional: null, chance: 0.1 },
+    ];
+    const open = poolLiquidity(rows);
+    assert.deepEqual(open.breakdown.map((row) => [row.label, row.currency, row.company]), [['A', 10, 4], ['B', 10, 4]]);
+    assert.ok(Math.abs(open.total - 18 * 0.9) < 1e-9);
+    // Resolved: the winner in full, the losers nothing; INVALID (-1) pays none of them.
+    assert.equal(poolLiquidity(rows, 1).total, 18);
+    assert.equal(poolLiquidity(rows, -1).total, 0);
+    // Without a chance for every answer, they share it equally (half each for YES/NO).
+    const binary = [{ label: 'YES', conditional: pool(2, 4n, 10n), chance: null }, { label: 'NO', conditional: pool(1, 0n, 6n), chance: 0.4 }];
+    assert.equal(poolLiquidity(binary).total, 18 / 2 + 6 / 2);
+    // A prediction price above 1 is no chance either.
+    assert.equal(poolLiquidity([{ ...binary[0], chance: 1.4 }, binary[1]]).total, 18 / 2 + 6 / 2);
 });
 
 test('categorical pool list has a conditional and a prediction pool per answer, priced token first, none for INVALID', () => {

@@ -34,7 +34,7 @@ const PROPOSAL_ABI = parseAbi([
     'function parentOutcome() view returns (uint256)',
 ]);
 const CONDITIONAL_TOKENS_ABI = parseAbi(['function getOutcomeSlotCount(bytes32) view returns (uint256)']);
-const ERC20_ABI = parseAbi(['function balanceOf(address) view returns (uint256)']);
+const ERC20_ABI = parseAbi(['function balanceOf(address) view returns (uint256)', 'function totalSupply() view returns (uint256)']);
 
 // Same as utils/onChainResolution.js CONDITIONAL_TOKENS_BY_CHAIN.
 const CONDITIONAL_TOKENS_BY_CHAIN = {
@@ -503,34 +503,73 @@ export function categoricalPoolList(pools, currency) {
 }
 
 /**
- * The market page header's figures for a categorical proposal, measured as
- * for a binary one over each answer's conditional pool. Prediction pools only
- * price the chances and are left out, as they are for YES/NO.
- *   - tvl: what the pool holds, the answer's currency token at face value and
- *     its company token at the pool price;
+ * The market page header's figures for a categorical proposal over each
+ * answer's conditional pool (its liquidity is poolLiquidity):
  *   - volume: currency traded, from the candles indexer;
  *   - impact: the gap between the highest and the lowest price, in percent of
  *     the highest. With two answers it is the binary impact without its sign.
  * @param {Awaited<ReturnType<typeof fetchOutcomePools>>} pools
  * @param {Map<string, number>|null} volumeByPool currency volume by lowercase
  *   pool address; null when the indexer could not be read
- * @returns {{tvl: number, volume: number|null, impact: number|null,
- *   breakdown: Array<{label: string, tvl: number, volume: number|null}>}}
+ * @returns {{volume: number|null, impact: number|null,
+ *   breakdown: Array<{label: string, volume: number|null}>}}
  */
 export function categoricalTotals(pools, volumeByPool) {
-    const breakdown = pools.filter((row) => row.conditional).map((row) => {
-        const { address, price, reserves } = row.conditional;
-        return {
-            label: row.label,
-            tvl: Number(formatUnits(reserves.quote, 18)) + Number(formatUnits(reserves.base, 18)) * (price ?? 0),
-            volume: volumeByPool ? (volumeByPool.get(address.toLowerCase()) ?? 0) : null,
-        };
-    });
+    const breakdown = pools.filter((row) => row.conditional).map((row) => ({
+        label: row.label,
+        volume: volumeByPool ? (volumeByPool.get(row.conditional.address.toLowerCase()) ?? 0) : null,
+    }));
     const prices = pools.map((row) => row.conditional?.price).filter((price) => typeof price === 'number');
     return {
-        tvl: breakdown.reduce((total, row) => total + row.tvl, 0),
         volume: volumeByPool ? breakdown.reduce((total, row) => total + row.volume, 0) : null,
         impact: prices.length >= 2 ? computeImpactPercent(Math.max(...prices), Math.min(...prices)) : null,
         breakdown,
     };
+}
+
+/**
+ * Liquidity of a proposal's conditional pools at market value, in its
+ * collateral, as Seer counts it. A token of an answer pays one collateral
+ * token if that answer wins, so the pool's currency side counts at the
+ * answer's chance and its company side at the pool price times that chance.
+ * At face value, each answer's pool would count the same collateral again:
+ * splitting it gives a token of every answer. Once the proposal is resolved
+ * the winning answer counts in full and the others count nothing.
+ * @param {Array<{label: string, conditional: object|null, chance?: number|null}>} rows
+ *   the answers in slot order (fetchOutcomePools, or familyLeaves with pools)
+ * @param {number} [winner] index of the row that won, -1 when none pays
+ *   (INVALID won); undefined while the proposal is open
+ * @returns {{total: number, breakdown: Array<{label: string, value: number,
+ *   currency: number, company: number}>}} amounts in token units
+ */
+export function poolLiquidity(rows, winner) {
+    // Unless every answer has a chance they share it equally: Seer counts
+    // half of each side of a YES/NO futarchy pool. A prediction pool's price
+    // outside [0, 1] is not a chance.
+    const priced = rows.every((row) => Number.isFinite(row.chance) && row.chance >= 0 && row.chance <= 1);
+    const breakdown = rows.flatMap((row, index) => {
+        if (!row.conditional) return [];
+        const { price, reserves } = row.conditional;
+        const currency = Number(formatUnits(reserves.quote, 18));
+        const company = Number(formatUnits(reserves.base, 18));
+        let chance = priced ? row.chance : 1 / rows.length;
+        if (winner !== undefined) chance = index === winner ? 1 : 0;
+        return [{ label: row.label, value: (currency + company * (price ?? 0)) * chance, currency, company }];
+    });
+    return { total: breakdown.reduce((total, row) => total + row.value, 0), breakdown };
+}
+
+/**
+ * Open interest: the collaterals split into a proposal and not merged back or
+ * redeemed, the supply of one outcome slot's tokens. Every slot has the same
+ * until the proposal resolves; after that, the winning slot's supply is what
+ * can still be redeemed.
+ * @param {number} [slot] outcomeRows index: the winning slot once resolved
+ * @returns {Promise<{company: bigint, currency: bigint}>} in token units of 18 decimals
+ */
+export async function fetchOpenInterest(proposal, provider, slot = 0) {
+    const row = outcomeRows(proposal)[slot];
+    const [company, currency] = await Promise.all([row.company, row.currency]
+        .map((token) => read(provider, token.address, ERC20_ABI, 'totalSupply')));
+    return { company, currency };
 }

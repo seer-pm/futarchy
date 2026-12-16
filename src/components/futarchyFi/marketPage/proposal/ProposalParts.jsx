@@ -12,7 +12,7 @@ function firstSentence(s) {
 
 /**
  * Code, state, chain and pair; the question; the description's first sentence
- * @param stats  volume and TVL (MarketStats), after the pair
+ * @param stats  volume and liquidity (MarketStats), after the pair
  */
 export function ProposalHeader({ code, status, chainId, pair, title, description, loading, stats, actions }) {
     const badge = statusBadge(status);
