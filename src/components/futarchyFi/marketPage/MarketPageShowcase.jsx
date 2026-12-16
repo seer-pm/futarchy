@@ -340,7 +340,7 @@ const MarketPageShowcase = ({ hidden = false, debugMode = false, proposal = null
         <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,1fr)_320px] lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-8">
           <div className="min-w-0">
             {read}
-            {!loading && <DecisionNote snapshot={snapshot} status={status} />}
+            {!loading && <DecisionNote snapshot={snapshot} status={status} chainId={config?.chainId} />}
             {summary.org && <NearbyProposals orgName={summary.org.name} older={summary.older} newer={summary.newer} />}
 
             {/* Trades and positions, per answer for a categorical proposal */}

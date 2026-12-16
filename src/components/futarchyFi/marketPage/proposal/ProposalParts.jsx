@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Badge, ChainDot, Icon } from '@seer-pm/ui-kit';
+import { formatEther } from 'viem';
 import { formatSignal } from '../../../../utils/futarchySignal';
 import { formatDate, formatPrice, proposalLabel } from '../../home/parts';
 import { statusBadge } from '../showcase/useProposalStatus';
@@ -40,11 +41,28 @@ export function ProposalHeader({ code, status, chainId, pair, title, description
     );
 }
 
+// The answer Reality holds before the market resolves (status.reality)
+function realityNote(reality, chainId) {
+    if (!reality) return null;
+    const named = reality.answer ? `“${reality.answer}”` : 'an answer';
+    if (reality.pendingArbitration) return `Reality has ${named} as its answer, under arbitration.`;
+    if (reality.final && reality.tooSoon) {
+        return 'Reality settled on “Answered too soon”: the question has to be reopened on Reality before the market can resolve.';
+    }
+    if (reality.final) {
+        return `Reality settled on ${named}. The market resolves once someone calls resolve() on the proposal, which reports that answer on-chain.`;
+    }
+    // A challenge has to at least double the bond.
+    const challenge = `${formatEther(reality.bond * 2n)} ${Number(chainId) === 1 ? 'ETH' : 'xDAI'}`;
+    return `Answer proposed on Reality: ${named}. It becomes final on ${formatDate(reality.finalizeTs)} unless someone challenges it with a bond of ${challenge} or more.`;
+}
+
 /**
  * How the proposal was decided: the Snapshot vote when it has one, else its
- * resolution, else when its market closes.
+ * resolution, else when its market closes. While it is not resolved, the
+ * answer its Reality question holds, if any.
  */
-export function DecisionNote({ snapshot, status }) {
+export function DecisionNote({ snapshot, status, chainId }) {
     const s = snapshot?.data;
     let text;
     if (s?.items?.length) {
@@ -58,6 +76,9 @@ export function DecisionNote({ snapshot, status }) {
             : status.outcome === 'no' ? 'The proposal was rejected.'
             : status.outcome === 'invalid' ? 'The question resolved Invalid: every trade is undone.'
             : status.answer ? `“${status.answer}” won.` : 'The proposal is resolved.';
+    } else if (status.reality?.final) {
+        // The Reality note says what is decided and what is left
+        text = null;
     } else if (status.closeTime) {
         text = `Not decided yet. The market ${status.state === 'active' ? 'closes' : 'closed'} on ${formatDate(status.closeTime, { time: false })}.`;
     } else {
@@ -67,7 +88,7 @@ export function DecisionNote({ snapshot, status }) {
         <section aria-label="Decision" className="mt-6">
             <p className="flex items-start gap-3 rounded-card bg-surface-2 p-4 text-ui leading-snug">
                 <Icon name="vote" size={18} className="mt-px text-fg-2" />
-                <span>{text}</span>
+                <span>{[text, realityNote(status.reality, chainId)].filter(Boolean).join(' ')}</span>
             </p>
         </section>
     );

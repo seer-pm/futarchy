@@ -238,3 +238,101 @@ test('fetchResolutionTime returns null on a bad address or a failed read', async
         getProvider: () => ({ async send() { throw new Error('rpc down'); } }),
     }), null);
 });
+
+// --- provisional Reality answer -------------------------------------------
+
+const { fetchRealityAnswer } = resolution;
+const SEP = '␟';
+const TOO_SOON = `0x${'f'.repeat(63)}e`;
+const KIP = `Will KIP-90 pass?${SEP}"Yes","No"${SEP}governance${SEP}en`;
+
+// questions: questionId -> { best, bond, finalizeTs, arbitration, finalized }; reopened: questionId -> replacement.
+// encodedQuestion is the string it returns, or an Error it fails with.
+function answeredProvider({ questionId = word(7), questions, reopened = {}, encodedQuestion = KIP }) {
+    return {
+        async send(_method, [{ to, data }]) {
+            if (data === '0xb06a5c52') return questionId;
+            if (data === '0xa5e4b018') {
+                if (encodedQuestion instanceof Error) throw encodedQuestion;
+                return ethers.utils.defaultAbiCoder.encode(['string'], [encodedQuestion]);
+            }
+            if (to !== REALITY_GNOSIS) throw new Error('unexpected call');
+            const selector = data.slice(0, 10);
+            const id = `0x${data.slice(10)}`;
+            if (selector === '0xc081d8a3') return reopened[id] ?? word(0);
+            const q = questions[id];
+            if (!q) throw new Error('unexpected call');
+            if (selector === '0xacae8f4e') return word(q.finalizeTs);
+            if (selector === '0x8d552d46') return q.best;
+            if (selector === '0x26d6c97b') return word(q.bond);
+            if (selector === '0x924532fb') return word(q.arbitration ?? 0);
+            if (selector === '0x7f8d429e') return word(q.finalized ? 1 : 0);
+            throw new Error('unexpected call');
+        },
+    };
+}
+
+const read = (options) => fetchRealityAnswer(OPEN, 100, { getProvider: () => answeredProvider(options) });
+
+test('provisional-answer selectors match the Reality / FutarchyProposal signatures', () => {
+    assert.equal(ethers.utils.id('getBestAnswer(bytes32)').slice(0, 10), '0x8d552d46');
+    assert.equal(ethers.utils.id('getBond(bytes32)').slice(0, 10), '0x26d6c97b');
+    assert.equal(ethers.utils.id('isPendingArbitration(bytes32)').slice(0, 10), '0x924532fb');
+    assert.equal(ethers.utils.id('isFinalized(bytes32)').slice(0, 10), '0x7f8d429e');
+    assert.equal(ethers.utils.id('reopened_questions(bytes32)').slice(0, 10), '0xc081d8a3');
+    assert.equal(ethers.utils.id('encodedQuestion()').slice(0, 10), '0xa5e4b018');
+});
+
+test('fetchRealityAnswer names the answer from the question\'s own list', async () => {
+    // A binary proposal's outcomes() are "Yes-PNK", "No-PNK", ...; Reality answers index "Yes","No".
+    const encodedQuestion = `Who will be elected?${SEP}"Cl\\u00e9ment Lesaege","Federico Ast","Other"${SEP}governance${SEP}en`;
+    const result = await read({ encodedQuestion, questions: { [word(7)]: { best: word(1), bond: 10n ** 17n, finalizeTs: 1797758951 } } });
+    assert.deepEqual(result, {
+        answer: 'Federico Ast', finalizeTs: 1797758951, final: false, tooSoon: false, bond: 10n ** 17n, pendingArbitration: false,
+    });
+
+    const first = await read({ encodedQuestion, questions: { [word(7)]: { best: word(0), bond: 1n, finalizeTs: 1797758951 } } });
+    assert.equal(first.answer, 'Clément Lesaege');
+});
+
+test('fetchRealityAnswer takes finality from Reality\'s isFinalized, not the local clock', async () => {
+    // A deadline long past that the chain does not count as final yet (a fast device clock, a lagging node).
+    const notYet = await read({ questions: { [word(7)]: { best: word(0), bond: 5n, finalizeTs: 1000, finalized: false } } });
+    assert.equal(notYet.final, false);
+
+    const final = await read({ questions: { [word(7)]: { best: word(0), bond: 5n, finalizeTs: 1000, finalized: true } } });
+    assert.deepEqual([final.answer, final.final], ['Yes', true]);
+
+    const arbitrated = await read({ questions: { [word(7)]: { best: word(0), bond: 5n, finalizeTs: 1000, arbitration: 1 } } });
+    assert.deepEqual(arbitrated, { answer: 'Yes', finalizeTs: null, final: false, tooSoon: false, bond: 5n, pendingArbitration: true });
+
+    const invalid = await read({ questions: { [word(7)]: { best: `0x${'f'.repeat(64)}`, bond: 5n, finalizeTs: 1000, finalized: true } } });
+    assert.equal(invalid.answer, 'Invalid');
+
+    const unanswered = await read({ questions: { [word(7)]: { best: word(0), bond: 0n, finalizeTs: 0 } } });
+    assert.equal(unanswered, null);
+});
+
+test('fetchRealityAnswer follows a question settled too soon to the one that reopens it', async () => {
+    const original = { best: TOO_SOON, bond: 5n, finalizeTs: 1000, finalized: true };
+
+    const notReopened = await read({ questions: { [word(7)]: original } });
+    assert.deepEqual([notReopened.answer, notReopened.final, notReopened.tooSoon], ['Answered too soon', true, true]);
+
+    const reopened = await read({
+        questions: { [word(7)]: original, [word(8)]: { best: word(1), bond: 2n, finalizeTs: 5000, finalized: false } },
+        reopened: { [word(7)]: word(8) },
+    });
+    assert.deepEqual(reopened, { answer: 'No', finalizeTs: 5000, final: false, tooSoon: false, bond: 2n, pendingArbitration: false });
+});
+
+test('fetchRealityAnswer rejects a failed or malformed read, and only a missing encodedQuestion leaves the answer unnamed', async () => {
+    const questions = { [word(7)]: { best: word(0), bond: 5n, finalizeTs: 1000 } };
+    await assert.rejects(fetchRealityAnswer(OPEN, 100, { getProvider: () => ({ async send() { throw new Error('rpc down'); } }) }));
+    await assert.rejects(read({ questions, encodedQuestion: new Error('fetch failed') }));
+    await assert.rejects(read({ questions, questionId: '0x' }));
+
+    const reverted = Object.assign(new Error('execution reverted'), { code: 3 });
+    const unnamed = await read({ questions, encodedQuestion: reverted });
+    assert.deepEqual([unnamed.answer, unnamed.bond], [null, 5n]);
+});

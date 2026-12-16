@@ -48,15 +48,21 @@ async function ethCall(provider, to, data) {
 
 const uint256 = (value) => value.toString(16).padStart(64, '0');
 
-// An answer from proposal.outcomes(i): the ABI string (offset word, length
-// word, bytes), JSON-unescaped like realityText in utils/proposalOutcomes.js.
-function decodeAnswer(hex) {
+// An ABI-encoded string return value (offset word, length word, bytes).
+function decodeString(hex) {
     const body = String(hex ?? '').slice(2);
     const offset = Number.parseInt(body.slice(0, 64), 16) * 2;
     const length = Number.parseInt(body.slice(offset, offset + 64), 16);
     const bytes = body.slice(offset + 64, offset + 64 + length * 2);
     if (!Number.isInteger(length) || bytes.length !== length * 2) return null;
-    const text = new TextDecoder().decode(Uint8Array.from(bytes.match(/../g) || [], (byte) => parseInt(byte, 16)));
+    return new TextDecoder().decode(Uint8Array.from(bytes.match(/../g) || [], (byte) => parseInt(byte, 16)));
+}
+
+// An answer from proposal.outcomes(i), JSON-unescaped like realityText in
+// utils/proposalOutcomes.js.
+function decodeAnswer(hex) {
+    const text = decodeString(hex);
+    if (text === null) return null;
     try {
         return JSON.parse(`"${text}"`);
     } catch (_) {
@@ -245,4 +251,106 @@ export async function fetchResolutionTime(proposalAddress, chainId, { getProvide
         console.warn('[OnChainResolution] Resolution time read failed:', error?.message);
         return null;
     }
+}
+
+const GET_BEST_ANSWER = '0x8d552d46';         // getBestAnswer(bytes32)
+const GET_BOND = '0x26d6c97b';                // getBond(bytes32)
+const IS_PENDING_ARBITRATION = '0x924532fb';  // isPendingArbitration(bytes32)
+const IS_FINALIZED = '0x7f8d429e';            // isFinalized(bytes32)
+const REOPENED_QUESTIONS = '0xc081d8a3';      // reopened_questions(bytes32)
+const ENCODED_QUESTION = '0xa5e4b018';        // encodedQuestion()
+
+// Reality's reserved answers: INVALID and "answered too soon".
+const REALITY_INVALID = `0x${'f'.repeat(64)}`;
+const REALITY_TOO_SOON = `0x${'f'.repeat(63)}e`;
+
+async function readQuestion(provider, reality, questionId) {
+    const q = questionId.slice(2);
+    const words = await Promise.all([GET_FINALIZE_TS, GET_BEST_ANSWER, GET_BOND, IS_PENDING_ARBITRATION, IS_FINALIZED]
+        .map((selector) => ethCall(provider, reality, `${selector}${q}`)));
+    if (!words.every(isWord)) throw new Error('Unexpected Reality.eth response');
+    const [finalizeTs, best, bond, arbitration, finalized] = words;
+    return {
+        finalizeTs: Number(BigInt(finalizeTs)),
+        best: best.toLowerCase(),
+        bond: BigInt(bond),
+        pendingArbitration: BigInt(arbitration) !== 0n,
+        // By the chain's clock, not the device's
+        final: BigInt(finalized) !== 0n,
+    };
+}
+
+// A contract without the method reverts; anything else is a failed read.
+// Same rule as ifMissingMethod in utils/proposalOutcomes.js.
+const missingMethod = (error) => {
+    if (error?.code === 3 || /revert/i.test(String(error?.message))) return null;
+    throw error;
+};
+
+/**
+ * The answer a proposal's Reality.eth question holds before the market
+ * resolves. ConditionalTokens only reports a winner once the answer is final
+ * and someone calls resolve(), so until then this is the only sign of it.
+ *
+ * resolve() takes Reality's resultForOnceSettled: a question settled as
+ * "answered too soon" counts only through the question that reopens it, one
+ * level down, so that one is read instead once it exists.
+ *
+ * @param {string} proposalAddress - FutarchyProposal contract address
+ * @param {number|string} chainId - Chain the proposal lives on
+ * @param {{getProvider?: Function}} [options]
+ * @returns {Promise<{answer: string|null, finalizeTs: number|null, final: boolean, tooSoon: boolean, bond: bigint, pendingArbitration: boolean}|null>}
+ *   answer names the answer from the question's own list ("Invalid" and
+ *   "Answered too soon" for Reality's reserved answers, null when the name is
+ *   unknown); finalizeTs is when it becomes final unless challenged, null
+ *   while arbitration is pending; final is Reality's isFinalized when read;
+ *   bond is in the chain's native token. null when unanswered. Rejects when
+ *   the read fails, so a caller can keep what it showed.
+ */
+export async function fetchRealityAnswer(proposalAddress, chainId, { getProvider = getRpcProvider } = {}) {
+    const address = String(proposalAddress || '').toLowerCase();
+    if (!/^0x[0-9a-f]{40}$/.test(address)) return null;
+    const chain = normalizeChainId(chainId);
+    const provider = getProvider(chain);
+    const reality = REALITY_BY_CHAIN[chain];
+    const [questionId, encodedQuestion] = await Promise.all([
+        ethCall(provider, address, QUESTION_ID),
+        ethCall(provider, address, ENCODED_QUESTION).catch(missingMethod),
+    ]);
+    if (!isWord(questionId)) throw new Error('Unexpected questionId() response');
+    if (BigInt(questionId) === 0n) return null;
+
+    let question = await readQuestion(provider, reality, questionId);
+    if (question.best === REALITY_TOO_SOON) {
+        const replacement = await ethCall(provider, reality, `${REOPENED_QUESTIONS}${questionId.slice(2)}`);
+        if (!isWord(replacement)) throw new Error('Unexpected Reality.eth response');
+        if (BigInt(replacement) !== 0n) question = await readQuestion(provider, reality, replacement);
+    }
+    // Reality sets finalize_ts with the first answer.
+    if (question.finalizeTs === 0) return null;
+
+    let answer = null;
+    if (question.best === REALITY_INVALID) {
+        answer = 'Invalid';
+    } else if (question.best === REALITY_TOO_SOON) {
+        answer = 'Answered too soon';
+    } else {
+        // The answer indexes the question's own list, its second field.
+        const fields = String(decodeString(encodedQuestion) ?? '').split('\u241f');
+        try {
+            const names = JSON.parse(`[${fields[1]}]`);
+            answer = names[Number(BigInt(question.best))] ?? null;
+        } catch (_) {
+            answer = null;
+        }
+    }
+    const { pendingArbitration, finalizeTs, bond, final } = question;
+    return {
+        answer,
+        finalizeTs: pendingArbitration ? null : finalizeTs,
+        final,
+        tooSoon: question.best === REALITY_TOO_SOON,
+        bond,
+        pendingArbitration,
+    };
 }
