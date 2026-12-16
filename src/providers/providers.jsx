@@ -21,6 +21,7 @@ import {
 import SafeAutoConnector from '../components/futarchyFi/SafeAutoConnector';
 import RecentWalletReconnector from '../components/futarchyFi/RecentWalletReconnector';
 import { rpcTransport } from '../utils/rpcClient';
+import { debugBrowserWallet } from '../utils/walletDebug';
 import { SubgraphRefreshProvider } from '../contexts/SubgraphRefreshContext';
 
 const chains = [mainnet, gnosis];
@@ -64,7 +65,7 @@ const eip6963MetaMaskWallet = (params) => {
 // configured here, not the ones announced over EIP-6963 as on desktop. So a
 // phone with an injected provider gets it as Browser Wallet.
 const mobileInjectedWallet = () => {
-  const wallet = injectedWallet();
+  const wallet = debugBrowserWallet(injectedWallet());
   if (isMobileDevice() && typeof window !== 'undefined' && window.ethereum) return wallet;
   return { ...wallet, hidden: () => true };
 };
