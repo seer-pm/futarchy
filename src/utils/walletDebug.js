@@ -90,7 +90,7 @@ export function debugBrowserWallet(wallet) {
   return {
     ...wallet,
     createConnector: (walletDetails) => createConnector((config) => {
-      const base = injected({ target: () => ({ id: walletDetails.rkDetails.id, name: walletDetails.rkDetails.name, provider: loggedProvider() }) })(config);
+      const base = injected({ shimDisconnect: false, target: () => ({ id: walletDetails.rkDetails.id, name: walletDetails.rkDetails.name, provider: loggedProvider() }) })(config);
       return {
         ...base,
         ...walletDetails,
