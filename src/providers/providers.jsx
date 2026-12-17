@@ -8,7 +8,8 @@ import {
   Theme,
 } from "@rainbow-me/rainbowkit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider, createConfig } from "wagmi";
+import { WagmiProvider, createConfig, createConnector } from "wagmi";
+import { injected } from "wagmi/connectors";
 import { mainnet, gnosis } from "wagmi/chains";
 import {
   metaMaskWallet,
@@ -63,10 +64,21 @@ const eip6963MetaMaskWallet = (params) => {
 // injects its provider, but RainbowKit's mobile list shows only the wallets
 // configured here, not the ones announced over EIP-6963 as on desktop. So a
 // phone with an injected provider gets it as Browser Wallet.
+//
+// It connects with eth_requestAccounts alone. wagmi's injected connector first
+// asks for wallet_requestPermissions to show an account picker
+// (shimDisconnect), and Ambire Mobile never answers that request, so the tap
+// did nothing.
 const mobileInjectedWallet = () => {
   const wallet = injectedWallet();
-  if (isMobileDevice() && typeof window !== 'undefined' && window.ethereum) return wallet;
-  return { ...wallet, hidden: () => true };
+  if (!(isMobileDevice() && typeof window !== 'undefined' && window.ethereum)) return { ...wallet, hidden: () => true };
+  return {
+    ...wallet,
+    createConnector: (walletDetails) => createConnector((config) => ({
+      ...injected({ shimDisconnect: false })(config),
+      ...walletDetails,
+    })),
+  };
 };
 
 // Configure wallets with better mobile support
