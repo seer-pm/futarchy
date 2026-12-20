@@ -371,10 +371,11 @@ export function poolPrice(sqrtPriceX96, token0, base) {
  *
  * @returns {Promise<Array<{key: string, label: string, company: object, currency: object,
  *   conditional: {address: string, price: number|null, liquidity: bigint, reserves: {base: bigint, quote: bigint}}|null,
- *   prediction: {address: string, price: number|null, liquidity: bigint, reserves: {base: bigint, quote: bigint}}|null}>>}
+ *   prediction: {address: string, price: number|null, baseIsToken1: boolean, liquidity: bigint, reserves: {base: bigint, quote: bigint}}|null}>>}
  *   price is the company token in currency tokens (conditional) or the
- *   answer's currency token in currency tokens (prediction); reserves are the
- *   pool's balances of the priced token (base) and the other one (quote)
+ *   answer's currency token in currency tokens (prediction); baseIsToken1:
+ *   the priced token is the pool's token1 (conditional has it too); reserves
+ *   are the pool's balances of the priced token (base) and the other one (quote)
  */
 export async function fetchOutcomePools(proposal, provider, { chainId = 100 } = {}) {
     const amm = AMM_BY_CHAIN[Number(chainId) === 1 ? 1 : 100];
@@ -393,6 +394,7 @@ export async function fetchOutcomePools(proposal, provider, { chainId = 100 } = 
         return {
             address,
             price: poolPrice(state[0], token0, base),
+            baseIsToken1: token0.toLowerCase() !== base.toLowerCase(),
             liquidity,
             reserves: { base: baseReserve, quote: quoteReserve },
         };

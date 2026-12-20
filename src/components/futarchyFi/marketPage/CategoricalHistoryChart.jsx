@@ -65,7 +65,11 @@ const CategoricalHistoryChart = ({ pools, chainId, metric, selectedKey, height =
   const lines = (pools ?? []).map((row) => {
     const points = history(metric === 'chance' ? row.prediction : row.conditional);
     const current = metric === 'chance' ? row.chance : row.conditional?.price ?? null;
-    return { row, current, data: points.map(({ timestamp, price }) => ({ time: timestamp, value: price })) };
+    // The indexer orients conditional pools (company token first) but prices
+    // a prediction pool as its token0 in token1: invert it when the answer's
+    // token is token1, or the line shows the collateral per answer token.
+    const invert = metric === 'chance' && row.prediction?.baseIsToken1;
+    return { row, current, data: points.map(({ timestamp, price }) => ({ time: timestamp, value: invert ? 1 / price : price })) };
   });
   // Every line ends at the current price, at this hour or at the latest
   // candle of any answer, whichever is later.
