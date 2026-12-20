@@ -238,11 +238,13 @@ export function convertSwapToTradeFormat(swap, chainId) {
             tokenIN: {
                 symbol: swap.tokenOut?.symbol || 'UNKNOWN',
                 value: formatAmount(swap.amountOut),
+                raw: Number(swap.amountOut) || 0,
                 address: swap.tokenOut?.id
             },
             tokenOUT: {
                 symbol: swap.tokenIn?.symbol || 'UNKNOWN',
                 value: formatAmount(swap.amountIn),
+                raw: Number(swap.amountIn) || 0,
                 address: swap.tokenIn?.id
             }
         },
